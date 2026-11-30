@@ -1,0 +1,45 @@
+# Django Core
+Django>=5.0,<6.0
+djangorestframework>=3.15,<4.0
+djangorestframework-simplejwt>=5.3,<6.0
+django-cors-headers>=4.4,<5.0
+django-filter>=24.2,<25.0
+drf-spectacular>=0.27,<1.0
+
+# Database
+mysqlclient>=2.2,<3.0
+
+# Authentication & Security
+python-dotenv>=1.0,<2.0
+pyotp>=2.9,<3.0
+qrcode>=7.4,<8.0
+Pillow>=10.0,<11.0
+
+# Async & Real-time
+channels>=4.1,<5.0
+channels-redis>=4.1,<5.0
+redis>=5.0,<6.0
+
+# Google Maps & Geocoding
+googlemaps>=4.10,<5.0
+
+# Utilities
+python-dateutil>=2.8,<3.0
+phonenumbers>=8.13,<9.0
+django-phonenumber-field>=7.2,<8.0
+
+# Testing
+pytest>=8.0,<9.0
+pytest-django>=4.8,<5.0
+pytest-cov>=4.1,<5.0
+factory-boy>=3.3,<4.0
+faker>=25.0,<26.0
+
+# Development
+django-debug-toolbar>=4.4,<5.0
+django-extensions>=3.2,<4.0
+ipython>=8.0,<9.0
+
+# Production
+gunicorn>=21.0,<22.0
+whitenoise>=6.6,<7.0

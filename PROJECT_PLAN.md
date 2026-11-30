@@ -1,0 +1,329 @@
+# Sakay.ph Ride-Hailing App - Comprehensive Development Plan
+
+## Project Overview
+
+**Sakay.ph** is a Philippines-focused ride-hailing platform inspired by Uber/Grab but tailored for local transportation modes (tricycle, jeepney, UV Express, habal-habal, e-trike, car). Key differentiators:
+- **Isang Biyahe**: Multi-leg trip chains (e.g., tricycle → UV Express → e-trike) with single fare/receipt
+- **Pakyawan**: Formalized share-ride matching with automatic fare splitting
+- **Sertipikadong Manong**: LGU/barangay driver accreditation with visible badges
+- **Bagyo Mode**: Weather/LGU-declared surge pricing during typhoons
+- **SOS Bantay**: Emergency alert system with trusted contacts
+
+---
+
+## Technology Stack
+
+| Layer | Technology |
+|-------|------------|
+| Backend | Django 5.x, Django REST Framework |
+| Database | MySQL 8.0+ |
+| Frontend | React 18+ with Vite, Tailwind CSS |
+| Maps | Google Maps JavaScript API |
+| Auth | JWT (djangorestframework-simplejwt) |
+| Real-time | Django Channels + Redis |
+| Payments | GCash/Maya API integration |
+| Deployment | Docker, Docker Compose |
+| Testing | pytest, factory_boy, Playwright (E2E) |
+
+---
+
+## Database Schema (ER Diagram)
+
+The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entities:
+
+### Core Tables
+- **USER** (supertype) → **PASSENGER**, **DRIVER** (subtypes)
+- **RIDE** → **RIDE_LEG** (weak entity, multi-leg support)
+- **VEHICLE**, **ACCREDITATION**, **LGU_UNIT**
+- **WALLET**, **WALLET_TXN**, **PAYMENT**, **RECEIPT**, **DRIVER_PAYOUT**
+- **PAKYAWAN_GROUP**, **FARE_SHARE** (share-ride)
+- **SOS_ALERT**, **TRUSTED_CONTACT**, **SOS_NOTIFICATION**, **TRIP_TRACKING**
+- **RATING**, **CANCELLATION**, **SURGE_PERIOD**, **RIDE_MODE**, **PAYMENT_METHOD**
+
+### Key Relationships
+- User specialization: disjoint & total (every user is passenger OR driver)
+- Ride ↔ RideLeg: identifying relationship (weak entity)
+- FareShare: associative entity resolving M:N between Payment and Passenger
+- Recursive Rating: rater_user_id + ratee_user_id both FK to USER
+
+---
+
+## UML Diagrams (All in `uml/` directory)
+
+| Diagram | Files |
+|---------|-------|
+| Use Case | `usecase_development.puml`, `usecase_overview.puml` |
+| Sequence | `sequence_development.puml`, `sequence_overview.puml` |
+| Activity | `activity_development.puml`, `activity_overview.puml` |
+| Class | `class_development.puml`, `class_overview.puml` |
+| ER/EER | `eer_development.puml` |
+
+---
+
+## ACID Compliance Design
+
+| Principle | Implementation |
+|-----------|----------------|
+| **Atomicity** | Database transactions for ride booking, payment processing, payout creation. All-or-nothing via Django's `transaction.atomic()` |
+| **Consistency** | Foreign keys, unique constraints, check constraints (e.g., `rating_avg` 1-5), triggers for derived fields |
+| **Isolation** | Row-level locking (`select_for_update()`) for driver matching, wallet operations. Serializable isolation for payment processing |
+| **Durability** | MySQL InnoDB with `innodb_flush_log_at_trx_commit=1`, binary logging, regular backups |
+
+---
+
+## SOLID Compliance Design
+
+| Principle | Application |
+|-----------|-------------|
+| **Single Responsibility** | Separate services: `MatchingEngine`, `FareCalculator`, `PaymentService`, `NotificationService`, `AccreditationService` |
+| **Open/Closed** | Strategy pattern for fare calculation (per mode), payment methods (GCash/Maya/Cash), surge triggers |
+| **Liskov Substitution** | `User` abstract base → `Passenger`/`Driver` subtypes; `PaymentMethod` enum with consistent interface |
+| **Interface Segregation** | Small interfaces: `IRideMatcher`, `IFareCalculator`, `IPaymentProcessor`, `INotificationSender` |
+| **Dependency Inversion** | High-level modules (views) depend on abstractions (services), not concrete implementations. DI via constructor injection |
+
+---
+
+## Feature Breakdown & Implementation Order
+
+### Feature #1: Core Infrastructure & Authentication
+- [ ] Django project setup with MySQL
+- [ ] User model (custom) with Passenger/Driver subtypes
+- [ ] JWT authentication (register, login, OTP verification)
+- [ ] Basic API structure & permissions
+
+### Feature #2: Driver Onboarding & Accreditation
+- [ ] Driver registration flow
+- [ ] Vehicle registration
+- [ ] LGU accreditation workflow
+- [ ] Badge display
+
+### Feature #3: Ride Booking & Matching
+- [ ] Location/geocoding (Google Maps)
+- [ ] Ride mode selection
+- [ ] Fare estimation
+- [ ] Driver matching algorithm
+- [ ] Booking confirmation
+
+### Feature #4: Trip Execution & Tracking
+- [ ] Trip start/end
+- [ ] Real-time location tracking (WebSocket)
+- [ ] Isang Biyahe (multi-leg) support
+- [ ] SOS Bantay emergency alerts
+
+### Feature #5: Pakyawan Share-Ride
+- [ ] Group matching algorithm
+- [ ] Fare splitting (FareShare)
+- [ ] Group status management
+
+### Feature #6: Payment & Wallet
+- [ ] Digital wallet (GCash/Maya integration)
+- [ ] Cash payment handling
+- [ ] Receipt generation
+- [ ] Driver payout system
+
+### Feature #7: Ratings, History & Admin
+- [ ] Bidirectional ratings
+- [ ] Ride history
+- [ ] Cancellation policies
+- [ ] Admin dashboard
+
+### Feature #8: Bagyo Mode & Surge Pricing
+- [ ] Surge period management
+- [ ] LGU advisory integration
+- [ ] Dynamic fare multipliers
+
+---
+
+## Step-by-Step Build Instructions
+
+### Prerequisites
+```bash
+# System requirements
+- Python 3.11+
+- MySQL 8.0+
+- Node.js 18+
+- Docker & Docker Compose (optional)
+- Google Maps API Key
+- GCash/Maya Developer Accounts (for payments)
+```
+
+### Phase 1: Backend Setup (Feature #1)
+```bash
+# 1. Create virtual environment
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
+
+# 2. Install dependencies
+pip install django djangorestframework djangorestframework-simplejwt \
+    django-cors-headers mysqlclient python-dotenv \
+    django-filter drf-spectacular channels redis
+
+# 3. Create Django project
+django-admin startproject sakayph .
+python manage.py startapp core
+python manage.py startapp accounts
+python manage.py startapp rides
+python manage.py startapp payments
+python manage.py startapp drivers
+python manage.py startapp safety
+python manage.py startapp analytics
+
+# 4. Configure settings (MySQL, JWT, CORS, DRF)
+# 5. Create custom User model with subtypes
+# 6. Run migrations
+# 7. Create superuser
+```
+
+### Phase 2: Frontend Setup (Feature #1)
+```bash
+# 1. Create React app
+npm create vite@latest frontend -- --template react-ts
+cd frontend
+npm install
+npm install react-router-dom @tanstack/react-query axios \
+    @googlemaps/js-api-loader tailwindcss postcss autoprefixer
+npx tailwindcss init -p
+
+# 2. Configure Tailwind, API client, auth context
+# 3. Create base layout, login/register pages
+```
+
+### Phase 3: Testing (Feature #1)
+```bash
+# Backend tests
+pip install pytest pytest-django factory-boy
+# Write unit tests for auth, models, serializers
+
+# Frontend tests
+npm install -D vitest @testing-library/react playwright
+# Write component tests, E2E tests
+```
+
+---
+
+## Project Structure
+
+```
+ride-hailing/
+├── backend/
+│   ├── sakayph/           # Django project settings
+│   ├── core/              # Shared utilities, base classes
+│   ├── accounts/          # User auth, profiles, OTP
+│   ├── rides/             # Ride, RideLeg, Location, Matching
+│   ├── drivers/           # Driver, Vehicle, Accreditation
+│   ├── payments/          # Wallet, Payment, Payout, Receipt
+│   ├── safety/            # SOS, TrustedContact, Tracking
+│   ├── analytics/         # Ratings, Reports, SurgePeriod
+│   ├── manage.py
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/
+│   ├── src/
+│   │   ├── components/    # Reusable UI components
+│   │   ├── pages/         # Page components
+│   │   ├── services/      # API clients
+│   │   ├── hooks/         # Custom React hooks
+│   │   ├── contexts/      # Auth, WebSocket contexts
+│   │   ├── types/         # TypeScript interfaces
+│   │   └── utils/         # Helpers
+│   ├── package.json
+│   ├── vite.config.ts
+│   ├── tailwind.config.js
+│   └── Dockerfile
+├── uml/                   # All UML diagrams (existing)
+├── docker-compose.yml
+├── PROJECT_PLAN.md
+└── README.md
+```
+
+---
+
+## API Endpoints Overview
+
+| Module | Endpoints |
+|--------|-----------|
+| Auth | `POST /api/auth/register/`, `POST /api/auth/login/`, `POST /api/auth/verify-otp/`, `POST /api/auth/refresh/` |
+| Passenger | `GET /api/passenger/profile/`, `POST /api/passenger/rides/`, `GET /api/passenger/rides/`, `POST /api/passenger/rides/{id}/cancel/`, `POST /api/passenger/rides/{id}/rate/` |
+| Driver | `POST /api/driver/register/`, `PUT /api/driver/vehicle/`, `POST /api/driver/go-online/`, `POST /api/driver/rides/{id}/accept/`, `POST /api/driver/rides/{id}/start/`, `POST /api/driver/rides/{id}/end/`, `GET /api/driver/earnings/` |
+| Rides | `GET /api/rides/{id}/track/`, `POST /api/rides/{id}/sos/`, `GET /api/rides/{id}/legs/` |
+| Payments | `POST /api/payments/process/`, `GET /api/wallet/balance/`, `POST /api/wallet/topup/`, `GET /api/payments/{id}/receipt/` |
+| Admin | `GET /api/admin/dashboard/`, `GET /api/admin/drivers/pending/`, `POST /api/admin/surge/` |
+
+---
+
+## WebSocket Events (Real-time)
+
+| Event | Direction | Payload |
+|-------|-----------|---------|
+| `ride.request` | Server → Driver | `{ride_id, pickup, dropoff, fare, mode}` |
+| `ride.accepted` | Server → Passenger | `{driver_id, vehicle, plate, eta, badge}` |
+| `ride.driver_location` | Driver → Server → Passenger | `{lat, lng, bearing}` |
+| `ride.status_changed` | Server → Both | `{ride_id, status}` |
+| `sos.triggered` | Server → Contacts/Safety | `{alert_id, location, ride_id}` |
+
+---
+
+## Mockup Descriptions (Key Screens)
+
+### Passenger App
+1. **Home/Map Screen**: Google Map centered on user location, ride mode selector (tricycle/jeep/UV/habal/e-trike/car), "Where to?" search, Pakyawan toggle, Isang Biyahe multi-stop button
+2. **Booking Confirmation**: Fare estimate, ETA, driver details (photo, plate, LGU badge), payment method selector
+3. **Active Trip**: Live map with driver location, "Share Trip" & "SOS" buttons, trip details, driver contact
+4. **Payment/Receipt**: Fare breakdown (base + distance + surge + booking fee), Pakyawan split if applicable, receipt download
+5. **History**: List of past rides with ratings, receipts, rebook option
+
+### Driver App
+1. **Dashboard**: Online/offline toggle, earnings summary, accreditation status badge
+2. **Ride Request**: Incoming request card with pickup/dropoff, fare, passenger rating, accept/decline buttons (15s timeout)
+3. **Active Trip**: Navigation to pickup, start/end trip buttons, passenger contact
+4. **Earnings**: Daily/weekly/monthly breakdown, payout request, payout history
+5. **Profile**: Vehicle info, accreditation badge, documents upload
+
+---
+
+## Development Workflow
+
+```bash
+# Feature branch workflow
+git checkout -b feature/1-auth
+# ... implement backend auth
+git commit -m "feat(auth): implement JWT auth with OTP verification"
+# ... implement frontend auth
+git commit -m "feat(frontend): login/register pages with OTP flow"
+# ... write tests
+git commit -m "test(auth): add unit and E2E tests for auth flow"
+git push origin feature/1-auth
+# Create PR, review, merge to main
+
+# Repeat for each feature
+```
+
+---
+
+## Deployment Checklist
+
+- [ ] Environment variables configured (`.env.production`)
+- [ ] SSL certificates (Let's Encrypt)
+- [ ] MySQL production tuning
+- [ ] Redis for channels/caching
+- [ ] Static/media file serving (nginx + CDN)
+- [ ] Google Maps API restrictions (referrer, quota)
+- [ ] Payment gateway webhook endpoints
+- [ ] Monitoring (Sentry, Prometheus/Grafana)
+- [ ] Backup strategy (daily DB, weekly full)
+- [ ] CI/CD pipeline (GitHub Actions)
+
+---
+
+## Next Steps
+
+**Start with Feature #1: Core Infrastructure & Authentication**
+
+1. Set up Django backend with MySQL
+2. Implement custom User model (Passenger/Driver subtypes)
+3. Build JWT authentication with OTP verification
+4. Create React frontend with login/register flows
+5. Write comprehensive tests
+6. Verify end-to-end auth flow works
+
+Let's begin!

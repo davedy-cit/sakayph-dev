@@ -1,0 +1,214 @@
+"""
+Custom permissions for Sakay.ph API.
+
+Following Interface Segregation Principle - small, focused permission classes.
+Following Single Responsibility Principle - each permission checks one thing.
+"""
+from rest_framework import permissions
+from rest_framework.permissions import BasePermission
+
+
+class IsPassenger(permissions.BasePermission):
+    """
+    Allows access only to authenticated passengers.
+
+    Single Responsibility: Only checks if user is a passenger.
+    """
+    message = 'Only passengers can access this resource.'
+
+    def has_permission(self, request, view):
+        return (
+            request.user
+            and request.user.is_authenticated
+            and request.user.user_role == 'passenger'
+            and request.user.account_status == 'active'
+        )
+
+
+class IsDriver(permissions.BasePermission):
+    """
+    Allows access only to authenticated drivers.
+
+    Single Responsibility: Only checks if user is a driver.
+    """
+    message = 'Only drivers can access this resource.'
+
+    def has_permission(self, request, view):
+        return (
+            request.user
+            and request.user.is_authenticated
+            and request.user.user_role == 'driver'
+            and request.user.account_status == 'active'
+        )
+
+
+class IsAccreditedDriver(permissions.BasePermission):
+    """
+    Allows access only to accredited drivers.
+
+    Single Responsibility: Only checks driver accreditation status.
+    """
+    message = 'Only accredited drivers can access this resource.'
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated and request.user.user_role == 'driver'):
+            return False
+
+        # Check accreditation status
+        try:
+            return request.user.driver_profile.accreditation_status == 'verified'
+        except AttributeError:
+            return False
+
+
+class IsOnlineDriver(permissions.BasePermission):
+    """
+    Allows access only to online drivers.
+
+    Single Responsibility: Only checks if driver is online.
+    """
+    message = 'Only online drivers can access this resource.'
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated and request.user.user_role == 'driver'):
+            return False
+
+        try:
+            return request.user.driver_profile.is_online
+        except AttributeError:
+            return False
+
+
+class IsRideParticipant(permissions.BasePermission):
+    """
+    Allows access only to passenger or driver involved in the ride.
+
+    Single Responsibility: Only checks ride participation.
+    """
+    message = 'You are not a participant in this ride.'
+
+    def has_object_permission(self, request, view, obj):
+        # obj is a Ride instance
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+
+        # Check if user is the passenger
+        if hasattr(obj, 'passenger_id'):
+            if obj.passenger_id == user.user_id:
+                return True
+
+        # Check if user is the driver
+        if hasattr(obj, 'driver_id'):
+            if obj.driver_id == user.user_id:
+                return True
+
+        return False
+
+
+class IsRidePassenger(permissions.BasePermission):
+    """
+    Allows access only to the passenger who booked the ride.
+
+    Single Responsibility: Only checks if user is the ride's passenger.
+    """
+    message = 'Only the passenger who booked this ride can access it.'
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+
+        if hasattr(obj, 'passenger_id'):
+            return obj.passenger_id == user.user_id
+
+        return False
+
+
+class IsRideDriver(permissions.BasePermission):
+    """
+    Allows access only to the driver assigned to the ride.
+
+    Single Responsibility: Only checks if user is the ride's driver.
+    """
+    message = 'Only the driver assigned to this ride can access it.'
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+
+        if hasattr(obj, 'driver_id'):
+            return obj.driver_id == user.user_id
+
+        return False
+
+
+class IsOwnerOrAdmin(permissions.BasePermission):
+    """
+    Allows access to object owner or admin users.
+
+    Single Responsibility: Only checks ownership or admin status.
+    """
+    message = 'You do not have permission to access this resource.'
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+
+        # Admin/staff can access everything
+        if user.is_staff or user.is_superuser:
+            return True
+
+        # Check ownership
+        if hasattr(obj, 'user_id'):
+            return obj.user_id == user.user_id
+        elif hasattr(obj, 'created_by'):
+            return obj.created_by_id == user.user_id
+        elif hasattr(obj, 'passenger_id'):
+            return obj.passenger_id == user.user_id
+        elif hasattr(obj, 'driver_id'):
+            return obj.driver_id == user.user_id
+
+        return False
+
+
+class CanManageRide(permissions.BasePermission):
+    """
+    Permission for ride management actions (start, end, cancel).
+
+    Single Responsibility: Only checks if user can manage ride state.
+    """
+    message = 'You cannot perform this action on the ride.'
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+
+        # Check ride status allows this action
+        action = view.action if hasattr(view, 'action') else request.method.lower()
+
+        if action in ['start', 'end']:
+            # Only assigned driver can start/end
+            return obj.driver_id == user.user_id
+        elif action == 'cancel':
+            # Passenger or driver can cancel (with different rules)
+            return obj.passenger_id == user.user_id or obj.driver_id == user.user_id
+
+        return False
+
+
+class RateLimitPermission(permissions.BasePermission):
+    """
+    Rate limiting permission - to be used with throttle classes.
+
+    Single Responsibility: Only checks rate limit status.
+    """
+    message = 'Rate limit exceeded. Please try again later.'
+
+    def has_permission(self, request, view):
+        # Actual rate limiting is handled by throttle classes
+        # This is a placeholder for custom rate limit logic if needed
+        return True

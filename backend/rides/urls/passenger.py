@@ -1,0 +1,31 @@
+"""
+Passenger ride endpoints.
+"""
+from django.urls import path
+from rides.views import (
+    PassengerRideViewSet, PassengerBookingViewSet,
+    PassengerTrackingViewSet, PassengerHistoryViewSet
+)
+
+urlpatterns = [
+    # Booking
+    path('book/', PassengerBookingViewSet.as_view({'post': 'create'}), name='passenger-book-ride'),
+    path('book/trip-chain/', PassengerBookingViewSet.as_view({'post': 'create_trip_chain'}), name='passenger-book-trip-chain'),
+    path('book/estimate/', PassengerBookingViewSet.as_view({'post': 'estimate_fare'}), name='passenger-estimate-fare'),
+    path('modes/', PassengerBookingViewSet.as_view({'get': 'available_modes'}), name='passenger-available-modes'),
+
+    # Ride management
+    path('rides/', PassengerRideViewSet.as_view({'get': 'list'}), name='passenger-ride-list'),
+    path('rides/<uuid:ride_id>/', PassengerRideViewSet.as_view({'get': 'retrieve'}), name='passenger-ride-detail'),
+    path('rides/<uuid:ride_id>/cancel/', PassengerRideViewSet.as_view({'post': 'cancel'}), name='passenger-cancel-ride'),
+    path('rides/<uuid:ride_id>/rate/', PassengerRideViewSet.as_view({'post': 'rate'}), name='passenger-rate-ride'),
+
+    # Tracking
+    path('rides/<uuid:ride_id>/track/', PassengerTrackingViewSet.as_view({'get': 'track'}), name='passenger-track-ride'),
+    path('rides/<uuid:ride_id>/share/', PassengerTrackingViewSet.as_view({'post': 'share_trip'}), name='passenger-share-trip'),
+    path('rides/<uuid:ride_id>/sos/', PassengerTrackingViewSet.as_view({'post': 'trigger_sos'}), name='passenger-trigger-sos'),
+
+    # History
+    path('history/', PassengerHistoryViewSet.as_view({'get': 'list'}), name='passenger-history'),
+    path('history/<uuid:ride_id>/receipt/', PassengerHistoryViewSet.as_view({'get': 'receipt'}), name='passenger-receipt'),
+]
