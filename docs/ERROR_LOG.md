@@ -342,6 +342,133 @@ mkdir -p backend/static
 
 ---
 
+## Feature #2: Driver Onboarding & Accreditation Errors
+
+### 18. DriverAccreditation.lgu_unit NOT NULL Constraint Violation
+
+**Error**: `IntegrityError: NOT NULL constraint failed: drivers_driveraccreditation.lgu_unit_id`
+**Context**: When calling `/api/v1/driver/accreditation/me/` for a driver without an accreditation, the `get_or_create` tried to create a DriverAccreditation without an LGU unit, but the field was required (NOT NULL).
+
+**Root Cause**: The `lgu_unit` field in `DriverAccreditation` model was required but drivers might check their status before applying to an LGU.
+
+**Fix**: Made `lgu_unit` nullable in the model and created migration:
+```python
+# backend/drivers/models.py
+lgu_unit = models.ForeignKey(
+    LGUUnit,
+    on_delete=models.PROTECT,
+    related_name='accreditations',
+    verbose_name=_('LGU unit'),
+    null=True,  # Added
+    blank=True  # Added
+)
+```
+Created migration `0003_alter_driveraccreditation_lgu_unit` to alter the column.
+
+**Files**: `backend/drivers/models.py`, `backend/drivers/migrations/0003_alter_driveraccreditation_lgu_unit.py`
+
+---
+
+### 19. Vehicle.is_primary Not Auto-Set for First Vehicle
+
+**Error**: Test `test_register_vehicle` failed - `is_primary` was `False` for the first vehicle registered by a driver.
+
+**Root Cause**: The `Vehicle.save()` method only checked if another vehicle was already primary, but didn't handle the case where it's the first vehicle (no existing vehicles).
+
+**Fix**: Updated `Vehicle.save()` to auto-set `is_primary=True` for first vehicle:
+```python
+def save(self, *args, **kwargs):
+    # Ensure only one primary vehicle per driver
+    if self.is_primary:
+        Vehicle.objects.filter(driver=self.driver, is_primary=True).update(is_primary=False)
+    else:
+        # If this is the first vehicle for the driver, make it primary
+        if not Vehicle.objects.filter(driver=self.driver).exclude(pk=self.pk).exists():
+            self.is_primary = True
+    super().save(*args, **kwargs)
+```
+Also added logic in `VehicleRegistrationSerializer.create()` as backup.
+
+**Files**: `backend/drivers/models.py`, `backend/drivers/serializers.py`
+
+---
+
+### 20. VehicleRegistrationSerializer Missing is_primary in Response
+
+**Error**: `KeyError: 'is_primary'` in `test_register_vehicle` - the serializer response didn't include `is_primary` field.
+
+**Root Cause**: `VehicleRegistrationSerializer` Meta.fields didn't include `is_primary`.
+
+**Fix**: Added `is_primary` to the serializer fields:
+```python
+class VehicleRegistrationSerializer(serializers.ModelSerializer):
+    class Meta:
+        fields = [
+            'plate_number', 'vehicle_type', 'brand', 'model', 'color', 'year',
+            'seat_capacity', 'or_number', 'cr_number', 'or_expiry', 'cr_expiry',
+            'insurance_expiry', 'or_image', 'cr_image', 'insurance_image',
+            'is_primary'  # Added
+        ]
+        read_only_fields = ['is_primary']  # Added
+```
+
+**Files**: `backend/drivers/serializers.py`
+
+---
+
+### 21. DriverProfileSerializer Model Reference Error
+
+**Error**: `ImproperlyConfigured: Field name 'accreditation_status' is not valid for model 'User'`
+**Context**: `DriverProfileSerializer` used `model = 'accounts.Driver'` as string, but tried to access User fields directly.
+
+**Root Cause**: The serializer was designed for the User model but referenced Driver fields incorrectly, and the `accreditation`/`vehicles`/`documents` relations are on User, not Driver.
+
+**Fix**: Changed serializer to use User model with proper source paths:
+```python
+class DriverProfileSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User  # Changed from 'accounts.Driver'
+        fields = [...]
+    
+    # Access driver fields via driver_profile relation
+    accreditation_status = serializers.CharField(source='driver_profile.accreditation_status', ...)
+    license_number = serializers.CharField(source='driver_profile.license_number', ...)
+    # etc.
+    
+    # Access User relations directly
+    def get_accreditation(self, obj):
+        try:
+            return DriverAccreditationSerializer(obj.accreditation, ...).data
+        except DriverAccreditation.DoesNotExist:
+            return None
+    # Similarly for vehicles, documents, trainings
+```
+
+**Files**: `backend/drivers/serializers.py`, `backend/drivers/views.py` (updated to pass `request.user`)
+
+---
+
+### 22. Test Pagination Handling
+
+**Error**: `AssertionError: 4 != 1` in `test_list_vehicles` and `test_list_pending_applications` - tests expected list but got paginated response.
+
+**Root Cause**: DRF pagination wraps list responses in `{count, next, previous, results}` format.
+
+**Fix**: Updated tests to handle paginated responses:
+```python
+response = self.client.get('/api/v1/driver/vehicles/')
+self.assertEqual(response.status_code, status.HTTP_200_OK)
+# Handle paginated response
+if isinstance(response.data, dict) and 'results' in response.data:
+    self.assertEqual(len(response.data['results']), 1)
+else:
+    self.assertEqual(len(response.data), 1)
+```
+
+**Files**: `backend/drivers/tests.py`
+
+---
+
 ## Summary Statistics
 
 | Category | Count |
@@ -351,11 +478,11 @@ mkdir -p backend/static
 | Import Errors | 1 |
 | Port/Config Conflicts | 2 |
 | Database Schema Issues | 4 |
-| Model/Field Issues | 3 |
+| Model/Field Issues | 5 |
 | Signal/Logic Conflicts | 2 |
 | JWT/Auth Config | 1 |
-| Test Fixes | 4 |
-| **Total** | **27** |
+| Test Fixes | 6 |
+| **Total** | **31** |
 
 ---
 
@@ -388,3 +515,4 @@ mkdir -p backend/static
 
 *Last updated: 2026-11-30*
 *Feature #1: Authentication - Complete*
+*Feature #2: Driver Onboarding & Accreditation - Backend Complete*
