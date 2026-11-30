@@ -1,7 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "Bash(python manage.py test --verbosity=1)"
+      "Bash(python manage.py test --verbosity=1)",
+      "Bash(gh auth *)",
+      "PowerShell(Get-Command gh -ErrorAction SilentlyContinue)",
+      "Bash(python manage.py test accounts --verbosity=2 --noinput)"
     ]
   }
 }

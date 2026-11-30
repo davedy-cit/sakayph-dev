@@ -3,6 +3,23 @@ Service interfaces and base classes for Sakay.ph.
 
 Following Dependency Inversion Principle - high-level modules depend on abstractions.
 Following Interface Segregation Principle - small, focused interfaces.
+
+TODO: Feature #4 - Isang Biyahe
+- Add ITripChainService for multi-leg trip orchestration
+- Add ILegCoordinationService for leg-to-leg transfers
+
+TODO: Feature #5 - Safety/SOS Bantay
+- Add ISOSAlertService for emergency alert handling
+- Add ITripSharingService for real-time location sharing
+- Add ISafetyCheckService for periodic safety check-ins
+
+TODO: Feature #7 - Bagyo Mode
+- Add IWeatherService for PAGASA weather API integration
+- Add IAutoSurgeService for automated surge triggers
+
+TODO: Feature #8 - Admin/Compliance
+- Add IComplianceService for regulatory reporting
+- Add IFraudDetectionService for anomaly detection
 """
 from abc import ABC, abstractmethod
 from typing import Optional, List, Dict, Any

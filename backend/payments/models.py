@@ -1,5 +1,24 @@
 """
 Payment models for Sakay.ph - Wallet, transactions, payouts.
+
+TODO: Feature #3 - Payment Integration (GCash, Maya, Card)
+- Add PaymentGateway model for gateway configuration
+- Add TopUpTransaction model for wallet funding
+- Add RefundRequest model for passenger refunds
+- Add PaymentWebhook model for async gateway callbacks
+- Add SavedPaymentMethod model for stored cards/e-wallets
+
+TODO: Feature #4 - Isang Biyahe
+- Add MultiLegPayment model for split payments across legs
+- Add PaymentAllocation model for fare distribution per leg
+
+TODO: Feature #5 - Safety
+- Add InsuranceClaim model for accident coverage
+- Add SafetyDeposit model for ride guarantees
+
+TODO: Feature #7 - Bagyo Mode / Surge
+- Add SurgePayment model for surge fare tracking
+- Add SurgeAdjustment model for post-ride adjustments
 """
 import uuid
 from decimal import Decimal

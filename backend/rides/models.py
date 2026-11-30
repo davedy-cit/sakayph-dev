@@ -6,6 +6,20 @@ Following the EER diagram:
 - LOCATION
 - RIDE_MODE (lookup)
 - PAKYAWAN_GROUP, FARE_SHARE (share-ride)
+
+TODO: Feature #4 - Isang Biyahe (Multi-leg Trips)
+- Add leg_chain_order for sequential leg processing
+- Add leg_transfer_points for connecting rides
+- Add passenger_transfer_confirmation workflow
+
+TODO: Feature #5 - Safety/SOS Bantay
+- Add SOSAlert model linked to Ride
+- Add TripSharing model for real-time tracking by contacts
+- Add SafetyCheck model for periodic check-ins
+
+TODO: Feature #7 - Bagyo Mode (Weather Surge)
+- Add weather_condition field to Ride/RideLeg
+- Add automatic surge trigger based on weather API
 """
 import uuid
 from decimal import Decimal

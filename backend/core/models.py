@@ -6,6 +6,17 @@ Open/Closed: Can be extended without modification.
 Liskov Substitution: Subtypes can replace base types.
 Interface Segregation: Small, focused base classes.
 Dependency Inversion: High-level modules depend on abstractions.
+
+TODO: Feature #5 - Safety
+- Add LocationTrackingModel for real-time location history
+- Add GeoFenceModel for safety zones
+
+TODO: Feature #7 - Bagyo Mode
+- Add WeatherAwareModel for weather-dependent behavior
+
+TODO: Feature #8 - Admin/Compliance
+- Add ComplianceModel for regulatory tracking
+- Add DataRetentionModel for GDPR/PDPA compliance
 """
 import uuid
 from django.db import models

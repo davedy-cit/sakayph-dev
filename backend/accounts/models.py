@@ -123,6 +123,16 @@ class User(TimeStampedUUIDModel, SoftDeleteModel, AbstractBaseUser, PermissionsM
     fcm_token = models.CharField(_('FCM token'), max_length=255, blank=True, null=True)
     device_id = models.CharField(_('device ID'), max_length=100, blank=True, null=True)
 
+    # TODO: Feature #3 - Payment Integration
+    # Add fields for payment preferences, saved payment methods
+    # preferred_payment_method = models.CharField(...)
+    # saved_cards = models.JSONField(default=list)
+
+    # TODO: Feature #5 - Safety/SOS Bantay
+    # Add trusted_contacts, sos_settings, emergency_alert_preferences
+    # trusted_contacts = models.JSONField(default=list)
+    # sos_enabled = models.BooleanField(default=True)
+
     USERNAME_FIELD = 'phone'
     REQUIRED_FIELDS = ['full_name']
 
@@ -313,6 +323,16 @@ class Driver(TimeStampedModel, SoftDeleteModel):
     license_image = models.ImageField(_('license image'), upload_to='driver_docs/license/', blank=True, null=True)
     id_image = models.ImageField(_('ID image'), upload_to='driver_docs/id/', blank=True, null=True)
     selfie_image = models.ImageField(_('selfie image'), upload_to='driver_docs/selfie/', blank=True, null=True)
+
+    # TODO: Feature #2 - Driver Onboarding & Accreditation (Sertipikadong Manong)
+    # Add LGU accreditation fields:
+    # lgu_code = models.CharField(max_length=20)  # e.g., 'MM-MNL-001'
+    # accreditation_expiry = models.DateField()
+    # accreditation_certificate = models.ImageField(...)
+    # vehicle_inspection_cert = models.ImageField(...)
+    # franchise_number = models.CharField(max_length=50)
+    # franchise_expiry = models.DateField()
+    # training_certificates = models.JSONField(default=list)  # Defensive driving, etc.
 
     # Bank/Payout details
     payout_method = models.CharField(

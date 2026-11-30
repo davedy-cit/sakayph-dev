@@ -1,5 +1,22 @@
 """
 Driver models for Sakay.ph - Vehicle and Driver onboarding.
+
+TODO: Feature #2 - Driver Onboarding & Accreditation (Sertipikadong Manong)
+- Add DriverAccreditation model with LGU workflow
+- Add AccreditationDocument model for document management
+- Add VehicleInspection model for annual inspection
+- Add Franchise model for franchise tracking
+- Add DriverTraining model for certifications
+
+TODO: Feature #3 - Payment Integration
+- Add PayoutSchedule model for driver earnings
+- Add PayoutMethod model for GCash/Maya/Bank
+- Add EarningsSummary model for daily/weekly/monthly reports
+
+TODO: Feature #6 - Driver Performance & Analytics
+- Add DriverRating model (separate from ride rating)
+- Add DriverLeaderboard model
+- Add IncentiveProgram model
 """
 import uuid
 from django.db import models

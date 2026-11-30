@@ -1,5 +1,21 @@
 """
 Views for accounts app - Authentication and user management.
+
+TODO: Feature #2 - Driver Onboarding & Accreditation
+- Add DriverAccreditationViewSet for document upload/review
+- Add LGUOfficerViewSet for accreditation approval workflow
+
+TODO: Feature #3 - Payment Integration
+- Add WalletViewSet for balance, top-up, transaction history
+- Add PaymentMethodViewSet for saved payment methods
+
+TODO: Feature #5 - Safety/SOS Bantay
+- Add EmergencyContactViewSet for trusted contacts
+- Add SOSAlertViewSet for emergency alerts
+- Add TripShareViewSet for real-time trip sharing
+
+TODO: Feature #7 - Bagyo Mode
+- Add driver notification for surge activation
 """
 import pyotp
 import qrcode

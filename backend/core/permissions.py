@@ -3,6 +3,27 @@ Custom permissions for Sakay.ph API.
 
 Following Interface Segregation Principle - small, focused permission classes.
 Following Single Responsibility Principle - each permission checks one thing.
+
+TODO: Feature #2 - Driver Onboarding & Accreditation
+- Add IsLguOfficer permission for LGU accreditation review
+- Add CanVerifyDocuments permission for document verification
+
+TODO: Feature #3 - Payments
+- Add CanProcessPayment permission
+- Add CanViewFinancials permission for admin
+
+TODO: Feature #4 - Isang Biyahe
+- Add CanManageTripChain permission for multi-leg trips
+- Add CanTransferLeg permission for leg handoffs
+
+TODO: Feature #5 - Safety/SOS Bantay
+- Add CanTriggerSOS permission
+- Add CanViewSafetyAlerts permission for safety team
+- Add IsTrustedContact permission for emergency contacts
+
+TODO: Feature #7 - Bagyo Mode
+- Add CanActivateSurge permission for admin/auto
+- Add CanViewSurgeAnalytics permission
 """
 from rest_framework import permissions
 from rest_framework.permissions import BasePermission

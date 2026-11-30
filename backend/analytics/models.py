@@ -1,5 +1,28 @@
 """
 Analytics models for Sakay.ph - Surge pricing, ratings, reports.
+
+TODO: Feature #5 - Safety/SOS Bantay
+- Add SafetyIncident model for SOS alerts
+- Add EmergencyContact model for trusted contacts
+- Add TripShare model for real-time trip sharing
+- Add SafetyCheck model for periodic check-ins
+
+TODO: Feature #7 - Bagyo Mode (Weather Surge) - Extend SurgePeriod
+- Add WeatherAlert model (integrate with PAGASA API)
+- Add AutoSurgeTrigger model for automated surge activation
+- Add SurgeNotification model for driver/passenger alerts
+
+TODO: Feature #6 - Analytics & Reporting
+- Add RideAnalytics model for operational metrics
+- Add DriverPerformance model for detailed driver metrics
+- Add PassengerRetention model for cohort analysis
+- Add RevenueReport model for financial reporting
+- Add HeatmapData model for demand visualization
+
+TODO: Feature #8 - Admin Dashboard
+- Add SystemMetrics model for platform health
+- Add FraudDetection model for suspicious activity
+- Add AuditLog model for compliance
 """
 import uuid
 from decimal import Decimal
