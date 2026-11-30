@@ -12,7 +12,7 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from phonenumber_field.modelfields import PhoneNumberField
-from core.models import TimeStampedUUIDModel, SoftDeleteModel
+from core.models import TimeStampedUUIDModel, TimeStampedModel, SoftDeleteModel
 
 
 class UserManager(BaseUserManager):
@@ -112,7 +112,7 @@ class User(TimeStampedUUIDModel, SoftDeleteModel, AbstractBaseUser, PermissionsM
     # Profile fields
     profile_image = models.ImageField(_('profile image'), upload_to='profiles/', blank=True, null=True)
     date_of_birth = models.DateField(_('date of birth'), blank=True, null=True)
-    gender = models.CharField(_('gender'), max_length=10, blank=True, choices=[
+    gender = models.CharField(_('gender'), max_length=20, blank=True, null=True, choices=[
         ('male', 'Male'),
         ('female', 'Female'),
         ('other', 'Other'),
@@ -213,7 +213,7 @@ class User(TimeStampedUUIDModel, SoftDeleteModel, AbstractBaseUser, PermissionsM
         self.save(update_fields=['account_status', 'is_active'])
 
 
-class Passenger(TimeStampedUUIDModel, SoftDeleteModel):
+class Passenger(TimeStampedModel, SoftDeleteModel):
     """
     Passenger subtype - One-to-One with User.
 
@@ -265,7 +265,7 @@ class Passenger(TimeStampedUUIDModel, SoftDeleteModel):
         return self.id
 
 
-class Driver(TimeStampedUUIDModel, SoftDeleteModel):
+class Driver(TimeStampedModel, SoftDeleteModel):
     """
     Driver subtype - One-to-One with User.
 

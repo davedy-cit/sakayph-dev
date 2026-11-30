@@ -325,7 +325,6 @@ class ProfileAPITest(TestCase):
             password='testpass123'
         )
         # Manually activate for testing
-        user.user = User.objects.get(phone='+639123456789')
         self.user.account_status = User.AccountStatus.ACTIVE
         self.user.save()
 
@@ -337,7 +336,7 @@ class ProfileAPITest(TestCase):
 
     def test_get_user_profile(self):
         """Test getting user profile."""
-        response = self.client.get('/api/v1/auth/profile/me/')
+        response = self.client.get('/api/v1/auth/profile/user/me/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['full_name'], 'Test User')
         self.assertEqual(response.data['user_role'], 'passenger')
@@ -348,7 +347,7 @@ class ProfileAPITest(TestCase):
             'full_name': 'Updated Name',
             'email': 'updated@test.com',
         }
-        response = self.client.patch('/api/v1/auth/profile/user/', data, format='json')
+        response = self.client.patch('/api/v1/auth/profile/user/me/', data, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['full_name'], 'Updated Name')
         self.assertEqual(response.data['email'], 'updated@test.com')
@@ -360,7 +359,7 @@ class ProfileAPITest(TestCase):
             'new_password': 'newpass123',
             'new_password_confirm': 'newpass123',
         }
-        response = self.client.post('/api/v1/auth/profile/change_password/', data, format='json')
+        response = self.client.post('/api/v1/auth/profile/user/change_password/', data, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
         # Verify new password works
@@ -394,7 +393,7 @@ class DriverAPITest(TestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.access_token}')
 
     def test_register_driver_profile(self):
-        """Test registering driver profile."""
+        """Test registering driver profile (updates existing profile created by signal)."""
         data = {
             'license_number': 'N12-34-567890',
             'max_search_radius_km': '15.0',
@@ -404,7 +403,8 @@ class DriverAPITest(TestCase):
             'payout_name': 'Test Driver',
         }
         response = self.client.post('/api/v1/auth/driver/register/', data, format='json')
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        # Returns 200_OK because driver profile was already created by post_save signal
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['license_number'], data['license_number'])
 
     def test_driver_go_online_requires_accreditation(self):

@@ -26,14 +26,13 @@ SET time_zone = '+08:00'; -- Philippines Time
 
 -- Optimize for InnoDB
 SET GLOBAL innodb_buffer_pool_size = 1073741824; -- 1GB
-SET GLOBAL innodb_log_file_size = 268435456; -- 256MB
+-- SET GLOBAL innodb_log_file_size = 268435456; -- 256MB (read-only in MySQL 8.0, configure via my.cnf)
 SET GLOBAL innodb_flush_log_at_trx_commit = 1;
 SET GLOBAL innodb_file_per_table = 1;
 
 -- Performance settings
 SET GLOBAL max_connections = 200;
-SET GLOBAL query_cache_type = 0;
-SET GLOBAL query_cache_size = 0;
+-- query_cache_type/query_cache_size removed in MySQL 8.0
 
 -- Show status
 SHOW VARIABLES LIKE 'character_set%';

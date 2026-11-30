@@ -148,7 +148,8 @@ class Ride(TimeStampedUUIDModel, SoftDeleteModel, StatusModel):
         null=True,
         blank=True,
         related_name='rides',
-        verbose_name=_('vehicle')
+        verbose_name=_('vehicle'),
+        # TODO: Will be implemented in Feature #2 (Driver Onboarding)
     )
     mode = models.ForeignKey(
         RideMode,
@@ -316,7 +317,8 @@ class RideLeg(TimeStampedUUIDModel, SoftDeleteModel, StatusModel):
         null=True,
         blank=True,
         related_name='ride_legs',
-        verbose_name=_('surge period')
+        verbose_name=_('surge period'),
+        # TODO: Will be implemented in Feature #7 (Surge/Bagyo Mode)
     )
 
     # Timestamps
@@ -404,7 +406,10 @@ class FareShare(TimeStampedUUIDModel, SoftDeleteModel):
         'payments.Payment',
         on_delete=models.CASCADE,
         related_name='fare_shares',
-        verbose_name=_('payment')
+        verbose_name=_('payment'),
+        # TODO: Will be implemented in Feature #3 (Payments)
+        null=True,
+        blank=True
     )
     passenger = models.ForeignKey(
         'accounts.User',

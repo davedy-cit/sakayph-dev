@@ -53,11 +53,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             gender=validated_data.get('gender'),
         )
 
-        # Create subtype profile
-        if user_role == User.UserRole.PASSENGER:
-            Passenger.objects.create(id=user)
-        elif user_role == User.UserRole.DRIVER:
-            Driver.objects.create(id=user)
+        # Passenger/Driver profile is created automatically via post_save signal
+        # (see accounts/signals.py create_user_profile)
 
         return user
 
