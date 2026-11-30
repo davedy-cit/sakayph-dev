@@ -233,3 +233,103 @@ class RateLimitPermission(permissions.BasePermission):
         # Actual rate limiting is handled by throttle classes
         # This is a placeholder for custom rate limit logic if needed
         return True
+
+
+# ==================== Feature #2: Driver Onboarding Permissions ====================
+
+class IsLGUOfficer(permissions.BasePermission):
+    """
+    Allows access only to LGU officers.
+
+    Single Responsibility: Only checks if user is an LGU officer.
+    """
+    message = 'Only LGU officers can access this resource.'
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+
+        # Check if user is staff/superuser or has LGU officer profile
+        if request.user.is_staff or request.user.is_superuser:
+            return True
+
+        # Check for LGU officer profile (to be implemented)
+        # For now, allow staff users
+        return request.user.is_staff
+
+
+class CanVerifyDocuments(permissions.BasePermission):
+    """
+    Allows document verification.
+
+    Single Responsibility: Only checks document verification permission.
+    """
+    message = 'You do not have permission to verify documents.'
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+
+        # Admin, staff, or LGU officer can verify documents
+        return (
+            request.user.is_staff
+            or request.user.is_superuser
+            or getattr(request.user, 'is_lgu_officer', False)
+        )
+
+
+class IsAccreditationOwner(permissions.BasePermission):
+    """
+    Allows access only to the driver who owns the accreditation.
+
+    Single Responsibility: Only checks accreditation ownership.
+    """
+    message = 'You can only access your own accreditation.'
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+
+        # Admin/staff can access everything
+        if user.is_staff or user.is_superuser:
+            return True
+
+        # Check if user is the driver
+        if hasattr(obj, 'driver'):
+            return obj.driver_id == user.user_id
+        elif hasattr(obj, 'driver_id'):
+            return obj.driver_id == user.user_id
+
+        return False
+
+
+class CanReviewAccreditation(permissions.BasePermission):
+    """
+    Allows LGU officers to review accreditation applications.
+
+    Single Responsibility: Only checks accreditation review permission.
+    """
+    message = 'You do not have permission to review accreditation applications.'
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated):
+            return False
+
+        # LGU officer or admin can review
+        return request.user.is_staff or request.user.is_superuser
+
+    def has_object_permission(self, request, view, obj):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False
+
+        # Admin can review all
+        if user.is_staff or user.is_superuser:
+            return True
+
+        # LGU officer can only review applications for their LGU
+        if hasattr(obj, 'lgu_unit') and hasattr(user, 'lgu_officer_profile'):
+            return obj.lgu_unit == user.lgu_officer_profile.lgu_unit
+
+        return False
