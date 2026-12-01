@@ -144,6 +144,33 @@ class LGUUnit(TimeStampedUUIDModel):
         return f"{self.code} - {self.name}"
 
 
+class LGUOfficerProfile(TimeStampedUUIDModel, SoftDeleteModel):
+    """LGU Officer profile linked to an LGU unit for accreditation review jurisdiction."""
+
+    user = models.OneToOneField(
+        'accounts.User',
+        on_delete=models.CASCADE,
+        related_name='lgu_officer_profile',
+        verbose_name=_('user')
+    )
+    lgu_unit = models.ForeignKey(
+        LGUUnit,
+        on_delete=models.PROTECT,
+        related_name='officers',
+        verbose_name=_('LGU unit')
+    )
+    position = models.CharField(_('position'), max_length=100, blank=True)
+    is_active = models.BooleanField(_('is active'), default=True)
+
+    class Meta:
+        db_table = 'lgu_officer_profiles'
+        verbose_name = _('LGU officer profile')
+        verbose_name_plural = _('LGU officer profiles')
+
+    def __str__(self):
+        return f"{self.user.full_name} - {self.lgu_unit.code}"
+
+
 class DriverAccreditation(TimeStampedUUIDModel, SoftDeleteModel):
     """LGU Accreditation for drivers (Sertipikadong Manong)."""
 
@@ -169,7 +196,7 @@ class DriverAccreditation(TimeStampedUUIDModel, SoftDeleteModel):
         null=True,
         blank=True
     )
-    badge_number = models.CharField(_('badge number'), max_length=30, unique=True, blank=True)
+    badge_number = models.CharField(_('badge number'), max_length=30, unique=True, null=True, blank=True)
     accreditation_status = models.CharField(
         _('accreditation status'),
         max_length=16,

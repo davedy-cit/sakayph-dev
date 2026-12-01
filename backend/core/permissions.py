@@ -241,7 +241,7 @@ class IsLGUOfficer(permissions.BasePermission):
     """
     Allows access only to LGU officers.
 
-    Single Responsibility: Only checks if user is an LGU officer.
+    Single Responsibility: Only checks if user is an LGU officer with active LGU unit assignment.
     """
     message = 'Only LGU officers can access this resource.'
 
@@ -249,13 +249,42 @@ class IsLGUOfficer(permissions.BasePermission):
         if not (request.user and request.user.is_authenticated):
             return False
 
-        # Check if user is staff/superuser or has LGU officer profile
+        # Superusers and staff always have access
         if request.user.is_staff or request.user.is_superuser:
             return True
 
-        # Check for LGU officer profile (to be implemented)
-        # For now, allow staff users
-        return request.user.is_staff
+        # Check for LGU officer profile with active LGU unit assignment
+        if hasattr(request.user, 'lgu_officer_profile'):
+            profile = request.user.lgu_officer_profile
+            return profile.is_active and profile.lgu_unit and profile.lgu_unit.is_active
+
+        return False
+
+
+class IsLGUOfficerForUnit(permissions.BasePermission):
+    """
+    Allows access only to LGU officers for their specific LGU unit.
+    Use for object-level permissions (e.g., reviewing specific accreditation).
+    """
+    message = 'You can only access accreditations for your assigned LGU unit.'
+
+    def has_permission(self, request, view):
+        return IsLGUOfficer().has_permission(request, view)
+
+    def has_object_permission(self, request, view, obj):
+        if request.user.is_staff or request.user.is_superuser:
+            return True
+
+        if hasattr(request.user, 'lgu_officer_profile'):
+            profile = request.user.lgu_officer_profile
+            # Check if the object's LGU unit matches the officer's assigned unit
+            if hasattr(obj, 'lgu_unit'):
+                return profile.lgu_unit_id == obj.lgu_unit_id
+            # For accreditation objects
+            if hasattr(obj, 'lgu_unit'):
+                return profile.lgu_unit_id == obj.lgu_unit_id
+
+        return False
 
 
 class CanVerifyDocuments(permissions.BasePermission):

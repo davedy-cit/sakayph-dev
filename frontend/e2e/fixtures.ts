@@ -9,11 +9,12 @@ export const testDriver = {
   email: 'juan.delacruz@test.com',
 };
 
+// Test LGU Officer superuser (created via manage.py)
 export const testLGUOfficer = {
-  phone: '09179876543',
-  fullName: 'Maria Santos',
-  password: 'OfficerPass123!',
-  email: 'maria.santos@lgu.gov.ph',
+  phone: '09170000001',
+  fullName: 'Test LGU Officer',
+  password: 'TestPass123!',
+  email: 'lgu.officer@test.com',
 };
 
 export const testPassenger = {
@@ -131,10 +132,11 @@ export async function getPendingAccreditations(request: APIRequestContext, token
   return response;
 }
 
-export async function reviewAccreditation(request: APIRequestContext, token: string, accreditationId: string, action: 'approve' | 'reject', notes?: string) {
-  const response = await request.post(`${API_LGU}/accreditations/${accreditationId}/review/`, {
+export async function reviewAccreditation(request: APIRequestContext, token: string, accreditationId: string, action: 'approve' | 'reject' | 'request_docs', notes?: string) {
+  const endpoint = action === 'approve' ? 'approve' : action === 'reject' ? 'reject' : 'request-more-docs';
+  const response = await request.post(`${API_LGU}/accreditations/${accreditationId}/${endpoint}/`, {
     headers: { Authorization: `Bearer ${token}` },
-    data: { action, notes },
+    data: { notes },
   });
   return response;
 }
@@ -147,9 +149,33 @@ export async function downloadBadge(request: APIRequestContext, token: string) {
   return response;
 }
 
-export async function verifyBadgePublic(request: APIRequestContext, badgeNumber: string) {
+export async function verifyBadgePublic(request: APIRequestContext, badgeNumber: string, driverId?: string, lguCode?: string) {
   // Public badge verification is at /api/v1/driver/public/verify-badge/
-  const response = await request.get(`${API_DRIVER}/public/verify-badge/?badge_number=${badgeNumber}`);
+  let url = `${API_DRIVER}/public/verify-badge/?badge_number=${badgeNumber}`;
+  if (driverId) url += `&driver_id=${driverId}`;
+  if (lguCode) url += `&lgu_code=${lguCode}`;
+  const response = await request.get(url);
+  return response;
+}
+
+export async function createLGUOfficerProfile(request: APIRequestContext, userId: string, lguUnitId: string) {
+  // Test-only endpoint to create LGUOfficerProfile
+  const response = await request.post(`${API_DRIVER}/test/create-lgu-officer-profile/`, {
+    data: { user_id: userId, lgu_unit_id: lguUnitId },
+  });
+  return response;
+}
+
+export async function promoteToStaff(request: APIRequestContext, userId: string) {
+  // Test-only endpoint to promote user to staff
+  const response = await request.post(`${API_DRIVER}/test/promote-to-staff/`, {
+    data: { user_id: userId },
+  });
+  return response;
+}
+
+export async function getLGUUnits(request: APIRequestContext) {
+  const response = await request.get(`${API_LGU}/units/`);
   return response;
 }
 

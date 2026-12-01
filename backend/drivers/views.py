@@ -3,12 +3,15 @@ Views for drivers app - Vehicle, Accreditation, Documents, LGU Officer.
 """
 import base64
 from rest_framework import status, viewsets, generics
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.exceptions import NotFound
+from django.http import Http404
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django.utils import timezone
 from django.db.models import Q
+from django.conf import settings
 
 from .models import (
     Vehicle, LGUUnit, DriverAccreditation, DriverDocument,
@@ -87,15 +90,26 @@ class DriverAccreditationViewSet(viewsets.ModelViewSet):
         return DriverAccreditation.objects.filter(driver=self.request.user)
 
     def get_object(self):
-        obj, created = DriverAccreditation.objects.get_or_create(driver=self.request.user)
-        return obj
+        try:
+            return DriverAccreditation.objects.get(driver=self.request.user)
+        except DriverAccreditation.DoesNotExist:
+            raise Http404("No accreditation found for this driver")
 
     @action(detail=False, methods=['get'])
     def me(self, request):
         """Get current driver's accreditation status."""
-        accreditation, created = DriverAccreditation.objects.get_or_create(driver=request.user)
-        serializer = self.get_serializer(accreditation)
-        return Response(serializer.data)
+        try:
+            accreditation = DriverAccreditation.objects.get(driver=request.user)
+            serializer = self.get_serializer(accreditation)
+            return Response(serializer.data)
+        except DriverAccreditation.DoesNotExist:
+            # Return status info without creating a record
+            return Response({
+                'accreditation_status': 'not_applied',
+                'message': 'No accreditation application found. Use POST /apply/ to submit.',
+                'driver_id': str(request.user.id),
+                'has_license': bool(getattr(request.user, 'driver_profile', None) and request.user.driver_profile.license_number)
+            }, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['post'])
     def apply(self, request):
@@ -270,8 +284,14 @@ class LGUAccreditationViewSet(viewsets.ModelViewSet):
         if user.is_staff or user.is_superuser:
             return DriverAccreditation.objects.select_related('driver', 'lgu_unit', 'verified_by').all()
 
-        # TODO: Filter by officer's assigned LGU when LGU officer profile is implemented
-        return DriverAccreditation.objects.select_related('driver', 'lgu_unit', 'verified_by').all()
+        # Filter by officer's assigned LGU unit
+        if hasattr(user, 'lgu_officer_profile') and user.lgu_officer_profile.is_active:
+            return DriverAccreditation.objects.select_related(
+                'driver', 'lgu_unit', 'verified_by'
+            ).filter(lgu_unit=user.lgu_officer_profile.lgu_unit)
+
+        # No LGU assignment - return empty queryset
+        return DriverAccreditation.objects.none()
 
     @action(detail=False, methods=['get'])
     def pending(self, request):
@@ -458,3 +478,119 @@ class BadgeVerificationView(generics.GenericAPIView):
         if result.get('success'):
             return Response(result)
         return Response(result, status=status.HTTP_404_NOT_FOUND if not result.get('verified') else status.HTTP_200_OK)
+
+
+# ==================== Test Utilities (DEBUG only) ====================
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def test_create_lgu_officer_profile(request):
+    """
+    Test-only endpoint to create LGUOfficerProfile for a user.
+    Only available when DEBUG=True.
+
+    POST /api/v1/driver/test/create-lgu-officer-profile/
+    {
+        "user_id": "uuid",
+        "lgu_unit_id": "uuid",
+        "position": "LGU Officer" (optional)
+    }
+    """
+    if not settings.DEBUG:
+        return Response(
+            {'error': 'This endpoint is only available in DEBUG mode'},
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    user_id = request.data.get('user_id')
+    lgu_unit_id = request.data.get('lgu_unit_id')
+    position = request.data.get('position', 'LGU Officer')
+
+    if not user_id or not lgu_unit_id:
+        return Response(
+            {'error': 'user_id and lgu_unit_id are required'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    from accounts.models import User
+    from drivers.models import LGUUnit, LGUOfficerProfile
+
+    try:
+        user = User.objects.get(user_id=user_id)
+    except User.DoesNotExist:
+        return Response(
+            {'error': 'User not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    try:
+        lgu_unit = LGUUnit.objects.get(id=lgu_unit_id)
+    except LGUUnit.DoesNotExist:
+        return Response(
+            {'error': 'LGU unit not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    # Create or update LGUOfficerProfile
+    profile, created = LGUOfficerProfile.objects.update_or_create(
+        user=user,
+        defaults={
+            'lgu_unit': lgu_unit,
+            'position': position,
+            'is_active': True
+        }
+    )
+
+    return Response({
+        'success': True,
+        'created': created,
+        'profile_id': str(profile.id),
+        'user_id': str(user.user_id),
+        'lgu_unit_code': lgu_unit.code
+    }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+def test_promote_to_staff(request):
+    """
+    Test-only endpoint to promote a user to staff.
+    Only available when DEBUG=True.
+
+    POST /api/v1/driver/test/promote-to-staff/
+    {
+        "user_id": "uuid"
+    }
+    """
+    if not settings.DEBUG:
+        return Response(
+            {'error': 'This endpoint is only available in DEBUG mode'},
+            status=status.HTTP_403_FORBIDDEN
+        )
+
+    user_id = request.data.get('user_id')
+
+    if not user_id:
+        return Response(
+            {'error': 'user_id is required'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    from accounts.models import User
+
+    try:
+        user = User.objects.get(user_id=user_id)
+    except User.DoesNotExist:
+        return Response(
+            {'error': 'User not found'},
+            status=status.HTTP_404_NOT_FOUND
+        )
+
+    user.is_staff = True
+    user.save(update_fields=['is_staff'])
+
+    return Response({
+        'success': True,
+        'user_id': str(user.user_id),
+        'is_staff': user.is_staff
+    })

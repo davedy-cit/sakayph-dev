@@ -25,4 +25,7 @@ urlpatterns = [
     path('', include(router.urls)),
     # Public verification endpoint
     path('public/verify-badge/', views.BadgeVerificationView.as_view(), name='verify-badge'),
+    # Test utilities (DEBUG only)
+    path('test/create-lgu-officer-profile/', views.test_create_lgu_officer_profile, name='test-create-lgu-officer-profile'),
+    path('test/promote-to-staff/', views.test_promote_to_staff, name='test-promote-to-staff'),
 ]

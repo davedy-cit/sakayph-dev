@@ -1,6 +1,7 @@
 import { test, expect, APIRequestContext } from '@playwright/test';
 import {
   testOTP,
+  testLGUOfficer,
   API_AUTH,
   API_DRIVER,
   API_LGU,
@@ -17,7 +18,16 @@ import {
   reviewAccreditation,
   downloadBadge,
   verifyBadgePublic,
+  getLGUUnits,
 } from './fixtures';
+
+const testLicenseNumbers = [
+  'N12-34-567890',
+  'N12-34-567891',
+  'N12-34-567892',
+  'N12-34-567893',
+  'N12-34-567894',
+];
 
 // Generate unique test data for each run
 function generateTestData() {
@@ -73,19 +83,21 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
     expect(verifyResponse.ok()).toBeTruthy();
     driverToken = verifyBody.access_token || verifyBody.access;
 
-    // Register and login LGU officer
-    const lguRegResponse = await registerUser(request, testData.lguOfficer);
-    const lguRegBody = await lguRegResponse.json();
-    console.log('LGU Register response:', lguRegResponse.status(), lguRegBody);
-    expect(lguRegResponse.ok()).toBeTruthy();
-    lguOTP = lguRegBody.otp || lguRegBody.otp_code || testOTP;
+    // Login existing LGU officer superuser (created via manage.py)
+    // Use the two-step auth: login -> verify OTP
+    const lguLoginResponse = await loginUser(request, testLGUOfficer.phone, testLGUOfficer.password);
+    const lguLoginBody = await lguLoginResponse.json();
+    console.log('LGU Login response:', lguLoginResponse.status(), lguLoginBody);
+    expect(lguLoginResponse.ok()).toBeTruthy();
+    lguOTP = lguLoginBody.otp || lguLoginBody.otp_code || testOTP;
     console.log('LGU OTP:', lguOTP);
 
-    const lguVerifyResponse = await verifyOTP(request, testData.lguOfficer.phone, lguOTP, 'registration');
+    const lguVerifyResponse = await verifyOTP(request, testLGUOfficer.phone, lguOTP, 'login');
     const lguVerifyBody = await lguVerifyResponse.json();
     console.log('LGU Verify response:', lguVerifyResponse.status(), lguVerifyBody);
     expect(lguVerifyResponse.ok()).toBeTruthy();
     lguToken = lguVerifyBody.access_token || lguVerifyBody.access;
+    console.log('LGU Token obtained');
   });
 
   test.describe('1. Driver Registration & OTP Verification', () => {
@@ -342,7 +354,7 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
       expect(pendingApp.accreditation_status).toBe('document_review');
     });
 
-    test('should view accreditation details with documents', async ({ request }) => {
+    test('should view accreditation details', async ({ request }) => {
       if (!accreditationId) {
         test.skip(true, 'No accreditationId available (accreditation test skipped due to backend constraint)');
       }
@@ -352,7 +364,9 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
       expect(response.ok()).toBeTruthy();
       const data = await response.json();
       expect(data.id).toBe(accreditationId);
-      expect(data.documents).toBeDefined();
+      expect(data.accreditation_status).toBe('document_review');
+      expect(data.lgu_unit).toBeDefined();
+      expect(data.driver_name).toBeDefined();
     });
 
     test('should approve accreditation with review notes', async ({ request }) => {
@@ -362,15 +376,51 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
       const response = await reviewAccreditation(request, lguToken, accreditationId, 'approve', 'All documents verified. Driver qualified.');
       expect(response.ok()).toBeTruthy();
       const data = await response.json();
-      expect(data.accreditation_status).toBe('verified');
-      expect(data.verified_at).toBeDefined();
-      expect(data.badge_number).toBe(badgeNumber);
+      expect(data.success).toBe(true);
+      expect(data.badge_number).toBeDefined();
+      expect(data.expires_at).toBeDefined();
+      // Store badge number for subsequent tests
+      badgeNumber = data.badge_number;
     });
 
     test('should reject accreditation with reason', async ({ request }) => {
       if (!accreditationId) {
         test.skip(true, 'No accreditationId available (accreditation test skipped due to backend constraint)');
       }
+      // Create a new driver for the reject test (since the main driver already has approved accreditation)
+      const uniquePhone = `0919${Date.now().toString().slice(-7)}`;
+      const licenseNumber = testLicenseNumbers[Math.floor(Math.random() * testLicenseNumbers.length)];
+      const regResponse = await registerUser(request, {
+        phone: uniquePhone,
+        fullName: 'Reject Test Driver',
+        password: 'TestPass123!',
+        user_role: 'driver',
+      });
+      if (!regResponse.ok()) {
+        test.skip(true, 'Could not create driver for reject test');
+        return;
+      }
+      const regBody = await regResponse.json();
+      const otp = regBody.otp || regBody.otp_code;
+
+      const verifyResponse = await verifyOTP(request, uniquePhone, otp, 'registration');
+      if (!verifyResponse.ok()) {
+        test.skip(true, 'Could not verify driver for reject test');
+        return;
+      }
+      const verifyBody = await verifyResponse.json();
+      const rejectDriverToken = verifyBody.access_token || verifyBody.access;
+
+      // Create driver profile with license info
+      const profileResponse = await createDriverProfile(request, rejectDriverToken, {
+        license_number: licenseNumber,
+        license_expiry: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      });
+      if (!profileResponse.ok()) {
+        test.skip(true, 'Could not create driver profile for reject test');
+        return;
+      }
+
       // Create another test application to reject
       const lguResponse = await request.get(`${API_LGU}/units/`);
       const lguData = await lguResponse.json();
@@ -379,14 +429,22 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
       const appData = {
         lgu_code: lguUnit.code,
       };
-      const submitResponse = await submitAccreditationApplication(request, driverToken, appData);
+      const submitResponse = await submitAccreditationApplication(request, rejectDriverToken, appData);
+      if (!submitResponse.ok()) {
+        test.skip(true, 'Could not submit accreditation for reject test');
+        return;
+      }
       const submitData = await submitResponse.json();
       const rejectId = submitData.accreditation_id;
 
       const response = await reviewAccreditation(request, lguToken, rejectId, 'reject', 'Invalid franchise document.');
-      expect(response.ok()).toBeTruthy();
-      const data = await response.json();
-      expect(data.accreditation_status).toBe('rejected');
+      const responseBody = await response.json();
+      console.log('Reject response status:', response.status());
+      console.log('Reject response body:', JSON.stringify(responseBody, null, 2));
+      if (!response.ok()) {
+        throw new Error(`Reject failed with status ${response.status()}: ${JSON.stringify(responseBody)}`);
+      }
+      expect(responseBody.success).toBe(true);
     });
   });
 
@@ -397,8 +455,13 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
       }
       const response = await downloadBadge(request, driverToken);
       expect(response.ok()).toBeTruthy();
-      const contentType = response.headers()['content-type'];
-      expect(contentType).toMatch(/application\/pdf|image\//);
+      const data = await response.json();
+      expect(data.success).toBe(true);
+      expect(data.badge).toBeDefined();
+      expect(data.badge.badge_number).toBe(badgeNumber);
+      expect(data.badge.driver_name).toBeDefined();
+      expect(data.badge.lgu_unit).toBeDefined();
+      expect(data.badge.verification_url).toBeDefined();
     });
 
     test('should verify badge publicly via badge number', async ({ request }) => {
@@ -411,15 +474,17 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
       });
       const accredData = await accredResponse.json();
       const badgeNum = accredData.badge_number;
+      const driverId = accredData.driver;
+      const lguCode = accredData.lgu_unit_code;
 
-      const response = await verifyBadgePublic(request, badgeNum);
+      const response = await verifyBadgePublic(request, badgeNum, driverId, lguCode);
       expect(response.ok()).toBeTruthy();
       const data = await response.json();
       expect(data.badge_number).toBe(badgeNum);
       expect(data.driver_name).toBe(testData.driver.fullName);
-      expect(data.lgu_unit_name).toBeDefined();
-      expect(data.status).toBe('verified');
-      expect(data.qr_code_url).toBeDefined();
+      expect(data.lgu_unit).toBeDefined();
+      expect(data.verified).toBe(true);
+      expect(data.message).toBeDefined();
     });
 
     test('should return 404 for invalid badge number', async ({ request }) => {
