@@ -5,8 +5,18 @@ import pytest
 from django.test import TestCase
 from rest_framework.test import APIClient
 from django.contrib.auth import get_user_model
+from django.conf import settings
 
 User = get_user_model()
+
+
+@pytest.fixture
+def debug_settings():
+    """Enable DEBUG mode for tests that need it (e.g., OTP in response)."""
+    original_debug = settings.DEBUG
+    settings.DEBUG = True
+    yield
+    settings.DEBUG = original_debug
 
 
 @pytest.fixture

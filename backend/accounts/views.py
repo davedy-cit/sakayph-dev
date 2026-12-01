@@ -391,17 +391,16 @@ class DriverProfileViewSet(viewsets.GenericViewSet):
             user.user_role = User.UserRole.DRIVER
             user.save(update_fields=['user_role'])
 
-        # Create or update driver profile
-        driver, created = Driver.objects.get_or_create(id=user)
+        # Let serializer handle creation/update - don't pre-create Driver
         serializer = DriverRegistrationSerializer(
-            driver, data=request.data, partial=not created, context={'request': request}
+            data=request.data, context={'request': request}
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        driver = serializer.save()
 
         return Response(
             DriverProfileSerializer(driver).data,
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+            status=status.HTTP_201_CREATED
         )
 
     @action(detail=False, methods=['put', 'patch'])

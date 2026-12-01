@@ -1,0 +1,710 @@
+// Driver Dashboard Page
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Car, Shield, Wallet, Clock,
+  LogOut, Settings, ChevronRight,
+  TrendingUp,
+  FileText, AlertTriangle
+} from 'lucide-react';
+import type { DriverProfile, Vehicle, BadgeData } from '../../types';
+import { driverApi, authApi } from '../../services/api';
+import { VehicleCard } from '../../components/driver/VehicleCard';
+import { AccreditationBadge, MiniAccreditationBadge } from '../../components/driver/AccreditationBadge';
+import { Button } from '../../components/ui/Button';
+import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { Badge, StatusBadge } from '../../components/ui/Badge';
+import { Modal, ConfirmModal } from '../../components/ui/Modal';
+import { Input } from '../../components/ui/Input';
+import { Select } from '../../components/ui/Select';
+import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
+
+export const DriverDashboardPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+  const { showToast } = useToast();
+
+  const [profile, setProfile] = useState<DriverProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isOnline, setIsOnline] = useState(false);
+  const [showVehicleModal, setShowVehicleModal] = useState(false);
+  const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [badgeData, setBadgeData] = useState<BadgeData | null>(null);
+
+  // Load profile on mount
+  const loadProfile = useCallback(async () => {
+    try {
+      const response = await driverApi.getProfile();
+      setProfile(response);
+      setIsOnline(response.is_online);
+
+      // Fetch badge data if accredited
+      if (response.accreditation?.accreditation_status === 'verified') {
+        try {
+          const badge = await driverApi.getBadge();
+          setBadgeData(badge);
+        } catch (error) {
+          console.warn('Could not fetch badge data:', error);
+        }
+      }
+    } catch (error) {
+      showToast({ type: 'error', title: 'Failed to load profile' });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
+
+  const handleGoOnline = async () => {
+    try {
+      await authApi.goOnline();
+      setIsOnline(true);
+      showToast({ type: 'success', title: 'You are now online' });
+      loadProfile();
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Cannot go online', message: error.response?.data?.error });
+    }
+  };
+
+  const handleGoOffline = async () => {
+    try {
+      await authApi.goOffline();
+      setIsOnline(false);
+      showToast({ type: 'success', title: 'You are now offline' });
+      loadProfile();
+    } catch (error) {
+      showToast({ type: 'error', title: 'Failed to go offline' });
+    }
+  };
+
+  const handleSetPrimaryVehicle = async (vehicleId: string) => {
+    try {
+      await driverApi.setPrimaryVehicle(vehicleId);
+      showToast({ type: 'success', title: 'Primary vehicle updated' });
+      loadProfile();
+    } catch (error) {
+      showToast({ type: 'error', title: 'Failed to set primary vehicle' });
+    }
+  };
+
+  const handleDeleteVehicle = async (vehicleId: string) => {
+    try {
+      await driverApi.deleteVehicle(vehicleId);
+      showToast({ type: 'success', title: 'Vehicle deleted' });
+      loadProfile();
+    } catch (error) {
+      showToast({ type: 'error', title: 'Failed to delete vehicle' });
+    }
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
+  const handleDownload = async () => {
+    if (!badgeData) return;
+    try {
+      const blob = await driverApi.downloadBadge();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `sakay-badge-${badgeData.badge_number}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      showToast({ type: 'success', title: 'Badge downloaded' });
+    } catch (error) {
+      showToast({ type: 'error', title: 'Download failed' });
+    }
+  };
+
+  const handleShare = () => {
+    if (!badgeData) return;
+    if (navigator.share) {
+      navigator.share({
+        title: 'My Sakay.ph Accreditation Badge',
+        text: `Verify my accreditation: ${badgeData.verification_url}`,
+        url: badgeData.verification_url,
+      });
+    } else {
+      navigator.clipboard.writeText(badgeData.verification_url);
+      showToast({ type: 'success', title: 'Verification link copied to clipboard' });
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-sakay-green border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-gray-600">Please log in to access the dashboard</p>
+          <Button onClick={() => navigate('/login')} className="mt-4">Log In</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const accreditation = profile.accreditation;
+  const vehicles = profile.vehicles;
+  const primaryVehicle = profile.primary_vehicle;
+  const documents = profile.documents;
+  const trainings = profile.trainings;
+
+  // Stats
+  const expiringDocs = documents.filter(d => d.is_expired || (d.expiry_date && new Date(d.expiry_date) < new Date(Date.now() + 30 * 24 * 60 * 60 * 1000))).length;
+  const pendingDocs = documents.filter(d => d.status === 'pending').length;
+  const expiringTrainings = trainings.filter(t => t.expires_at && new Date(t.expires_at) < new Date(Date.now() + 60 * 24 * 60 * 60 * 1000)).length;
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white border-b border-gray-100 sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center gap-4">
+              <h1 className="text-xl font-bold text-gray-900">Driver Dashboard</h1>
+              <MiniAccreditationBadge accreditation={accreditation} />
+            </div>
+
+            <div className="flex items-center gap-4">
+              {/* Online Toggle */}
+              <div className="flex items-center gap-3">
+                <span className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium ${isOnline ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>
+                  <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-green-500' : 'bg-gray-400'}`} />
+                  {isOnline ? 'Online' : 'Offline'}
+                </span>
+                <Button
+                  variant={isOnline ? 'danger' : 'primary'}
+                  size="sm"
+                  onClick={isOnline ? handleGoOffline : handleGoOnline}
+                  disabled={!accreditation?.is_verified}
+                >
+                  {isOnline ? 'Go Offline' : 'Go Online'}
+                </Button>
+              </div>
+
+              <Button variant="ghost" size="sm" onClick={() => navigate('/driver/profile')}>
+                <Settings className="w-4 h-4" />
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowLogoutConfirm(true)}>
+                <LogOut className="w-4 h-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Welcome Section */}
+        <div className="mb-8">
+          <div className="bg-gradient-to-r from-sakay-green to-green-700 rounded-2xl p-6 sm:p-8 text-white">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h2 className="text-2xl sm:text-3xl font-bold">Welcome back, {profile.user_name}!</h2>
+                <p className="text-green-100 mt-1">
+                  {isOnline
+                    ? 'You are online and ready to accept rides'
+                    : 'Go online to start accepting rides'}
+                </p>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="text-center">
+                  <p className="text-3xl font-bold">{profile.rating_display}</p>
+                  <p className="text-green-100 text-sm">Rating</p>
+                </div>
+                <div className="w-px h-12 bg-green-300 mx-4" />
+                <div className="text-center">
+                  <p className="text-3xl font-bold">{profile.total_trips}</p>
+                  <p className="text-green-100 text-sm">Total Trips</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Quick Stats */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">Vehicles</p>
+                <p className="text-2xl font-bold text-gray-900">{vehicles.length}</p>
+              </div>
+              <Car className="w-10 h-10 text-sakay-green" />
+            </div>
+          </Card>
+
+          <Card className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">Documents</p>
+                <p className="text-2xl font-bold text-gray-900">{documents.length}</p>
+              </div>
+              <Badge className="w-10 h-10" variant={pendingDocs > 0 ? 'warning' : 'success'} dot>
+                {pendingDocs > 0 ? pendingDocs : '✓'}
+              </Badge>
+            </div>
+            </Card>
+
+            <Card className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-500">Expiring Soon</p>
+                  <p className="text-2xl font-bold text-gray-900">{expiringDocs + expiringTrainings}</p>
+                </div>
+                <Clock className="w-10 h-10 text-orange-500" />
+              </div>
+            </Card>
+
+            <Card className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-500">Trainings</p>
+                  <p className="text-2xl font-bold text-gray-900">{trainings.length}</p>
+                </div>
+                <TrendingUp className="w-10 h-10 text-blue-500" />
+              </div>
+            </Card>
+          </div>
+
+        {/* Accreditation Badge */}
+        <div className="mb-8">
+          <AccreditationBadge
+            accreditation={accreditation}
+            badgeData={badgeData}
+            onDownloadClick={handleDownload}
+            onShareClick={handleShare}
+          />
+        </div>
+
+        {/* Alerts */}
+        {(expiringDocs > 0 || expiringTrainings > 0 || pendingDocs > 0) && (
+          <div className="mb-8 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-yellow-600 mt-0.5" />
+              <div className="flex-1">
+                <p className="font-medium text-yellow-800">Action Required</p>
+                <ul className="list-disc list-inside text-sm text-yellow-700 mt-1 space-y-1">
+                  {expiringDocs > 0 && <li>{expiringDocs} document(s) expiring within 30 days</li>}
+                  {pendingDocs > 0 && <li>{pendingDocs} document(s) pending review</li>}
+                  {expiringTrainings > 0 && <li>{expiringTrainings} training(s) expiring within 60 days</li>}
+                </ul>
+                <Button variant="outline" size="sm" className="mt-2" onClick={() => navigate('/driver/documents')}>
+                  View Documents
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Grid Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Column - Vehicles */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* Vehicles Section */}
+            <Card>
+              <CardHeader
+                title="Your Vehicles"
+                subtitle={`${vehicles.length} vehicle${vehicles.length !== 1 ? 's' : ''} registered`}
+                action={
+                  <Button variant="primary" size="sm" onClick={() => setShowVehicleModal(true)} leftIcon={<ChevronRight className="w-4 h-4" />}>
+                    Add Vehicle
+                  </Button>
+                }
+              />
+              <CardContent>
+                <VehicleList
+                  vehicles={vehicles}
+                  primaryVehicleId={primaryVehicle?.id}
+                  onSetPrimary={handleSetPrimaryVehicle}
+                  onDelete={handleDeleteVehicle}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Documents Section */}
+            <Card>
+              <CardHeader
+                title="Documents"
+                subtitle={`${documents.length} documents • ${pendingDocs} pending`}
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => navigate('/driver/documents')}>
+                    Manage
+                  </Button>
+                }
+              />
+              <CardContent>
+                {documents.length === 0 ? (
+                  <div className="text-center py-8">
+                    <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                    <p className="text-gray-500">No documents uploaded</p>
+                    <Button variant="outline" size="sm" className="mt-2" onClick={() => navigate('/driver/documents')}>
+                      Upload Documents
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {documents.slice(0, 3).map(doc => (
+                      <div key={doc.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
+                            <FileText className="w-4 h-4 text-gray-500" />
+                          </div>
+                          <div>
+                            <p className="font-medium text-gray-900 text-sm">{doc.file_name}</p>
+                            <p className="text-xs text-gray-500">
+                              {doc.document_type.replace('_', ' ')} • {(doc.file_size / 1024).toFixed(1)} KB
+                            </p>
+                          </div>
+                        </div>
+                        <StatusBadge status={doc.status} type="document" />
+                      </div>
+                    ))}
+                    {documents.length > 3 && (
+                      <Button variant="ghost" size="sm" className="w-full" onClick={() => navigate('/driver/documents')}>
+                        View all {documents.length} documents
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right Column - Quick Actions & Info */}
+          <div className="space-y-6">
+            {/* Quick Actions */}
+            <Card>
+              <CardHeader title="Quick Actions" />
+              <CardContent>
+                <div className="space-y-3">
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/accreditation/status')}>
+                    <Shield className="w-5 h-5" />
+                    <span>Accreditation Status</span>
+                  </Button>
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/documents')}>
+                    <FileText className="w-5 h-5" />
+                    <span>Manage Documents</span>
+                  </Button>
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/vehicles')}>
+                    <Car className="w-5 h-5" />
+                    <span>Vehicle Management</span>
+                  </Button>
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/trainings')}>
+                    <TrendingUp className="w-5 h-5" />
+                    <span>Trainings & Certificates</span>
+                  </Button>
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/earnings')}>
+                    <Wallet className="w-5 h-5" />
+                    <span>Earnings & Payouts</span>
+                  </Button>
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/profile')}>
+                    <Settings className="w-5 h-5" />
+                    <span>Profile Settings</span>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* LGU Info */}
+            {accreditation && (
+              <Card>
+                <CardHeader title="Accreditation Info" />
+                <CardContent>
+                  <div className="space-y-3">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">LGU</span>
+                      <span className="font-medium">{accreditation.lgu_unit_name}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Badge Number</span>
+                      <span className="font-medium font-mono">{accreditation.badge_number}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Status</span>
+                      <StatusBadge status={accreditation.accreditation_status} type="accreditation" />
+                    </div>
+                    {accreditation.expires_at && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-500">Expires</span>
+                        <span className={`font-medium ${accreditation.is_expired ? 'text-red-600' : ''}`}>
+                          {new Date(accreditation.expires_at).toLocaleDateString()}
+                          {accreditation.days_until_expiry <= 30 && (
+                            <span className="ml-2 text-red-500 text-xs">({accreditation.days_until_expiry} days)</span>
+                          )}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Earnings Preview */}
+            <Card>
+              <CardHeader
+                title="Today's Earnings"
+                action={<Button variant="ghost" size="sm">View All</Button>}
+              />
+              <CardContent>
+                <div className="text-center py-4">
+                  <p className="text-3xl font-bold text-gray-900">₱0.00</p>
+                  <p className="text-gray-500 text-sm">Go online to start earning</p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </main>
+
+      {/* Add Vehicle Modal */}
+      <Modal
+        isOpen={showVehicleModal}
+        onClose={() => { setShowVehicleModal(false); setEditingVehicle(null); }}
+        title={editingVehicle ? 'Edit Vehicle' : 'Add Vehicle'}
+        size="lg"
+      >
+        <AddVehicleForm
+          vehicle={editingVehicle}
+          onSubmit={async (data) => {
+            try {
+              if (editingVehicle) {
+                await driverApi.updateVehicle(editingVehicle.id, data);
+                showToast({ type: 'success', title: 'Vehicle updated' });
+              } else {
+                await driverApi.registerVehicle(data);
+                showToast({ type: 'success', title: 'Vehicle registered' });
+              }
+              setShowVehicleModal(false);
+              setEditingVehicle(null);
+              loadProfile();
+            } catch (error) {
+              showToast({ type: 'error', title: editingVehicle ? 'Failed to update' : 'Failed to register' });
+            }
+          }}
+          onClose={() => { setShowVehicleModal(false); setEditingVehicle(null); }}
+        />
+      </Modal>
+
+      {/* Logout Confirm */}
+      <ConfirmModal
+        isOpen={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        onConfirm={handleLogout}
+        title="Log Out"
+        message="Are you sure you want to log out?"
+        confirmText="Log Out"
+        variant="danger"
+      />
+    </div>
+  );
+};
+
+// AddVehicleForm Component
+interface AddVehicleFormProps {
+  vehicle: Vehicle | null;
+  onSubmit: (data: any) => void;
+  onClose: () => void;
+}
+
+const AddVehicleForm: React.FC<AddVehicleFormProps> = ({ vehicle, onSubmit, onClose }) => {
+  const [formData, setFormData] = useState({
+    plate_number: '',
+    vehicle_type: 'tricycle',
+    brand: '',
+    model: '',
+    color: '',
+    year: new Date().getFullYear(),
+    seat_capacity: 4,
+    or_number: '',
+    cr_number: '',
+    or_expiry: '',
+    cr_expiry: '',
+    insurance_expiry: '',
+  });
+
+  useEffect(() => {
+    if (vehicle) {
+      setFormData({
+        plate_number: vehicle.plate_number,
+        vehicle_type: vehicle.vehicle_type,
+        brand: vehicle.brand,
+        model: vehicle.model,
+        color: vehicle.color,
+        year: vehicle.year,
+        seat_capacity: vehicle.seat_capacity,
+        or_number: vehicle.or_number,
+        cr_number: vehicle.cr_number,
+        or_expiry: vehicle.or_expiry,
+        cr_expiry: vehicle.cr_expiry,
+        insurance_expiry: vehicle.insurance_expiry,
+      });
+    }
+  }, [vehicle]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit(formData);
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Input
+          label="Plate Number *"
+          value={formData.plate_number}
+          onChange={(e) => setFormData(prev => ({ ...prev, plate_number: e.target.value.toUpperCase() }))}
+          required
+        />
+        <Select
+          label="Vehicle Type *"
+          value={formData.vehicle_type}
+          onChange={(e) => setFormData(prev => ({ ...prev, vehicle_type: e.target.value }))}
+          options={[
+            { value: 'tricycle', label: 'Tricycle' },
+            { value: 'jeepney', label: 'Jeepney' },
+            { value: 'uv_express', label: 'UV Express' },
+            { value: 'habal_habal', label: 'Habal-habal' },
+            { value: 'etrike', label: 'E-Trike' },
+            { value: 'car', label: 'Car' },
+          ]}
+          required
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Input
+          label="Brand *"
+          value={formData.brand}
+          onChange={(e) => setFormData(prev => ({ ...prev, brand: e.target.value }))}
+          required
+        />
+        <Input
+          label="Model *"
+          value={formData.model}
+          onChange={(e) => setFormData(prev => ({ ...prev, model: e.target.value }))}
+          required
+        />
+        <Input
+          label="Color *"
+          value={formData.color}
+          onChange={(e) => setFormData(prev => ({ ...prev, color: e.target.value }))}
+          required
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Input
+          label="Year *"
+          type="number"
+          value={formData.year}
+          onChange={(e) => setFormData(prev => ({ ...prev, year: parseInt(e.target.value) || 0 }))}
+          min={1990}
+          max={new Date().getFullYear() + 1}
+          required
+        />
+        <Input
+          label="Seat Capacity *"
+          type="number"
+          value={formData.seat_capacity}
+          onChange={(e) => setFormData(prev => ({ ...prev, seat_capacity: parseInt(e.target.value) || 0 }))}
+          min={1}
+          max={30}
+          required
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Input
+          label="OR Number"
+          value={formData.or_number}
+          onChange={(e) => setFormData(prev => ({ ...prev, or_number: e.target.value }))}
+        />
+        <Input
+          label="CR Number"
+          value={formData.cr_number}
+          onChange={(e) => setFormData(prev => ({ ...prev, cr_number: e.target.value }))}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Input
+          label="OR Expiry"
+          type="date"
+          value={formData.or_expiry}
+          onChange={(e) => setFormData(prev => ({ ...prev, or_expiry: e.target.value }))}
+        />
+        <Input
+          label="CR Expiry"
+          type="date"
+          value={formData.cr_expiry}
+          onChange={(e) => setFormData(prev => ({ ...prev, cr_expiry: e.target.value }))}
+        />
+        <Input
+          label="Insurance Expiry"
+          type="date"
+          value={formData.insurance_expiry}
+          onChange={(e) => setFormData(prev => ({ ...prev, insurance_expiry: e.target.value }))}
+        />
+      </div>
+
+      <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+        <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="submit" variant="primary">
+          {vehicle ? 'Update Vehicle' : 'Register Vehicle'}
+        </Button>
+      </div>
+    </form>
+  );
+};
+
+// VehicleList Component (reused from VehicleCard)
+const VehicleList: React.FC<{
+  vehicles: Vehicle[];
+  primaryVehicleId?: string;
+  onSetPrimary: (id: string) => void;
+  onDelete: (id: string) => void;
+}> = ({ vehicles, primaryVehicleId, onSetPrimary, onDelete }) => {
+  if (vehicles.length === 0) {
+    return (
+      <div className="text-center py-8">
+        <Car className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+        <h3 className="text-lg font-medium text-gray-900 mb-1">No Vehicles Registered</h3>
+        <p className="text-gray-500 mb-6">Add your first vehicle to get started</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {vehicles.map(vehicle => (
+        <VehicleCard
+          key={vehicle.id}
+          vehicle={vehicle}
+          isPrimary={vehicle.id === primaryVehicleId}
+          onSetPrimary={onSetPrimary}
+          onDelete={onDelete}
+          showActions={true}
+        />
+      ))}
+    </div>
+  );
+};
+

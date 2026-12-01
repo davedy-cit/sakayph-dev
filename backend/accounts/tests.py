@@ -446,7 +446,7 @@ class DriverAPITest(TestCase):
 class TestUserAuthenticationFlow:
     """Integration tests for complete authentication flow."""
 
-    def test_complete_registration_to_login_flow(self, api_client):
+    def test_complete_registration_to_login_flow(self, api_client, debug_settings):
         """Test complete flow: register -> verify OTP -> login -> verify OTP."""
         # 1. Register
         register_data = {

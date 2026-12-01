@@ -21,6 +21,8 @@ urlpatterns = [
 
     # API v1
     path('api/v1/auth/', include('accounts.urls')),
+    path('api/v1/core/', include('core.urls')),
+    path('api/v1/maps/', include('maps.urls')),
     path('api/v1/passenger/', include('rides.urls.passenger')),
     path('api/v1/driver/', include('drivers.urls')),
     path('api/v1/rides/', include('rides.urls.rides')),

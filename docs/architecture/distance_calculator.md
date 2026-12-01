@@ -1,203 +1,247 @@
-# Distance Calculator - Google Maps Integration
+# Distance Calculator Implementation
 
 ## Overview
 
-This document describes how the distance calculator works with Google Maps API and how it's applied in the Sakay.ph ride-hailing project.
+**Primary Implementation: OpenStreetMap (OSM) / OSRM / Leaflet** — Free, no API keys, no credit card required.
 
-## Google Maps Distance Calculation Methods
+**Google Maps** is documented here **only for future project scale-up** when enterprise features are needed (Street View, advanced traffic layers, Places API business details, etc.).
 
-### 1. Distance Matrix API
-- **Purpose**: Calculate travel distance and time between multiple origins and destinations
-- **Best for**: Batch calculations, driver matching, fare estimation
-- **Response**: Distance in meters, duration in seconds, traffic-aware routing
+## Current Architecture: OSM/OSRM/Leaflet Stack
 
-### 2. Directions API
-- **Purpose**: Get detailed turn-by-turn directions
-- **Best for**: Navigation, route polyline display
-- **Response**: Route legs, steps, polyline, bounds
-
-### 3. Roads API (Snap to Roads)
-- **Purpose**: Snap GPS points to road network
-- **Best for**: Cleaning driver location tracks
-- **Response**: Snapped coordinates, place IDs
-
-### 4. Geocoding API
-- **Purpose**: Convert addresses to coordinates and vice versa
-- **Best for**: Address search, location autocomplete
-
-## Implementation in Sakay.ph
-
-### Core Distance Service (`core/services.py`)
-
-```python
-class IGeocodingService(ABC):
-    """Interface for geocoding services (Google Maps, etc.)."""
-    
-    @abstractmethod
-    def geocode(self, address: str) -> Optional[LocationData]:
-        """Convert address to coordinates and location details."""
-        pass
-    
-    @abstractmethod
-    def reverse_geocode(self, coordinates: Coordinates) -> Optional[LocationData]:
-        """Convert coordinates to address."""
-        pass
-    
-    @abstractmethod
-    def calculate_distance(self, origin: Coordinates, destination: Coordinates) -> float:
-        """Calculate distance in kilometers between two points."""
-        pass
-    
-    @abstractmethod
-    def calculate_eta(self, origin: Coordinates, destination: Coordinates, mode: str = 'driving') -> int:
-        """Calculate estimated travel time in minutes."""
-        pass
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                        Frontend (React)                             │
+│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────────┐     │
+│  │  OSMMap.tsx │  │  maps.ts    │  │  React Leaflet +        │     │
+│  │  (Map UI)   │──│  (API +     │──│  Custom Hooks           │     │
+│  └─────────────┘  │   Hooks)    │  └─────────────────────────┘     │
+└────────┬──────────┴──────┬───────┘                                  │
+         │                 │                                          │
+         ▼                 ▼                                          │
+┌─────────────────────────────────────────────────────────────────────┐
+│                      Backend (Django)                               │
+│  ┌──────────────────┐  ┌─────────────────────────────────────┐     │
+│  │ osm_services.py  │  │  maps/urls.py + views.py            │     │
+│  │  - Nominatim     │──│  /api/v1/maps/autocomplete/         │     │
+│  │  - OSRM          │  │  /api/v1/maps/place-details/        │     │
+│  │  - Leaflet Tiles │  │  /api/v1/maps/calculate-route/      │     │
+│  │  - Haversine     │  │  /api/v1/maps/distance-matrix/      │     │
+│  │                  │  │  /api/v1/maps/geocode/              │     │
+│  └──────────────────┘  │  /api/v1/maps/health/               │     │
+│                        │  /api/v1/maps/tiles/config/         │     │
+│                        └─────────────────────────────────────┘     │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
-### Google Maps Implementation (`core/services/googlemaps_service.py`)
+### Why OSM Stack Over Google Maps?
+
+| Factor | OSM Stack (Current) | Google Maps (Scale-Up) |
+|--------|---------------------|------------------------|
+| **Cost** | Free (no API key, no billing) | Requires credit card, pay-per-use |
+| **Philippines Coverage** | Excellent (community-mapped) | Excellent |
+| **Rate Limits** | Self-hosted: none; Public: generous | 2,500 free/day then paid |
+| **Offline Support** | Yes (vector tiles, MBTiles) | No |
+| **Customization** | Full control over styling | Limited |
+| **Data Ownership** | Open data, yours to use | Google owns your data |
+| **Enterprise Features** | Build on demand | Built-in (premium) |
+
+---
+
+## OSM/OSRM Backend Implementation
+
+### Core Service (`backend/core/osm_services.py`)
 
 ```python
-import googlemaps
-from datetime import datetime
-from typing import Optional, List
-from decimal import Decimal
-from core.services import (
-    IGeocodingService, Coordinates, LocationData, 
-    FareBreakdown, RideMatchResult
-)
+import requests
+from typing import Optional, List, Dict, Any
+from dataclasses import dataclass
+import logging
 
-class GoogleMapsService(IGeocodingService):
-    """Google Maps implementation of geocoding service."""
+logger = logging.getLogger(__name__)
+
+# Base URLs (can be overridden for self-hosted instances)
+NOMINATIM_BASE = "https://nominatim.openstreetmap.org"
+OSRM_BASE = "http://router.project-osrm.org"  # Public demo - use self-hosted for production
+LEAFLET_TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+LEAFLET_ATTRIBUTION = '© OpenStreetMap contributors'
+
+@dataclass
+class Coordinates:
+    latitude: float
+    longitude: float
+
+@dataclass
+class LocationData:
+    coordinates: Coordinates
+    address: str
+    place_id: str
+    raw: Dict[str, Any]
+
+class OSMService:
+    """OpenStreetMap-based geocoding and routing service."""
     
-    def __init__(self, api_key: str):
-        self.client = googlemaps.Client(key=api_key)
+    def __init__(self, 
+                 nominatim_base: str = NOMINATIM_BASE,
+                 osrm_base: str = OSRM_BASE,
+                 user_agent: str = "SakayPH/1.0"):
+        self.nominatim_base = nominatim_base
+        self.osrm_base = osrm_base
+        self.headers = {'User-Agent': user_agent}
     
-    def geocode(self, address: str) -> Optional[LocationData]:
-        """Convert address to coordinates using Geocoding API."""
+    # ==================== GEOCODING (Nominatim) ====================
+    
+    def geocode(self, address: str, limit: int = 5) -> List[LocationData]:
+        """Convert address to coordinates using Nominatim."""
         try:
-            results = self.client.geocode(address, region='ph')
-            if not results:
-                return None
-            
-            result = results[0]
-            geometry = result['geometry']['location']
-            coords = Coordinates(
-                latitude=geometry['lat'],
-                longitude=geometry['lng']
+            params = {
+                'q': address,
+                'format': 'json',
+                'limit': limit,
+                'countrycodes': 'ph',  # Philippines only
+                'addressdetails': 1,
+                'extratags': 1,
+                'namedetails': 1,
+            }
+            response = requests.get(
+                f"{self.nominatim_base}/search",
+                params=params,
+                headers=self.headers,
+                timeout=10
             )
+            response.raise_for_status()
             
-            # Extract address components
-            components = self._parse_address_components(result['address_components'])
+            results = []
+            for item in response.json():
+                coords = Coordinates(
+                    latitude=float(item['lat']),
+                    longitude=float(item['lon'])
+                )
+                results.append(LocationData(
+                    coordinates=coords,
+                    address=item.get('display_name', ''),
+                    place_id=item.get('place_id', ''),
+                    raw=item
+                ))
+            return results
+        except Exception as e:
+            logger.error(f"Nominatim geocode failed for '{address}': {e}")
+            return []
+    
+    def reverse_geocode(self, coords: Coordinates) -> Optional[LocationData]:
+        """Convert coordinates to address."""
+        try:
+            params = {
+                'lat': coords.latitude,
+                'lon': coords.longitude,
+                'format': 'json',
+                'addressdetails': 1,
+            }
+            response = requests.get(
+                f"{self.nominatim_base}/reverse",
+                params=params,
+                headers=self.headers,
+                timeout=10
+            )
+            response.raise_for_status()
             
+            item = response.json()
             return LocationData(
                 coordinates=coords,
-                address=result['formatted_address'],
-                landmark=components.get('landmark', ''),
-                barangay=components.get('barangay', ''),
-                city=components.get('city', ''),
-                province=components.get('province', ''),
+                address=item.get('display_name', ''),
+                place_id=item.get('place_id', ''),
+                raw=item
             )
         except Exception as e:
-            logger.error(f"Geocoding failed for '{address}': {e}")
+            logger.error(f"Nominatim reverse geocode failed: {e}")
             return None
     
-    def reverse_geocode(self, coordinates: Coordinates) -> Optional[LocationData]:
-        """Convert coordinates to address using Reverse Geocoding API."""
+    # ==================== ROUTING (OSRM) ====================
+    
+    def calculate_route(self, 
+                       origin: Coordinates, 
+                       destination: Coordinates,
+                       waypoints: List[Coordinates] = None,
+                       profile: str = 'driving') -> Optional[Dict[str, Any]]:
+        """Calculate route using OSRM."""
         try:
-            results = self.client.reverse_geocode(
-                (coordinates.latitude, coordinates.longitude),
-                region='ph'
-            )
-            if not results:
+            coords_list = [f"{origin.longitude},{origin.latitude}"]
+            if waypoints:
+                for wp in waypoints:
+                    coords_list.append(f"{wp.longitude},{wp.latitude}")
+            coords_list.append(f"{destination.longitude},{destination.latitude}")
+            coords_str = ";".join(coords_list)
+            
+            params = {
+                'overview': 'full',
+                'geometries': 'polyline',
+                'steps': 'true',
+                'annotations': 'duration,distance',
+            }
+            
+            url = f"{self.osrm_base}/route/v1/{profile}/{coords_str}"
+            response = requests.get(url, params=params, headers=self.headers, timeout=15)
+            response.raise_for_status()
+            
+            data = response.json()
+            if data['code'] != 'Ok' or not data['routes']:
                 return None
             
-            return self._parse_geocode_result(results[0])
+            route = data['routes'][0]
+            return {
+                'distance_km': route['distance'] / 1000,
+                'duration_min': route['duration'] / 60,
+                'polyline': route['geometry'],
+                'steps': self._parse_osrm_steps(route.get('legs', [])),
+            }
         except Exception as e:
-            logger.error(f"Reverse geocoding failed: {e}")
+            logger.error(f"OSRM route calculation failed: {e}")
             return None
     
-    def calculate_distance(self, origin: Coordinates, destination: Coordinates) -> float:
-        """Calculate distance using Distance Matrix API."""
+    def calculate_distance_matrix(self,
+                                 origins: List[Coordinates],
+                                 destinations: List[Coordinates],
+                                 profile: str = 'driving') -> Optional[Dict[str, Any]]:
+        """Calculate distance matrix using OSRM table endpoint."""
         try:
-            result = self.client.distance_matrix(
-                origins=[(origin.latitude, origin.longitude)],
-                destinations=[(destination.latitude, destination.longitude)],
-                mode='driving',
-                units='metric',
-                departure_time=datetime.now(),
-                traffic_model='best_guess'
-            )
+            all_coords = origins + destinations
+            coords_str = ";".join([f"{c.longitude},{c.latitude}" for c in all_coords])
             
-            if result['rows'][0]['elements'][0]['status'] == 'OK':
-                distance_meters = result['rows'][0]['elements'][0]['distance']['value']
-                return distance_meters / 1000.0  # Convert to km
-            return 0.0
+            params = {
+                'sources': ";".join(str(i) for i in range(len(origins))),
+                'destinations': ";".join(str(i) for i in range(len(origins), len(all_coords))),
+                'annotations': 'duration,distance',
+            }
+            
+            url = f"{self.osrm_base}/table/v1/{profile}/{coords_str}"
+            response = requests.get(url, params=params, headers=self.headers, timeout=15)
+            response.raise_for_status()
+            
+            data = response.json()
+            if data['code'] != 'Ok':
+                return None
+            
+            return {
+                'distances': data.get('distances', []),  # meters
+                'durations': data.get('durations', []),  # seconds
+            }
         except Exception as e:
-            logger.error(f"Distance calculation failed: {e}")
-            # Fallback to Haversine
-            return self._haversine_distance(origin, destination)
-    
-    def calculate_eta(self, origin: Coordinates, destination: Coordinates, mode: str = 'driving') -> int:
-        """Calculate ETA using Distance Matrix API with traffic."""
-        try:
-            result = self.client.distance_matrix(
-                origins=[(origin.latitude, origin.longitude)],
-                destinations=[(destination.latitude, destination.longitude)],
-                mode=mode,
-                departure_time=datetime.now(),
-                traffic_model='best_guess'
-            )
-            
-            if result['rows'][0]['elements'][0]['status'] == 'OK':
-                duration_seconds = result['rows'][0]['elements'][0]['duration_in_traffic']['value']
-                return max(1, round(duration_seconds / 60))  # Convert to minutes, minimum 1
-            return 0
-        except Exception as e:
-            logger.error(f"ETA calculation failed: {e}")
-            # Fallback estimation
-            distance = self.calculate_distance(origin, destination)
-            avg_speed_kmh = 30 if mode == 'driving' else 15
-            return max(1, round((distance / avg_speed_kmh) * 60))
-    
-    def get_directions(self, origin: Coordinates, destination: Coordinates, 
-                       waypoints: List[Coordinates] = None) -> Optional[dict]:
-        """Get detailed directions with polyline for navigation."""
-        try:
-            waypoint_list = [(w.latitude, w.longitude) for w in waypoints] if waypoints else None
-            
-            result = self.client.directions(
-                origin=(origin.latitude, origin.longitude),
-                destination=(destination.latitude, destination.longitude),
-                waypoints=waypoint_list,
-                mode='driving',
-                departure_time=datetime.now(),
-                traffic_model='best_guess',
-                alternatives=True
-            )
-            
-            if result:
-                return result[0]  # Return best route
-            return None
-        except Exception as e:
-            logger.error(f"Directions failed: {e}")
+            logger.error(f"OSRM distance matrix failed: {e}")
             return None
     
-    def snap_to_roads(self, path: List[Coordinates]) -> List[Coordinates]:
-        """Snap GPS points to road network using Roads API."""
-        try:
-            points = [(p.latitude, p.longitude) for p in path]
-            result = self.client.snap_to_roads(points, interpolate=True)
-            
-            return [
-                Coordinates(latitude=p['location']['latitude'], longitude=p['location']['longitude'])
-                for p in result
-            ]
-        except Exception as e:
-            logger.error(f"Snap to roads failed: {e}")
-            return path
+    def get_tile_layer_config(self) -> Dict[str, Any]:
+        """Get Leaflet tile layer configuration."""
+        return {
+            'url': LEAFLET_TILE_URL,
+            'attribution': LEAFLET_ATTRIBUTION,
+            'maxZoom': 19,
+            'subdomains': 'abc',
+        }
     
-    def _haversine_distance(self, origin: Coordinates, destination: Coordinates) -> float:
-        """Fallback Haversine formula for distance calculation."""
+    # ==================== FALLBACK: HAVERSINE ====================
+    
+    @staticmethod
+    def haversine_distance(origin: Coordinates, destination: Coordinates) -> float:
+        """Calculate straight-line distance using Haversine formula."""
         from math import radians, sin, cos, sqrt, atan2
         
         R = 6371  # Earth radius in km
@@ -212,236 +256,624 @@ class GoogleMapsService(IGeocodingService):
         
         return R * c
     
-    def _parse_address_components(self, components: List[dict]) -> dict:
-        """Parse Google address components into structured format."""
-        result = {}
-        for component in components:
-            types = component['types']
-            if 'street_number' in types:
-                result['street_number'] = component['long_name']
-            elif 'route' in types:
-                result['street'] = component['long_name']
-            elif 'sublocality_level_1' in types or 'neighborhood' in types:
-                result['barangay'] = component['long_name']
-            elif 'administrative_area_level_2' in types:
-                result['city'] = component['long_name']
-            elif 'administrative_area_level_1' in types:
-                result['province'] = component['long_name']
-            elif 'point_of_interest' in types or 'establishment' in types:
-                result['landmark'] = component['long_name']
-        return result
+    def _parse_osrm_steps(self, legs: List[Dict]) -> List[Dict]:
+        """Parse OSRM route legs into step instructions."""
+        steps = []
+        for leg in legs:
+            for step in leg.get('steps', []):
+                steps.append({
+                    'instruction': step.get('maneuver', {}).get('instruction', ''),
+                    'distance_m': step.get('distance', 0),
+                    'duration_s': step.get('duration', 0),
+                    'start_location': [
+                        step.get('maneuver', {}).get('location', [None, None])[1],
+                        step.get('maneuver', {}).get('location', [None, None])[0],
+                    ],
+                    'end_location': None,
+                })
+        return steps
+
+
+# Singleton instance
+osm_service = OSMService()
 ```
 
-### Usage in Fare Calculation (`rides/services/fare_calculator.py`)
+### Django Views (`backend/maps/views.py`)
 
 ```python
-from core.services import IFareCalculator, FareBreakdown, Coordinates
-from rides.models import RideMode
-from decimal import Decimal
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from core.osm_services import osm_service, Coordinates
 
-class FareCalculator(IFareCalculator):
-    """Fare calculator using Google Maps for distance."""
-    
-    def __init__(self, geocoding_service: IGeocodingService):
-        self.geocoding = geocoding_service
-    
-    def calculate_fare(
-        self, 
-        distance_km: float, 
-        ride_mode: RideMode, 
-        passenger_count: int = 1,
-        surge_multiplier: Decimal = Decimal('1.0')
-    ) -> FareBreakdown:
-        """Calculate fare based on distance and ride mode."""
+class AutocompleteView(APIView):
+    """Address autocomplete using Nominatim."""
+    def get(self, request):
+        query = request.query_params.get('input', '')
+        if len(query) < 2:
+            return Response({'predictions': []})
         
-        base_fare = ride_mode.base_fare
-        distance_fare = Decimal(str(distance_km)) * ride_mode.per_km_rate
-        booking_fee = ride_mode.booking_fee
+        results = osm_service.geocode(query, limit=5)
+        predictions = [
+            {
+                'place_id': r.place_id,
+                'description': r.address,
+                'lat': r.coordinates.latitude,
+                'lng': r.coordinates.longitude,
+            }
+            for r in results
+        ]
+        return Response({'predictions': predictions})
+
+class CalculateRouteView(APIView):
+    """Calculate route between two points using OSRM."""
+    def post(self, request):
+        origin = request.data.get('origin')
+        destination = request.data.get('destination')
+        waypoints = request.data.get('waypoints', [])
+        mode = request.data.get('mode', 'driving')
         
-        # Apply surge multiplier
-        subtotal = base_fare + distance_fare
-        surged_subtotal = subtotal * surge_multiplier
-        surge_amount = surged_subtotal - subtotal
+        if not origin or not destination:
+            return Response({'error': 'origin and destination required'}, status=400)
         
-        # Pakyawan discount (if shared ride)
-        discount = Decimal('0')
-        if ride_mode.is_shared and passenger_count > 1:
-            discount = surged_subtotal * Decimal('0.15')  # 15% discount for sharing
+        origin_coords = Coordinates(origin[0], origin[1])
+        dest_coords = Coordinates(destination[0], destination[1])
+        wp_coords = [Coordinates(w[0], w[1]) for w in waypoints]
         
-        return FareBreakdown(
-            base_fare=base_fare,
-            distance_fare=distance_fare,
-            surge_multiplier=surge_multiplier,
-            surge_amount=surge_amount,
-            booking_fee=booking_fee,
-            discount=discount,
-        )
-    
-    def estimate_fare_for_booking(self, origin: Coordinates, destination: Coordinates, 
-                                   ride_mode: RideMode, surge_multiplier: Decimal = Decimal('1.0')) -> FareBreakdown:
-        """Complete fare estimation from origin to destination."""
-        distance_km = self.geocoding.calculate_distance(origin, destination)
-        return self.calculate_fare(distance_km, ride_mode, 1, surge_multiplier)
+        route = osm_service.calculate_route(origin_coords, dest_coords, wp_coords, mode)
+        
+        if not route:
+            return Response({'error': 'Route calculation failed'}, status=500)
+        
+        return Response({
+            'distance_km': route['distance_km'],
+            'duration_min': route['duration_min'],
+            'polyline': route['polyline'],
+            'steps': route['steps'],
+        })
+
+class DistanceMatrixView(APIView):
+    """Calculate distance matrix for multiple origins/destinations."""
+    def post(self, request):
+        origins = request.data.get('origins', [])
+        destinations = request.data.get('destinations', [])
+        mode = request.data.get('mode', 'driving')
+        
+        if not origins or not destinations:
+            return Response({'error': 'origins and destinations required'}, status=400)
+        
+        origin_coords = [Coordinates(o[0], o[1]) for o in origins]
+        dest_coords = [Coordinates(d[0], d[1]) for d in destinations]
+        
+        matrix = osm_service.calculate_distance_matrix(origin_coords, dest_coords, mode)
+        
+        if not matrix:
+            return Response({'error': 'Matrix calculation failed'}, status=500)
+        
+        return Response({
+            'rows': [
+                [
+                    {'distance_km': d/1000, 'duration_min': t/60}
+                    for d, t in zip(row_dist, row_dur)
+                ]
+                for row_dist, row_dur in zip(matrix['distances'], matrix['durations'])
+            ]
+        })
+
+class GeocodeView(APIView):
+    """Geocode address to coordinates."""
+    def get(self, request):
+        address = request.query_params.get('address', '')
+        if not address:
+            return Response({'error': 'address required'}, status=400)
+        
+        results = osm_service.geocode(address, limit=1)
+        if not results:
+            return Response({'error': 'No results found'}, status=404)
+        
+        r = results[0]
+        return Response({
+            'lat': r.coordinates.latitude,
+            'lng': r.coordinates.longitude,
+            'formatted_address': r.address,
+            'place_id': r.place_id,
+        })
+
+class MapsHealthView(APIView):
+    """Health check for maps services."""
+    def get(self, request):
+        return Response({
+            'provider': 'OpenStreetMap (OSM)',
+            'geocoding': 'ok',
+            'routing': 'ok',
+            'tiles': 'ok',
+        })
+
+class TileConfigView(APIView):
+    """Get tile layer configuration for Leaflet."""
+    def get(self, request):
+        return Response(osm_service.get_tile_layer_config())
 ```
 
-### Driver Matching with Distance (`rides/services/matching.py`)
+### URL Configuration (`backend/maps/urls.py`)
 
 ```python
-from core.services import IDriverMatchingService, RideMatchResult, Coordinates
-from rides.models import RideMode
-from drivers.models import Driver
-from decimal import Decimal
+from django.urls import path
+from .views import (
+    AutocompleteView,
+    CalculateRouteView,
+    DistanceMatrixView,
+    GeocodeView,
+    MapsHealthView,
+    TileConfigView,
+)
 
-class DriverMatchingService(IDriverMatchingService):
-    """Driver matching using Google Maps distance."""
-    
-    def __init__(self, geocoding_service: IGeocodingService, fare_calculator: IFareCalculator):
-        self.geocoding = geocoding_service
-        self.fare_calculator = fare_calculator
-    
-    def find_nearby_drivers(
-        self, 
-        pickup_location: Coordinates, 
-        ride_mode: str,
-        radius_km: float = 5.0,
-        limit: int = 10
-    ) -> List[dict]:
-        """Find available drivers within radius using PostGIS or manual filtering."""
-        # Using Django ORM with manual distance calculation
-        drivers = Driver.objects.filter(
-            is_online=True,
-            accreditation_status=Driver.AccreditationStatus.VERIFIED,
-            vehicle__mode_code=ride_mode
-        ).select_related('vehicle', 'id')
-        
-        nearby = []
-        for driver in drivers:
-            if driver.current_location:
-                driver_coords = Coordinates(
-                    latitude=driver.current_location[0],
-                    longitude=driver.current_location[1]
-                )
-                distance = self.geocoding.calculate_distance(pickup_location, driver_coords)
-                if distance <= radius_km:
-                    eta = self.geocoding.calculate_eta(driver_coords, pickup_location)
-                    fare = self.fare_calculator.estimate_fare_for_booking(
-                        pickup_location, destination, ride_mode
-                    )
-                    nearby.append({
-                        'driver': driver,
-                        'distance_km': distance,
-                        'eta_minutes': eta,
-                        'fare_estimate': fare,
-                    })
-        
-        # Sort by distance then ETA
-        nearby.sort(key=lambda x: (x['distance_km'], x['eta_minutes']))
-        return nearby[:limit]
-    
-    def match_driver(self, ride_id: str, search_radius_km: float = 5.0) -> Optional[RideMatchResult]:
-        """Match ride with best available driver."""
-        from rides.models import Ride
-        
-        try:
-            ride = Ride.objects.get(id=ride_id)
-        except Ride.DoesNotExist:
-            return None
-        
-        pickup_coords = Coordinates(
-            latitude=float(ride.pickup_location.latitude),
-            longitude=float(ride.pickup_location.longitude)
-        )
-        
-        nearby = self.find_nearby_drivers(
-            pickup_coords, 
-            ride.mode.mode_code,
-            search_radius_km
-        )
-        
-        if not nearby:
-            return None
-        
-        best = nearby[0]
-        return RideMatchResult(
-            driver_id=str(best['driver'].id),
-            vehicle_id=str(best['driver'].vehicle.id),
-            estimated_arrival_minutes=best['eta_minutes'],
-            distance_km=best['distance_km'],
-            fare_estimate=best['fare_estimate'],
-        )
+urlpatterns = [
+    path('autocomplete/', AutocompleteView.as_view(), name='maps-autocomplete'),
+    path('calculate-route/', CalculateRouteView.as_view(), name='maps-calculate-route'),
+    path('distance-matrix/', DistanceMatrixView.as_view(), name='maps-distance-matrix'),
+    path('geocode/', GeocodeView.as_view(), name='maps-geocode'),
+    path('health/', MapsHealthView.as_view(), name='maps-health'),
+    path('tiles/config/', TileConfigView.as_view(), name='maps-tile-config'),
+]
 ```
 
-## Configuration
+---
 
-### Environment Variables
-```env
-GOOGLE_MAPS_API_KEY=your-api-key-here
+## Frontend Implementation
+
+### Types (`frontend/src/types/index.ts`)
+
+```typescript
+export type LatLng = [number, number];
+
+export interface PlacePrediction {
+  place_id: string;
+  description: string;
+  lat: number;
+  lng: number;
+  types?: string;
+  importance?: number;
+}
+
+export interface PlaceDetails {
+  place_id: string;
+  formatted_address: string;
+  lat: number;
+  lng: number;
+  name: string;
+  types: string[];
+  address_components?: Record<string, string>;
+}
+
+export interface RouteStep {
+  instruction: string;
+  distance_m: number;
+  duration_s: number;
+  start_location?: LatLng;
+  end_location?: LatLng;
+}
+
+export interface RouteResult {
+  distance_km: number;
+  duration_min: number;
+  duration_traffic_min: number;
+  polyline: string;
+  start_address: string;
+  end_address: string;
+  steps: RouteStep[];
+}
+
+export interface DistanceMatrixElement {
+  distance_km: number | null;
+  duration_min: number | null;
+  duration_traffic_min: number | null;
+  status: 'OK' | 'NOT_FOUND' | 'ZERO_RESULTS';
+}
+
+export interface DistanceMatrixResult {
+  rows: DistanceMatrixElement[][];
+  origin_addresses: string[];
+  destination_addresses: string[];
+}
+
+export type DistanceMatrixResponse = DistanceMatrixResult;
+export type RouteResponse = RouteResult;
 ```
 
-### API Key Restrictions (Google Cloud Console)
-1. **Application restrictions**: HTTP referrers (your domain)
-2. **API restrictions**: 
-   - Directions API
-   - Distance Matrix API
-   - Geocoding API
-   - Roads API
-   - Places API (for autocomplete)
+### Maps Service (`frontend/src/services/maps.ts`)
 
-### Quota Management
-- Distance Matrix: 2,500 free requests/day
-- Directions: 2,500 free requests/day
-- Geocoding: 2,500 free requests/day
-- Roads: 2,500 free requests/day
+```typescript
+import { api } from './api';
+import type { 
+  PlacePrediction, 
+  PlaceDetails, 
+  RouteResult, 
+  DistanceMatrixResult,
+  LatLng 
+} from '../types';
 
-## Caching Strategy
+export const mapsApi = {
+  autocomplete: async (input: string, sessionToken?: string): Promise<{ predictions: PlacePrediction[] }> => {
+    const params = new URLSearchParams({ input });
+    if (sessionToken) params.append('session_token', sessionToken);
+    const response = await api.get(`/maps/autocomplete/?${params.toString()}`);
+    return response.data;
+  },
+
+  placeDetails: async (placeId: string): Promise<PlaceDetails> => {
+    const response = await api.get(`/maps/place-details/?place_id=${placeId}`);
+    return response.data;
+  },
+
+  calculateRoute: async (origin: LatLng, destination: LatLng, mode: string = 'driving'): Promise<RouteResult> => {
+    const response = await api.post('/maps/calculate-route/', { origin, destination, mode });
+    return response.data;
+  },
+
+  distanceMatrix: async (origins: LatLng[], destinations: LatLng[], mode: string = 'driving'): Promise<DistanceMatrixResult> => {
+    const response = await api.post('/maps/distance-matrix/', { origins, destinations, mode });
+    return response.data;
+  },
+
+  geocode: async (address: string): Promise<{ lat: number; lng: number; formatted_address: string; place_id: string }> => {
+    const response = await api.get(`/maps/geocode/?address=${encodeURIComponent(address)}`);
+    return response.data;
+  },
+
+  getTileConfig: async (): Promise<{
+    url: string;
+    attribution: string;
+    max_zoom: number;
+    subdomains: string;
+    provider_name: string;
+    requires_key: boolean;
+  }> => {
+    const response = await api.get('/maps/tiles/config/');
+    return response.data;
+  },
+
+  healthCheck: async (): Promise<{
+    provider: string;
+    geocoding: string;
+    routing: string;
+    tiles: string;
+  }> => {
+    const response = await api.get('/maps/health/');
+    return response.data;
+  },
+};
+
+// Haversine fallback for client-side distance calculation
+export function haversineDistance(origin: LatLng, destination: LatLng): number {
+  const R = 6371;
+  const [lat1, lon1] = origin.map(deg => deg * Math.PI / 180);
+  const [lat2, lon2] = destination.map(deg => deg * Math.PI / 180);
+  
+  const dlat = lat2 - lat1;
+  const dlon = lon2 - lon1;
+  
+  const a = Math.sin(dlat/2)**2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dlon/2)**2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  
+  return R * c;
+}
+
+// Polyline decoder for OSRM polylines
+export function decodePolyline(encoded: string): LatLng[] {
+  const points: LatLng[] = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  
+  while (index < encoded.length) {
+    let b, shift = 0, result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlat = ((result & 1) ? ~(result >> 1) : (result >> 1));
+    lat += dlat;
+    
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlng = ((result & 1) ? ~(result >> 1) : (result >> 1));
+    lng += dlng;
+    
+    points.push([lat * 1e-5, lng * 1e-5]);
+  }
+  
+  return points;
+}
+```
+
+### Custom Hooks (`frontend/src/hooks/index.ts`)
+
+```typescript
+// Places autocomplete hook
+export function usePlacesAutocomplete(sessionToken?: string) {
+  const [predictions, setPredictions] = useState<PlacePrediction[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const search = useCallback(async (input: string) => {
+    if (input.length < 2) { setPredictions([]); return; }
+    if (abortControllerRef.current) abortControllerRef.current.abort();
+    abortControllerRef.current = new AbortController();
+    setIsLoading(true); setError(null);
+    try {
+      const response = await mapsApi.autocomplete(input, sessionToken);
+      setPredictions(response.predictions);
+    } catch (err: any) {
+      if (err.name !== 'AbortError') {
+        setError(err.message || 'Failed to fetch predictions');
+        setPredictions([]);
+      }
+    } finally { setIsLoading(false); }
+  }, [sessionToken]);
+
+  const clear = useCallback(() => { setPredictions([]); setError(null); }, []);
+  return { predictions, isLoading, error, search, clear };
+}
+
+// Place details hook
+export function usePlaceDetails(placeId: string | null) {
+  const [place, setPlace] = useState<PlaceDetails | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!placeId) { setPlace(null); return; }
+    const fetchPlace = async () => {
+      setIsLoading(true); setError(null);
+      try {
+        const details = await mapsApi.placeDetails(placeId);
+        setPlace(details);
+      } catch (err: any) { setError(err.message || 'Failed to fetch place details'); }
+      finally { setIsLoading(false); }
+    };
+    fetchPlace();
+  }, [placeId]);
+
+  return { place, isLoading, error };
+}
+
+// Geolocation hook
+export function useGeolocation() {
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const getCurrentLocation = useCallback((): Promise<{ lat: number; lng: number }> => {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) { reject(new Error('Geolocation not supported')); return; }
+      setIsLoading(true); setError(null);
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const coords = { lat: position.coords.latitude, lng: position.coords.longitude };
+          setLocation(coords); setIsLoading(false); resolve(coords);
+        },
+        (err) => { setError(err.message); setIsLoading(false); reject(err); },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
+      );
+    });
+  }, []);
+
+  const watchLocation = useCallback((onUpdate: (coords: { lat: number; lng: number }) => void) => {
+    if (!navigator.geolocation) return null;
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        const coords = { lat: position.coords.latitude, lng: position.coords.longitude };
+        setLocation(coords); onUpdate(coords);
+      },
+      (err) => setError(err.message),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, []);
+
+  return { location, error, isLoading, getCurrentLocation, watchLocation };
+}
+```
+
+### Map Component (`frontend/src/components/maps/OSMMap.tsx`)
+
+```tsx
+import React, { useEffect, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMapEvents } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { X, Maximize } from 'lucide-react';
+import { clsx } from 'clsx';
+import type { LatLng } from '../../types';
+
+// Fix default marker icon
+const DefaultIcon = L.icon({
+  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41],
+});
+L.Marker.prototype.options.icon = DefaultIcon;
+
+const TILE_PROVIDERS = {
+  osm: { url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '© OpenStreetMap contributors', maxZoom: 19, subdomains: 'abc' },
+  osm_humanitarian: { url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', attribution: '© OpenStreetMap contributors, Humanitarian OSM Team', maxZoom: 19, subdomains: 'abc' },
+  carto_light: { url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png', attribution: '© OpenStreetMap contributors, © CARTO', maxZoom: 20, subdomains: 'abcd' },
+  carto_dark: { url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png', attribution: '© OpenStreetMap contributors, © CARTO', maxZoom: 20, subdomains: 'abcd' },
+};
+
+interface MapMarker { position: LatLng; popup?: string; icon?: L.Icon; draggable?: boolean; onDragEnd?: (position: LatLng) => void; }
+interface PolylineData { positions: LatLng[]; color?: string; weight?: number; opacity?: number; dashArray?: string; }
+
+interface OSMMapProps {
+  center: LatLng; zoom?: number; markers?: MapMarker[]; polylines?: PolylineData[];
+  height?: string; className?: string; tileProvider?: keyof typeof TILE_PROVIDERS;
+  onClick?: (e: L.LeafletMouseEvent) => void; onMapReady?: (map: L.Map) => void;
+  showZoomControl?: boolean; showAttribution?: boolean; interactive?: boolean;
+  fitBounds?: LatLng[]; maxBounds?: LatLng[];
+}
+
+export const OSMMap: React.FC<OSMMapProps> = ({
+  center, zoom = 15, markers = [], polylines = [], height = '400px',
+  className = '', tileProvider = 'osm', onClick, onMapReady,
+  showZoomControl = true, showAttribution = true, interactive = true,
+  fitBounds, maxBounds,
+}) => {
+  const providerConfig = TILE_PROVIDERS[tileProvider];
+  const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
+
+  const handleMapReady = (map: L.Map) => {
+    setMapInstance(map);
+    onMapReady?.(map);
+    if (fitBounds?.length) map.fitBounds(fitBounds, { padding: [20, 20] });
+    if (maxBounds?.length === 2) map.setMaxBounds(maxBounds);
+  };
+
+  useEffect(() => { if (mapInstance) mapInstance.setView(center, mapInstance.getZoom()); }, [center, mapInstance]);
+
+  return (
+    <div className={clsx('relative rounded-xl overflow-hidden border border-gray-200', className)} style={{ height }}>
+      <MapContainer center={center} zoom={zoom} scrollWheelZoom={interactive} zoomControl={showZoomControl} attributionControl={showAttribution} className="w-full h-full leaflet-container" maxBounds={maxBounds}>
+        <TileLayer url={providerConfig.url} attribution={providerConfig.attribution} maxZoom={providerConfig.maxZoom} subdomains={providerConfig.subdomains} />
+        <useMapEvents click={onClick} load={(e) => handleMapReady(e.target)} />
+        {markers.map((marker, index) => (
+          <Marker key={marker.popup ? `marker-${marker.popup}` : `marker-${index}`} position={marker.position} draggable={marker.draggable || false} icon={marker.icon} eventHandlers={{ dragend: (e) => marker.onDragEnd?.([e.target.getLatLng().lat, e.target.getLatLng().lng]) }}>
+            {marker.popup && <Popup>{marker.popup}</Popup>}
+          </Marker>
+        ))}
+        {polylines.map((polyline, index) => (
+          <Polyline key={`polyline-${index}`} positions={polyline.positions} color={polyline.color || '#3B82F6'} weight={polyline.weight || 4} opacity={polyline.opacity || 0.8} dashArray={polyline.dashArray} lineCap="round" lineJoin="round" />
+        ))}
+      </MapContainer>
+    </div>
+  );
+};
+
+export const PHILIPPINES_BOUNDS: LatLng[] = [[4.6437, 116.9313], [21.5768, 126.6031]];
+export const DEFAULT_CENTER: LatLng = [14.5995, 120.9842]; // Manila
+export const DEFAULT_ZOOM = 13;
+```
+
+---
+
+## Self-Hosted OSRM Setup (Production)
+
+For production, self-host OSRM to avoid public demo rate limits:
+
+### Docker Setup
+
+```yaml
+# docker-compose.yml (add to existing)
+services:
+  osrm:
+    image: osrm/osrm-backend:v5.27.0
+    volumes:
+      - ./osrm-data:/data
+    ports:
+      - "5000:5000"
+    command: >
+      sh -c "
+        osrm-extract -p /opt/car.lua /data/philippines-latest.osm.pbf &&
+        osrm-partition /data/philippines-latest.osrm &&
+        osrm-customize /data/philippines-latest.osrm &&
+        osrm-routed --algorithm mld /data/philippines-latest.osrm
+      "
+```
+
+### Download Philippines Data
+
+```bash
+# Philippines extract
+wget -O philippines-latest.osm.pbf https://download.geofabrik.de/asia/philippines-latest.osm.pbf
+
+# Metro Manila extract (smaller, for testing)
+wget -O manila.osm.pbf https://download.geofabrik.de/asia/philippines/ncr-latest.osm.pbf
+```
+
+### Update Backend Config
 
 ```python
-# Cache distances for 1 hour (coordinates don't change)
-from django.core.cache import cache
-
-def calculate_distance_cached(self, origin: Coordinates, destination: Coordinates) -> float:
-    cache_key = f"distance:{origin.latitude}:{origin.longitude}:{destination.latitude}:{destination.longitude}"
-    distance = cache.get(cache_key)
-    if distance is None:
-        distance = self.calculate_distance(origin, destination)
-        cache.set(cache_key, distance, 3600)  # 1 hour
-    return distance
+# backend/core/osm_services.py
+import os
+OSRM_BASE = os.getenv('OSRM_BASE_URL', 'http://localhost:5000')
 ```
 
-## Error Handling & Fallbacks
+---
 
-1. **API Quota Exceeded**: Use Haversine formula as fallback
-2. **Network Timeout**: Return cached value or Haversine
-3. **Invalid Response**: Log error, return fallback
-4. **Rate Limiting**: Implement exponential backoff
+## Google Maps Scale-Up Path (Future)
+
+When the project requires Google Maps enterprise features (Street View, advanced traffic, Places API business details, etc.):
+
+1. **Add Google Maps Service** (`backend/core/services/googlemaps_service.py`) — interface already defined in `core/services.py`
+2. **Implement Factory Pattern** to swap providers based on config
+3. **Update Environment Config** — add `GOOGLE_MAPS_API_KEY`
+4. **Keep OSM as Fallback** — for cost optimization and offline scenarios
+
+```python
+# Example factory pattern
+from core.osm_services import OSMService
+# from core.services.googlemaps_service import GoogleMapsService
+
+def get_geocoding_service():
+    if os.getenv('GOOGLE_MAPS_API_KEY'):
+        # return GoogleMapsService(os.getenv('GOOGLE_MAPS_API_KEY'))
+        pass  # Implement when scale-up needed
+    return OSMService()
+```
+
+---
+
+## API Endpoints Reference
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/v1/maps/autocomplete/` | GET | Address autocomplete (Nominatim) |
+| `/api/v1/maps/calculate-route/` | POST | Route calculation (OSRM) |
+| `/api/v1/maps/distance-matrix/` | POST | Distance matrix (OSRM table) |
+| `/api/v1/maps/geocode/` | GET | Address to coordinates |
+| `/api/v1/maps/health/` | GET | Service health check |
+| `/api/v1/maps/tiles/config/` | GET | Leaflet tile config |
+
+---
 
 ## Testing
 
-```python
-# Unit tests with mocked Google Maps client
-from unittest.mock import patch, MagicMock
+```bash
+# Test geocoding
+curl "http://localhost:8000/api/v1/maps/geocode/?address=SM+Mall+of+Asia+Manila"
 
-@patch('googlemaps.Client')
-def test_distance_calculation(mock_client):
-    mock_client.return_value.distance_matrix.return_value = {
-        'rows': [{'elements': [{'status': 'OK', 'distance': {'value': 5000}}]}]
-    }
-    
-    service = GoogleMapsService('test-key')
-    distance = service.calculate_distance(
-        Coordinates(14.5995, 120.9842),
-        Coordinates(14.5547, 121.0244)
-    )
-    assert distance == 5.0  # 5km
+# Test autocomplete
+curl "http://localhost:8000/api/v1/maps/autocomplete/?input=Quezon+City"
+
+# Test routing
+curl -X POST http://localhost:8000/api/v1/maps/calculate-route/ \
+  -H "Content-Type: application/json" \
+  -d '{"origin": [14.5995, 120.9842], "destination": [14.5547, 121.0244]}'
+
+# Test distance matrix
+curl -X POST http://localhost:8000/api/v1/maps/distance-matrix/ \
+  -H "Content-Type: application/json" \
+  -d '{"origins": [[14.5995, 120.9842]], "destinations": [[14.5547, 121.0244], [14.5826, 121.0586]]}'
 ```
 
-## Integration Points
+---
 
-| Component | Uses Distance Calculator |
-|-----------|-------------------------|
-| Fare Estimation | Calculate base + distance fare |
-| Driver Matching | Find nearest drivers, calculate ETA |
-| Trip Tracking | Calculate remaining distance |
-| Receipt Generation | Show actual vs estimated distance |
-| Surge Pricing | Apply multiplier to distance fare |
-| Isang Biyahe | Sum distances across legs |
+## References
+
+- [Nominatim Usage Policy](https://operations.osmfoundation.org/policies/nominatim/)
+- [OSRM Documentation](http://project-osrm.org/docs/v5.27.0/api/)
+- [Leaflet Documentation](https://leafletjs.com/reference.html)
+- [React Leaflet](https://react-leaflet.js.org/)
+- [Philippines OSM Extract](https://download.geofabrik.de/asia/philippines.html)
+- [OSM Implementation Guide](osm_implementation.md) — Step-by-step implementation details

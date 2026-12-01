@@ -48,6 +48,9 @@ class UserManager(BaseUserManager):
     def normalize_phone(phone: str) -> str:
         """Normalize phone number to E.164 format."""
         import phonenumbers
+        # PhoneNumberField may pass a PhoneNumber object, convert to string first
+        if hasattr(phone, '__class__') and phone.__class__.__name__ == 'PhoneNumber':
+            phone = str(phone)
         try:
             parsed = phonenumbers.parse(phone, 'PH')
             return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)

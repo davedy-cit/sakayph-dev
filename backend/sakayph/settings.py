@@ -27,7 +27,7 @@ SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-dev-key-change-in-p
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 'yes')
 
-ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver').split(',')
 
 # Application definition
 INSTALLED_APPS = [
@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     'accounts',
     'rides',
     'drivers',
+    'maps',
     'payments',
     'safety',
     'analytics',
@@ -245,6 +246,51 @@ PHONENUMBER_DB_FORMAT = 'E164'
 
 # Google Maps API
 GOOGLE_MAPS_API_KEY = os.getenv('GOOGLE_MAPS_API_KEY', '')
+
+# Google Maps API Configuration (Legacy - being replaced by OSM)
+GOOGLE_MAPS_API_KEY = os.environ.get('GOOGLE_MAPS_API_KEY', '')
+GOOGLE_MAPS_API_KEY_SERVER = os.environ.get('GOOGLE_MAPS_API_KEY_SERVER', '')
+
+# API Endpoints (for reference)
+GOOGLE_MAPS_BASE_URL = 'https://maps.googleapis.com/maps/api'
+
+# =============================================================================
+# OPENSTREETMAP / LEAFLET CONFIGURATION (Primary - Free, No Credit Card)
+# =============================================================================
+
+# Map Provider: 'osm' (default) or 'google'
+MAP_PROVIDER = os.getenv('MAP_PROVIDER', 'osm')
+
+# OSM Geocoding (Nominatim)
+OSM_TIMEOUT = int(os.getenv('OSM_TIMEOUT', '10'))
+OSM_USER_AGENT = os.getenv('OSM_USER_AGENT', 'SakayPH/1.0 (contact@sakay.ph)')
+
+# OSRM Routing
+# For development: 'https://router.project-osrm.org' (rate limited)
+# For production: self-hosted OSRM at 'http://localhost:5000' or your server
+OSRM_BASE_URL = os.getenv('OSRM_BASE_URL', 'https://router.project-osrm.org')
+OSRM_TIMEOUT = int(os.getenv('OSRM_TIMEOUT', '15'))
+
+# Leaflet Tile Provider
+# Options: 'osm', 'osm_humanitarian', 'carto_light', 'carto_dark', 'stadia_alidade'
+LEAFLET_TILE_PROVIDER = os.getenv('LEAFLET_TILE_PROVIDER', 'osm')
+LEAFLET_API_KEY = os.getenv('LEAFLET_API_KEY', '')  # For Stadia Maps if used
+
+# Caching for Maps (use Redis in production)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'maps-cache',
+    }
+}
+
+# In production, use Redis:
+# CACHES = {
+#     'default': {
+#         'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+#         'LOCATION': 'redis://127.0.0.1:6379/1',
+#     }
+# }
 
 # Payment Gateway Settings
 GCASH_MERCHANT_ID = os.getenv('GCASH_MERCHANT_ID', '')

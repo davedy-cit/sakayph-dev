@@ -20,8 +20,14 @@ channels>=4.1,<5.0
 channels-redis>=4.1,<5.0
 redis>=5.0,<6.0
 
-# Google Maps & Geocoding
-googlemaps>=4.10,<5.0
+# Google Maps & Geocoding (Legacy)
+googlemaps>=4.10.0
+
+# OpenStreetMap / OSRM Services (Primary - Free, No Credit Card Required)
+requests>=2.31,<3.0
+# For production OSRM self-hosting:
+# docker pull osrm/osrm-backend
+# See docs/steps/feature-02-driver-onboarding.md for setup
 
 # Utilities
 python-dateutil>=2.8,<3.0
