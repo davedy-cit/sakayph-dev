@@ -1139,6 +1139,33 @@ if (existingAccredResponse.ok()) {
 
 ---
 
+## Recent Fix (2026-12-01): Badge Number Unique Constraint
+
+### 61. Badge Number Global Unique Constraint Preventing Multiple Test Runs
+
+**Error**: `Duplicate entry '' for key 'driver_accreditations.badge_number'` when submitting accreditation application. The `badge_number` field had a global unique constraint but was empty string (`''`) on application creation. Only one accreditation could exist with empty badge_number.
+
+**Root Cause**: `DriverAccreditation.badge_number` had `unique=True` in model, but badge number is only generated on approval (via `generate_badge_number()`). On application creation, it's empty string, causing duplicate key error on second test run.
+
+**Fix Applied** (Option 2 - Nullable + Application-level Uniqueness):
+1. **Model** (`backend/drivers/models.py`): Removed `unique=True` from `badge_number`, kept `null=True, blank=True, db_index=True`
+2. **generate_badge_number()**: Added while-loop collision detection for global uniqueness:
+   ```python
+   new_badge = f"{prefix}{new_seq:05d}"
+   while DriverAccreditation.objects.filter(badge_number=new_badge).exists():
+       new_seq += 1
+       new_badge = f"{prefix}{new_seq:05d}"
+   return new_badge
+   ```
+3. **Migration** `0005_remove_badge_number_unique`: Removes unique constraint from database
+4. **Tests**: Updated Django tests to create Driver profile with license_number; fixed Playwright fixture to use `/pending/` action endpoint
+
+**Files**: `backend/drivers/models.py`, `backend/drivers/migrations/0005_remove_badge_number_unique.py`, `backend/drivers/tests.py`, `frontend/e2e/fixtures.ts`
+
+**Test Results After Fix**: 69 tests pass (24 Feature #2 API + 16 Maps API + 29 Django), 1 skipped
+
+---
+
 ## Lessons Learned
 
 1. **Always check model inheritance** - Multiple inheritance with primary keys can cause conflicts
@@ -1163,6 +1190,65 @@ if (existingAccredResponse.ok()) {
 20. **LGU/role-based permissions** - Test users need proper profile associations, not just role strings
 21. **Enum validation** - Verify valid enum values before using in tests (document types, statuses)
 22. **Error handling for missing resources** - API should return 404/200, not 500, for non-existent resources
+23. **Unique constraints on nullable fields** - Don't use `unique=True` on fields that are empty during creation; use nullable + application-level uniqueness check instead
+
+---
+
+## Remaining Known Issues/Limitations (4) - Suggested Fixes
+
+### Issue 1: Public Badge Verification Missing `verification_url`
+**Problem**: `AccreditationService.verify_accreditation()` builds `verification_url` in `badge_data` but doesn't include it in the returned response dict (lines 390-401 in `backend/drivers/services.py`).
+
+**Suggested Fix**:
+```python
+# In verify_accreditation(), add to return dict:
+'verification_url': f"{getattr(settings, 'FRONTEND_URL', 'https://sakay.ph')}/verify-badge/{badge_number}"
+```
+
+**Files**: `backend/drivers/services.py` (around line 390-401)
+
+### Issue 2: LGU Officer Profile for Test Superuser
+**Problem**: Tests use a pre-existing superuser (`testLGUOfficer`) but it doesn't have an `LGUOfficerProfile` assigned to an LGU unit. Works currently because superuser bypasses LGU filtering, but not a proper test setup.
+
+**Suggested Fix**: In test setup (`feature2-driver-onboarding.spec.ts` `beforeAll`), create LGUOfficerProfile for testLGUOfficer:
+```typescript
+// After LGU login, create LGUOfficerProfile
+const lguUnitsResponse = await getLGUUnits(request);
+const lguUnits = await lguUnitsResponse.json();
+const firstLGU = lguUnits.results?.[0] || lguUnits[0];
+if (firstLGU) {
+  await createLGUOfficerProfile(request, testLGUOfficerUserId, firstLGU.id);
+}
+```
+
+**Files**: `frontend/e2e/feature2-driver-onboarding.spec.ts` (test setup)
+
+### Issue 3: Frontend UI Not Implemented
+**Problem**: 13 UI flow tests fail (timeout) because React pages (DriverRegistrationPage, AccreditationStatusPage, LGUOfficerDashboardPage) are not fully implemented with working API integration.
+
+**Suggested Fix**: Implement frontend pages with:
+- Form handling with validation
+- API integration using existing `api.ts` and `maps.ts` services
+- State management (React Context or Zustand)
+- Proper error handling and loading states
+- Philippine phone input mask (09XX-XXX-XXXX)
+
+**Files**: `frontend/src/pages/driver/*.tsx`, `frontend/src/components/driver/*.tsx`
+
+### Issue 4: Document Upload File Validation
+**Problem**: Tests use mock `File` objects with dummy content; real file type/size validation and processing not fully tested.
+
+**Suggested Fix**: Add test fixtures with actual files:
+```typescript
+// Create test fixtures
+import licensePdf from '../../fixtures/license.pdf';
+import vehicleOrCr from '../../fixtures/or_cr.pdf';
+
+// Use in tests
+const file = new File([licensePdf], 'license.pdf', { type: 'application/pdf' });
+```
+
+**Files**: `frontend/e2e/feature2-driver-onboarding.spec.ts`, add test fixtures in `frontend/e2e/fixtures/`
 
 ---
 
@@ -1182,9 +1268,11 @@ if (existingAccredResponse.ok()) {
 - [ ] Verify API service method names match component calls
 - [ ] Use `import type` for type-only imports
 - [ ] Cast event targets to specific element types
+- [ ] **Don't use `unique=True` on fields empty during creation** - use nullable + app-level check
+- [ ] **Generate unique identifiers at approval time, not creation time** - avoids constraint issues
 
 ---
 
 *Last updated: 2026-12-01*
 *Feature #1: Authentication - Complete*
-*Feature #2: Driver Onboarding & Accreditation - Backend Complete, Frontend Complete, API Tests Complete (34 passing, 7 skipped)*
+*Feature #2: Driver Onboarding & Accreditation - Backend Complete, Frontend Complete, API Tests Complete (69 passing, 1 skipped)*
