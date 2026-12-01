@@ -361,6 +361,13 @@ class DriverAPITest(TestCase):
         self.user.account_status = User.AccountStatus.ACTIVE
         self.user.save()
 
+        # Create Driver profile with license_number (required)
+        from accounts.models import Driver
+        Driver.objects.create(
+            id=self.user,
+            license_number='N12-34-567890'
+        )
+
         from rest_framework_simplejwt.tokens import RefreshToken
         refresh = RefreshToken.for_user(self.user)
         self.access_token = str(refresh.access_token)
@@ -402,7 +409,18 @@ class DriverAPITest(TestCase):
             self.assertEqual(len(response.data), 1)
 
     def test_get_accreditation_status(self):
-        """Test getting accreditation status."""
+        """Test getting accreditation status for driver with pending application."""
+        # First create an accreditation application
+        lgu = LGUUnit.objects.create(
+            code='MM-TST-002', name='Test City 2', lgu_type='city',
+            province='Metro Manila', region='NCR'
+        )
+        DriverAccreditation.objects.create(
+            driver=self.user,
+            lgu_unit=lgu,
+            accreditation_status=DriverAccreditation.AccreditationStatus.PENDING
+        )
+
         response = self.client.get('/api/v1/driver/accreditation/me/')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data['accreditation_status'], 'pending')
@@ -459,6 +477,13 @@ class LGUOfficerAPITest(TestCase):
         )
         self.driver.account_status = User.AccountStatus.ACTIVE
         self.driver.save()
+
+        # Create Driver profile with license_number (required)
+        from accounts.models import Driver
+        Driver.objects.create(
+            id=self.driver,
+            license_number='N12-34-567891'
+        )
 
         self.lgu = LGUUnit.objects.create(
             code='MM-TST-004', name='Test City 4', lgu_type='city',
@@ -531,6 +556,13 @@ class AccreditationServiceTest(TestCase):
         )
         self.user.account_status = User.AccountStatus.ACTIVE
         self.user.save()
+
+        # Create Driver profile with license_number (required)
+        from accounts.models import Driver
+        Driver.objects.create(
+            id=self.user,
+            license_number='N12-34-567892'
+        )
 
         self.lgu = LGUUnit.objects.create(
             code='MM-TST-005', name='Test City 5', lgu_type='city',

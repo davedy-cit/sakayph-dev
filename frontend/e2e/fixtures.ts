@@ -126,7 +126,8 @@ export async function lguLogin(request: APIRequestContext, phone: string, passwo
 }
 
 export async function getPendingAccreditations(request: APIRequestContext, token: string) {
-  const response = await request.get(`${API_LGU}/accreditations/?status=pending`, {
+  // Use the pending action endpoint which filters for both 'pending' and 'document_review' statuses
+  const response = await request.get(`${API_LGU}/accreditations/pending/`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   return response;

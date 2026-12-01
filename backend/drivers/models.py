@@ -196,7 +196,7 @@ class DriverAccreditation(TimeStampedUUIDModel, SoftDeleteModel):
         null=True,
         blank=True
     )
-    badge_number = models.CharField(_('badge number'), max_length=30, unique=True, null=True, blank=True)
+    badge_number = models.CharField(_('badge number'), max_length=30, null=True, blank=True, db_index=True)
     accreditation_status = models.CharField(
         _('accreditation status'),
         max_length=16,
@@ -254,10 +254,15 @@ class DriverAccreditation(TimeStampedUUIDModel, SoftDeleteModel):
         return 0
 
     def generate_badge_number(self):
-        """Generate unique badge number: LGU_CODE-YEAR-SEQUENCE"""
+        """Generate unique badge number: LGU_CODE-YEAR-SEQUENCE
+
+        Ensures global uniqueness across all accreditations.
+        """
         from django.db.models import Max
         year = timezone.now().year
         prefix = f"{self.lgu_unit.code}-{year}-"
+
+        # Find the highest sequence for this LGU + year prefix
         last_badge = DriverAccreditation.objects.filter(
             badge_number__startswith=prefix
         ).aggregate(max_seq=Max('badge_number'))['max_seq']
@@ -271,7 +276,13 @@ class DriverAccreditation(TimeStampedUUIDModel, SoftDeleteModel):
         else:
             new_seq = 1
 
-        return f"{prefix}{new_seq:05d}"
+        # Ensure global uniqueness - keep incrementing if collision
+        new_badge = f"{prefix}{new_seq:05d}"
+        while DriverAccreditation.objects.filter(badge_number=new_badge).exists():
+            new_seq += 1
+            new_badge = f"{prefix}{new_seq:05d}"
+
+        return new_badge
 
     def save(self, *args, **kwargs):
         if not self.badge_number and self.accreditation_status == self.AccreditationStatus.VERIFIED:
