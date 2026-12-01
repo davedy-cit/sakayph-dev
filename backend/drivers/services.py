@@ -397,6 +397,7 @@ class AccreditationService(BaseService, IAccreditationService):
                 'lgu_unit': accreditation.lgu_unit.name,
                 'issued_at': accreditation.issued_at.isoformat() if accreditation.issued_at else None,
                 'expires_at': accreditation.expires_at.isoformat() if accreditation.expires_at else None,
+                'verification_url': f"{getattr(settings, 'FRONTEND_URL', 'https://sakay.ph')}/verify-badge/{badge_number}",
                 'message': 'Accreditation verified successfully'
             }
 

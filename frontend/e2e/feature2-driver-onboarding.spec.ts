@@ -19,7 +19,9 @@ import {
   downloadBadge,
   verifyBadgePublic,
   getLGUUnits,
+  createLGUOfficerProfile,
 } from './fixtures';
+import { licensePdf, orCrPdf, inspectionPdf, largePdf } from './fixtures/test-files';
 
 const testLicenseNumbers = [
   'N12-34-567890',
@@ -98,6 +100,15 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
     expect(lguVerifyResponse.ok()).toBeTruthy();
     lguToken = lguVerifyBody.access_token || lguVerifyBody.access;
     console.log('LGU Token obtained');
+
+    // Create LGUOfficerProfile for test superuser (assign to first LGU unit)
+    const lguUnitsResponse = await getLGUUnits(request);
+    const lguUnitsBody = await lguUnitsResponse.json();
+    const firstLGU = lguUnitsBody.results?.[0] || lguUnitsBody[0];
+    if (firstLGU) {
+      const lguOfficerProfileResponse = await createLGUOfficerProfile(request, lguVerifyBody.user.id, firstLGU.id);
+      console.log('LGU Officer Profile created:', lguOfficerProfileResponse.status(), await lguOfficerProfileResponse.json());
+    }
   });
 
   test.describe('1. Driver Registration & OTP Verification', () => {
@@ -262,11 +273,10 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
     });
   });
 
-  test.describe('4. Document Upload & Management', () => {
+test.describe('4. Document Upload & Management', () => {
     test('should upload driver license document', async ({ request }) => {
       const formData = new FormData();
-      const file = new File(['dummy license content'], 'license.pdf', { type: 'application/pdf' });
-      formData.append('file', file);
+      formData.append('file', licensePdf);
       formData.append('document_type', 'license');
       formData.append('expiry_date', '2027-12-31');
 
@@ -282,8 +292,7 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
 
     test('should upload vehicle OR/CR document', async ({ request }) => {
       const formData = new FormData();
-      const file = new File(['dummy orcr content'], 'orcr.pdf', { type: 'application/pdf' });
-      formData.append('file', file);
+      formData.append('file', orCrPdf);
       formData.append('document_type', 'franchise');
       formData.append('expiry_date', '2026-06-30');
 
@@ -298,8 +307,7 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
 
     test('should upload vehicle inspection document', async ({ request }) => {
       const formData = new FormData();
-      const file = new File(['dummy vehicle inspection content'], 'vehicle_inspection.pdf', { type: 'application/pdf' });
-      formData.append('file', file);
+      formData.append('file', inspectionPdf);
       formData.append('document_type', 'vehicle_inspection');
       formData.append('expiry_date', '2025-12-31');
 
@@ -327,9 +335,7 @@ test.describe('Feature #2: Driver Onboarding & Accreditation (Sertipikadong Mano
 
     test('should reject files over size limit', async ({ request }) => {
       const formData = new FormData();
-      const largeContent = 'x'.repeat(11 * 1024 * 1024);
-      const file = new File([largeContent], 'large.pdf', { type: 'application/pdf' });
-      formData.append('file', file);
+      formData.append('file', largePdf);
       formData.append('document_type', 'license');
 
       const response = await request.post(`${API_DRIVER}/documents/`, {
