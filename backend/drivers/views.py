@@ -390,9 +390,32 @@ class LGUDocumentViewSet(viewsets.ModelViewSet):
     serializer_class = DriverDocumentSerializer
 
     def get_queryset(self):
-        return DriverDocument.objects.filter(
-            status=DriverDocument.DocumentStatus.PENDING
-        ).select_related('driver', 'reviewed_by')
+        user = self.request.user
+        # Admin/staff see all pending documents
+        if user.is_staff or user.is_superuser:
+            queryset = DriverDocument.objects.filter(
+                status=DriverDocument.DocumentStatus.PENDING
+            ).select_related('driver', 'reviewed_by', 'driver__accreditation', 'driver__accreditation__lgu_unit')
+        else:
+            # LGU officers see documents for applications in their LGU unit
+            if hasattr(user, 'lgu_officer_profile') and user.lgu_officer_profile.is_active:
+                lgu_unit = user.lgu_officer_profile.lgu_unit
+                if lgu_unit:
+                    queryset = DriverDocument.objects.filter(
+                        status=DriverDocument.DocumentStatus.PENDING,
+                        driver__accreditation__lgu_unit=lgu_unit
+                    ).select_related('driver', 'reviewed_by', 'driver__accreditation', 'driver__accreditation__lgu_unit')
+                else:
+                    return DriverDocument.objects.none()
+            else:
+                return DriverDocument.objects.none()
+
+        # Support filtering by accreditation (application) ID via query param
+        application_id = self.request.query_params.get('application')
+        if application_id:
+            queryset = queryset.filter(driver__accreditation__id=application_id)
+
+        return queryset
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):

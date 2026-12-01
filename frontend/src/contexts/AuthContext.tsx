@@ -7,6 +7,7 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  userLoaded: boolean;
   login: (phone: string, password: string) => Promise<{ success: boolean; error?: string }>;
   register: (data: any) => Promise<{ success: boolean; error?: string }>;
   requestOTP: (phone: string) => Promise<{ success: boolean; error?: string }>;
@@ -20,8 +21,15 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [authState, setAuthState] = useState<{
+    user: User | null;
+    isLoading: boolean;
+    userLoaded: boolean;
+  }>({
+    user: null,
+    isLoading: true,
+    userLoaded: false,
+  });
 
   // Load user on mount
   useEffect(() => {
@@ -30,48 +38,53 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       if (token) {
         try {
           const response = await authApi.getProfile();
-          if (response.success && response.data) {
-            setUser(response.data);
+          // Backend returns user object directly, not wrapped in ApiResponse
+          if (response && response.id) {
+            setAuthState(prev => ({ ...prev, user: response, isLoading: false, userLoaded: true }));
           } else {
             clearTokens();
+            setAuthState(prev => ({ ...prev, isLoading: false, userLoaded: true }));
           }
         } catch (error) {
           clearTokens();
+          setAuthState(prev => ({ ...prev, isLoading: false, userLoaded: true }));
         }
+      } else {
+        setAuthState({ user: null, isLoading: false, userLoaded: true });
       }
-      setIsLoading(false);
     };
     loadUser();
   }, []);
 
   const login = useCallback(async (phone: string, password: string) => {
-    setIsLoading(true);
+    setAuthState(prev => ({ ...prev, isLoading: true }));
     try {
       const response = await authApi.login({ phone, password });
       if (response.success && response.data) {
-        setUser(response.data.user);
+        setAuthState(prev => ({ ...prev, user: response.data.user, isLoading: false }));
         return { success: true };
       }
+      setAuthState(prev => ({ ...prev, isLoading: false }));
       return { success: false, error: response.error || 'Login failed' };
     } catch (error: any) {
+      setAuthState(prev => ({ ...prev, isLoading: false }));
       return { success: false, error: error.response?.data?.error || 'Login failed' };
-    } finally {
-      setIsLoading(false);
     }
   }, []);
 
   const register = useCallback(async (data: any) => {
-    setIsLoading(true);
+    setAuthState(prev => ({ ...prev, isLoading: true }));
     try {
       const response = await authApi.register(data);
       if (response.success) {
+        setAuthState(prev => ({ ...prev, isLoading: false }));
         return { success: true };
       }
+      setAuthState(prev => ({ ...prev, isLoading: false }));
       return { success: false, error: response.error || 'Registration failed' };
     } catch (error: any) {
+      setAuthState(prev => ({ ...prev, isLoading: false }));
       return { success: false, error: error.response?.data?.error || 'Registration failed' };
-    } finally {
-      setIsLoading(false);
     }
   }, []);
 
@@ -84,19 +97,45 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   }, []);
 
-  const verifyOTP = useCallback(async (phone: string, otp_code: string) => {
-    setIsLoading(true);
+  const verifyOTP = useCallback(async (phone: string, otp_code: string, purpose: 'registration' | 'login' = 'login') => {
+    setAuthState(prev => ({ ...prev, isLoading: true }));
     try {
-      const response = await authApi.verifyOTP({ phone, otp_code });
-      if (response.success && response.data) {
-        setUser(response.data.user);
+      const response = await authApi.verifyOTP({ phone, code: otp_code, purpose });
+      if (response.success) {
+        // Fetch user profile after successful verification
+        const profileResponse = await authApi.getProfile();
+        // Backend returns user object directly, not wrapped in ApiResponse
+        if (profileResponse && profileResponse.id) {
+          // Atomic state update - set user, userLoaded, and isLoading in one call
+          setAuthState(prev => ({ ...prev, user: profileResponse, userLoaded: true, isLoading: false }));
+        } else {
+          setAuthState(prev => ({ ...prev, isLoading: false, userLoaded: true }));
+        }
         return { success: true };
       }
-      return { success: false, error: response.error || 'Invalid OTP' };
+      setAuthState(prev => ({ ...prev, isLoading: false, userLoaded: true }));
+      // Extract error message from backend error response structure
+      const errorMessage = response.error?.message || response.error || 'Invalid OTP';
+      return { success: false, error: errorMessage };
     } catch (error: any) {
-      return { success: false, error: error.response?.data?.error || 'Invalid OTP' };
-    } finally {
-      setIsLoading(false);
+      setAuthState(prev => ({ ...prev, isLoading: false, userLoaded: true }));
+      // Extract error message from backend error response structure
+      const errorMessage = error.response?.data?.error?.message || error.response?.data?.error || error.message || 'Invalid OTP';
+      return { success: false, error: errorMessage };
+    }
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    try {
+      const response = await authApi.getProfile();
+      // Backend returns user object directly, not wrapped in ApiResponse
+      if (response && response.id) {
+        setAuthState(prev => ({ ...prev, user: response, userLoaded: true }));
+      } else {
+        setAuthState(prev => ({ ...prev, userLoaded: true }));
+      }
+    } catch (error) {
+      setAuthState(prev => ({ ...prev, userLoaded: true }));
     }
   }, []);
 
@@ -107,30 +146,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // Ignore logout errors
     } finally {
       clearTokens();
-      setUser(null);
+      setAuthState({ user: null, isLoading: false, userLoaded: true });
     }
   }, []);
 
   const updateUser = useCallback((userData: Partial<User>) => {
-    setUser((prev) => prev ? { ...prev, ...userData } : null);
-  }, []);
-
-  const refreshProfile = useCallback(async () => {
-    try {
-      const response = await authApi.getProfile();
-      if (response.success && response.data) {
-        setUser(response.data);
-      }
-    } catch (error) {
-      // Silent fail
-    }
+    setAuthState(prev => ({ ...prev, user: prev.user ? { ...prev.user, ...userData } : null }));
   }, []);
 
   return (
     <AuthContext.Provider value={{
-      user,
-      isAuthenticated: !!user,
-      isLoading,
+      user: authState.user,
+      isAuthenticated: !!authState.user,
+      isLoading: authState.isLoading,
+      userLoaded: authState.userLoaded,
       login,
       register,
       requestOTP,

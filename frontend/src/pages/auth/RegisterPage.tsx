@@ -72,7 +72,16 @@ export const RegisterPage: React.FC = () => {
   };
 
   const formatPhoneNumber = (value: string) => {
-    const digits = value.replace(/\D/g, '');
+    // Remove non-digits except leading +
+    let digits = value.replace(/[^\d+]/g, '');
+
+    // If starts with +, keep + and limit total length
+    if (digits.startsWith('+')) {
+      // +63 + 10 digits = 13 chars max (+639XXXXXXXXX)
+      return digits.slice(0, 13);
+    }
+
+    // Local format: 09XXXXXXXXX (11 digits)
     return digits.slice(0, 11);
   };
 
@@ -117,10 +126,17 @@ export const RegisterPage: React.FC = () => {
     setIsRegistering(true);
     setOtpError('');
     try {
-      await register({
-        ...formData,
+      // Transform formData to match API expectations
+      const registerData = {
+        phone: formData.phone_number,
+        password: formData.password,
+        password_confirm: formData.confirm_password,
+        full_name: formData.full_name,
+        email: formData.email,
+        user_role: formData.user_type,
         otp_code: otp,
-      });
+      };
+      await register(registerData);
       showToast({ type: 'success', title: 'Account created successfully!' });
       navigate('/login');
     } catch (error: any) {
@@ -250,13 +266,13 @@ export const RegisterPage: React.FC = () => {
                       type="tel"
                       value={formData.phone_number}
                       onChange={(e) => handleChange('phone_number', e.target.value)}
-                      placeholder="09XX XXX XXXX"
+                      placeholder="09XX XXX XXXX or +639XXXXXXXXX"
                       className="pl-10"
-                      maxLength={11}
+                      maxLength={13}
                       error={errors.phone_number}
                     />
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">Philippines format: 09XXXXXXXXX</p>
+                  <p className="text-xs text-gray-400 mt-1">Philippines format: 09XXXXXXXXX or +639XXXXXXXXX</p>
                   {errors.phone_number && <p className="text-sm text-red-600 mt-1">{errors.phone_number}</p>}
                 </div>
 

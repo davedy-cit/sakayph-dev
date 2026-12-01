@@ -179,10 +179,19 @@ export const authApi = {
   // Verify OTP
   verifyOTP: async (data: OTPVerifyData): Promise<ApiResponse<{ user: User; tokens: AuthTokens }>> => {
     const response = await api.post('/auth/otp/verify/', data);
-    if (response.data.success && response.data.data?.tokens) {
-      setTokens(response.data.data.tokens);
+    const responseData = response.data;
+    // Backend returns tokens directly in response (access_token, refresh_token)
+    // or under data.tokens - handle both cases
+    if (responseData.success) {
+      const tokens = responseData.data?.tokens || {
+        access: responseData.access_token || responseData.access,
+        refresh: responseData.refresh_token || responseData.refresh,
+      };
+      if (tokens.access && tokens.refresh) {
+        setTokens(tokens);
+      }
     }
-    return response.data;
+    return responseData;
   },
 
   // Logout
@@ -401,51 +410,51 @@ interface ListParams {
 }
 
 export const lguApi = {
-  // LGU Units
+  // LGU Units (public endpoint for driver application)
   listLGUs: async (): Promise<PaginatedResponse<LGUUnit>> => {
-    const response = await api.get('/lgu/units/');
+    const response = await api.get('/driver/lgu/units/');
     return response.data;
   },
 
-  // Accreditations
+  // Accreditations (LGU Officer only)
   listPendingAccreditations: async (params?: ListParams): Promise<PaginatedResponse<DriverAccreditation>> => {
-    const response = await api.get('/lgu/accreditations/pending/', { params });
+    const response = await api.get('/driver/lgu/accreditations/pending/', { params });
     return response.data;
   },
 
   getAccreditation: async (id: string): Promise<DriverAccreditation> => {
-    const response = await api.get(`/lgu/accreditations/${id}/`);
+    const response = await api.get(`/driver/lgu/accreditations/${id}/`);
     return response.data;
   },
 
   approveAccreditation: async (id: string, notes: string): Promise<ApiResponse<{ badge_number: string }>> => {
-    const response = await api.post(`/lgu/accreditations/${id}/approve/`, { notes });
+    const response = await api.post(`/driver/lgu/accreditations/${id}/approve/`, { notes });
     return response.data;
   },
 
   rejectAccreditation: async (id: string, notes: string): Promise<ApiResponse> => {
-    const response = await api.post(`/lgu/accreditations/${id}/reject/`, { notes });
+    const response = await api.post(`/driver/lgu/accreditations/${id}/reject/`, { notes });
     return response.data;
   },
 
   requestMoreDocs: async (id: string, notes: string): Promise<ApiResponse> => {
-    const response = await api.post(`/lgu/accreditations/${id}/request-more-docs/`, { notes });
+    const response = await api.post(`/driver/lgu/accreditations/${id}/request-more-docs/`, { notes });
     return response.data;
   },
 
-  // Documents
+  // Documents (LGU Officer only)
   listPendingDocuments: async (params?: ListParams): Promise<PaginatedResponse<DriverDocument>> => {
-    const response = await api.get('/lgu/documents/', { params });
+    const response = await api.get('/driver/lgu/documents/', { params });
     return response.data;
   },
 
   approveDocument: async (id: string, notes: string): Promise<ApiResponse> => {
-    const response = await api.post(`/lgu/documents/${id}/approve/`, { notes });
+    const response = await api.post(`/driver/lgu/documents/${id}/approve/`, { notes });
     return response.data;
   },
 
   rejectDocument: async (id: string, notes: string): Promise<ApiResponse> => {
-    const response = await api.post(`/lgu/documents/${id}/reject/`, { notes });
+    const response = await api.post(`/driver/lgu/documents/${id}/reject/`, { notes });
     return response.data;
   },
 };

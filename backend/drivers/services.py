@@ -194,10 +194,11 @@ class AccreditationService(BaseService, IAccreditationService):
         accreditation.certificate_image = certificate_image
         accreditation.save()
 
-        # Update driver's accreditation status
-        driver_profile = accreditation.driver.driver_profile
-        driver_profile.accreditation_status = driver_profile.AccreditationStatus.VERIFIED
-        driver_profile.save(update_fields=['accreditation_status'])
+        # Update driver's accreditation status (if driver profile exists)
+        if hasattr(accreditation.driver, 'driver_profile') and accreditation.driver.driver_profile:
+            driver_profile = accreditation.driver.driver_profile
+            driver_profile.accreditation_status = driver_profile.AccreditationStatus.VERIFIED
+            driver_profile.save(update_fields=['accreditation_status'])
 
         # Update related documents to approved
         DriverDocument.objects.filter(
@@ -231,10 +232,11 @@ class AccreditationService(BaseService, IAccreditationService):
         accreditation.lgu_officer_notes = notes
         accreditation.save()
 
-        # Update driver's accreditation status
-        driver_profile = accreditation.driver.driver_profile
-        driver_profile.accreditation_status = driver_profile.AccreditationStatus.REJECTED
-        driver_profile.save(update_fields=['accreditation_status'])
+        # Update driver's accreditation status (if driver profile exists)
+        if hasattr(accreditation.driver, 'driver_profile') and accreditation.driver.driver_profile:
+            driver_profile = accreditation.driver.driver_profile
+            driver_profile.accreditation_status = driver_profile.AccreditationStatus.REJECTED
+            driver_profile.save(update_fields=['accreditation_status'])
 
         self.log_action('reject_accreditation', str(officer.id), {
             'accreditation_id': str(accreditation.id),

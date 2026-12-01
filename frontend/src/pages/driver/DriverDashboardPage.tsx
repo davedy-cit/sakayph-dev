@@ -22,7 +22,7 @@ import { useToast } from '../../contexts/ToastContext';
 
 export const DriverDashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const { showToast } = useToast();
 
   const [profile, setProfile] = useState<DriverProfile | null>(null);
@@ -49,12 +49,18 @@ export const DriverDashboardPage: React.FC = () => {
           console.warn('Could not fetch badge data:', error);
         }
       }
-    } catch (error) {
-      showToast({ type: 'error', title: 'Failed to load profile' });
+    } catch (error: any) {
+      // If driver profile doesn't exist (403), redirect to registration
+      if (error.response?.status === 403) {
+        showToast({ type: 'info', title: 'Complete your driver registration', message: 'Please complete your driver profile to access the dashboard' });
+        navigate('/driver/registration');
+      } else {
+        showToast({ type: 'error', title: 'Failed to load profile' });
+      }
     } finally {
       setIsLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, navigate]);
 
   useEffect(() => {
     loadProfile();

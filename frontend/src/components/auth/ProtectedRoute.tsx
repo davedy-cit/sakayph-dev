@@ -5,7 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Spinner } from '../ui/Spinner';
 
 export const PrivateRoute: React.FC = () => {
-  const { isLoading, isAuthenticated } = useAuth();
+  const { isLoading, isAuthenticated, user } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -24,9 +24,9 @@ export const PrivateRoute: React.FC = () => {
 };
 
 export const DriverRoute: React.FC = () => {
-  const { user, isLoading, isAuthenticated } = useAuth();
+  const { user, isLoading, isAuthenticated, userLoaded } = useAuth();
 
-  if (isLoading) {
+  if (isLoading || !userLoaded) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <Spinner size="lg" />
@@ -42,9 +42,9 @@ export const DriverRoute: React.FC = () => {
 };
 
 export const LGUOfficerRoute: React.FC = () => {
-  const { user, isLoading, isAuthenticated } = useAuth();
+  const { user, isLoading, isAuthenticated, userLoaded } = useAuth();
 
-  if (isLoading) {
+  if (isLoading || !userLoaded) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <Spinner size="lg" />
@@ -52,12 +52,13 @@ export const LGUOfficerRoute: React.FC = () => {
     );
   }
 
-  if (!isAuthenticated || !user || user.user_role !== 'admin') {
+  // LGU officers have user_role === 'lgu_officer' (not 'admin')
+  if (!isAuthenticated || !user || user.user_role !== 'lgu_officer') {
     return <Navigate to="/login" replace />;
   }
 
-  // Also check if user has LGU officer profile
-  if (user.user_role === 'admin' && !user.lgu_unit_id) {
+  // Also check if user has LGU officer profile (lgu_unit_id or lgu_unit_name)
+  if (!user.lgu_unit_id && !user.lgu_unit_name) {
     return <Navigate to="/login" replace />;
   }
 
@@ -65,9 +66,9 @@ export const LGUOfficerRoute: React.FC = () => {
 };
 
 export const PassengerRoute: React.FC = () => {
-  const { user, isLoading, isAuthenticated } = useAuth();
+  const { user, isLoading, isAuthenticated, userLoaded } = useAuth();
 
-  if (isLoading) {
+  if (isLoading || !userLoaded) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <Spinner size="lg" />
@@ -84,9 +85,9 @@ export const PassengerRoute: React.FC = () => {
 
 // Role-based redirect component
 export const RoleRedirect: React.FC = () => {
-  const { user, isLoading, isAuthenticated } = useAuth();
+  const { user, isLoading, isAuthenticated, userLoaded } = useAuth();
 
-  if (isLoading || !isAuthenticated) {
+  if (isLoading || !userLoaded || !isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <Spinner size="lg" />
@@ -101,7 +102,7 @@ export const RoleRedirect: React.FC = () => {
   switch (user.user_role) {
     case 'driver':
       return <Navigate to="/driver/dashboard" replace />;
-    case 'admin':
+    case 'lgu_officer':
       return <Navigate to="/lgu/dashboard" replace />;
     case 'passenger':
       return <Navigate to="/passenger/dashboard" replace />;

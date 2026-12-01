@@ -345,8 +345,16 @@ class CanReviewAccreditation(permissions.BasePermission):
         if not (request.user and request.user.is_authenticated):
             return False
 
-        # LGU officer or admin can review
-        return request.user.is_staff or request.user.is_superuser
+        # Admin/staff can review
+        if request.user.is_staff or request.user.is_superuser:
+            return True
+
+        # LGU officer with active profile and LGU unit assignment can review
+        if hasattr(request.user, 'lgu_officer_profile'):
+            profile = request.user.lgu_officer_profile
+            return profile.is_active and profile.lgu_unit is not None
+
+        return False
 
     def has_object_permission(self, request, view, obj):
         user = request.user

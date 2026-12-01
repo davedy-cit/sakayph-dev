@@ -69,6 +69,7 @@ class User(TimeStampedUUIDModel, SoftDeleteModel, AbstractBaseUser, PermissionsM
     class UserRole(models.TextChoices):
         PASSENGER = 'passenger', _('Passenger')
         DRIVER = 'driver', _('Driver')
+        LGU_OFFICER = 'lgu_officer', _('LGU Officer')
         ADMIN = 'admin', _('Admin')
 
     class AccountStatus(models.TextChoices):
@@ -166,6 +167,10 @@ class User(TimeStampedUUIDModel, SoftDeleteModel, AbstractBaseUser, PermissionsM
     @property
     def is_driver(self) -> bool:
         return self.user_role == self.UserRole.DRIVER
+
+    @property
+    def is_lgu_officer(self) -> bool:
+        return self.user_role == self.UserRole.LGU_OFFICER
 
     @property
     def is_admin_user(self) -> bool:

@@ -84,6 +84,18 @@ export const DriverRegistrationPage: React.FC = () => {
     terms_accepted: false,
   });
 
+  // Fallback LGU data for development (when backend endpoint is not accessible)
+  const fallbackLGUs: LGUUnit[] = [
+    { id: '1', code: 'MNL', name: 'City of Manila', region: 'NCR', is_active: true, created_at: '', updated_at: '' },
+    { id: '2', code: 'QC', name: 'Quezon City', region: 'NCR', is_active: true, created_at: '', updated_at: '' },
+    { id: '3', code: 'MKT', name: 'City of Makati', region: 'NCR', is_active: true, created_at: '', updated_at: '' },
+    { id: '4', code: 'PSG', name: 'City of Pasig', region: 'NCR', is_active: true, created_at: '', updated_at: '' },
+    { id: '5', code: 'TAG', name: 'City of Taguig', region: 'NCR', is_active: true, created_at: '', updated_at: '' },
+    { id: '6', code: 'CEB', name: 'Cebu City', region: 'Region VII', is_active: true, created_at: '', updated_at: '' },
+    { id: '7', code: 'DVO', name: 'Davao City', region: 'Region XI', is_active: true, created_at: '', updated_at: '' },
+    { id: '8', code: 'BCD', name: 'Bacolod City', region: 'Region VI', is_active: true, created_at: '', updated_at: '' },
+  ];
+
   // Load LGUs on mount
   React.useEffect(() => {
     const fetchLGUs = async () => {
@@ -91,8 +103,15 @@ export const DriverRegistrationPage: React.FC = () => {
       try {
         const response = await lguApi.listLGUs();
         setLgus(response.results || []);
-      } catch (error) {
-        showToast({ type: 'error', title: 'Failed to load LGUs' });
+      } catch (error: any) {
+        // If API fails (404, 403, etc.), use fallback LGUs for development
+        if (error.response?.status === 404 || error.response?.status === 403) {
+          console.warn('LGU API not accessible, using fallback LGUs');
+          setLgus(fallbackLGUs);
+          showToast({ type: 'info', title: 'Using demo LGU list', message: 'Backend LGU endpoint not available, using sample data' });
+        } else {
+          showToast({ type: 'error', title: 'Failed to load LGUs' });
+        }
       } finally {
         setLoadingLgus(false);
       }

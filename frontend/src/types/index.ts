@@ -178,7 +178,8 @@ export interface RegisterData {
 
 export interface OTPVerifyData {
   phone: string;
-  otp_code: string;
+  code: string;
+  purpose: 'registration' | 'login';
 }
 
 export interface DriverProfile {

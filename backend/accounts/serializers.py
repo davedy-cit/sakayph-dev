@@ -129,6 +129,9 @@ class UserSerializer(serializers.ModelSerializer):
     is_passenger = serializers.BooleanField(read_only=True)
     is_driver = serializers.BooleanField(read_only=True)
     subtype_profile = serializers.SerializerMethodField()
+    lgu_unit_id = serializers.SerializerMethodField()
+    lgu_unit_name = serializers.SerializerMethodField()
+    lgu_unit_code = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -137,6 +140,7 @@ class UserSerializer(serializers.ModelSerializer):
             'user_role', 'user_role_display', 'account_status', 'account_status_display',
             'registration_date', 'last_login', 'is_passenger', 'is_driver',
             'profile_image', 'subtype_profile', 'is_staff', 'is_superuser',
+            'lgu_unit_id', 'lgu_unit_name', 'lgu_unit_code',
         ]
         read_only_fields = [
             'id', 'phone', 'registration_date', 'last_login',
@@ -148,6 +152,30 @@ class UserSerializer(serializers.ModelSerializer):
             return PassengerProfileSerializer(obj.passenger_profile).data
         elif obj.is_driver and hasattr(obj, 'driver_profile'):
             return DriverProfileSerializer(obj.driver_profile).data
+        return None
+
+    def get_lgu_unit_id(self, obj):
+        """Get LGU unit ID for LGU officers."""
+        if obj.user_role == User.UserRole.LGU_OFFICER and hasattr(obj, 'lgu_officer_profile'):
+            profile = obj.lgu_officer_profile
+            if profile and profile.lgu_unit:
+                return str(profile.lgu_unit.id)
+        return None
+
+    def get_lgu_unit_name(self, obj):
+        """Get LGU unit name for LGU officers."""
+        if obj.user_role == User.UserRole.LGU_OFFICER and hasattr(obj, 'lgu_officer_profile'):
+            profile = obj.lgu_officer_profile
+            if profile and profile.lgu_unit:
+                return profile.lgu_unit.name
+        return None
+
+    def get_lgu_unit_code(self, obj):
+        """Get LGU unit code for LGU officers."""
+        if obj.user_role == User.UserRole.LGU_OFFICER and hasattr(obj, 'lgu_officer_profile'):
+            profile = obj.lgu_officer_profile
+            if profile and profile.lgu_unit:
+                return profile.lgu_unit.code
         return None
 
 

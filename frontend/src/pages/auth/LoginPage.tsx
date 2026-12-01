@@ -1,5 +1,5 @@
 // Login Page
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Lock, Eye, EyeOff, AlertCircle, Smartphone, Shield } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -11,7 +11,7 @@ import { useToast } from '../../contexts/ToastContext';
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, sendOtp } = useAuth();
+  const { user, sendOtp, verifyOTP } = useAuth();
   const { showToast } = useToast();
 
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
@@ -22,13 +22,44 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [otpError, setOtpError] = useState('');
   const [countdown, setCountdown] = useState(0);
+  const [pendingRedirect, setPendingRedirect] = useState<string | null>(null);
 
   const from = (location.state as any)?.from?.pathname || '/driver/dashboard';
 
+  // Determine redirect path based on user role after login
+  const getRedirectPath = (userRole: string | undefined): string => {
+    switch (userRole) {
+      case 'lgu_officer':
+        return '/lgu/dashboard';
+      case 'driver':
+        return '/driver/dashboard';
+      case 'passenger':
+        return '/passenger/dashboard';
+      default:
+        return '/driver/dashboard';
+    }
+  };
+
+  // Watch for user changes and redirect when available
+  useEffect(() => {
+    if (pendingRedirect && user) {
+      const redirectPath = getRedirectPath(user.user_role);
+      navigate(redirectPath, { replace: true });
+      setPendingRedirect(null);
+    }
+  }, [user, pendingRedirect, navigate]);
+
   const formatPhoneNumber = (value: string) => {
-    // Remove non-digits
-    const digits = value.replace(/\D/g, '');
-    // Limit to 11 digits (Philippines format)
+    // Remove non-digits except leading +
+    let digits = value.replace(/[^\d+]/g, '');
+
+    // If starts with +, keep + and limit total length
+    if (digits.startsWith('+')) {
+      // +63 + 10 digits = 13 chars max (+639XXXXXXXXX)
+      return digits.slice(0, 13);
+    }
+
+    // Local format: 09XXXXXXXXX (11 digits)
     return digits.slice(0, 11);
   };
 
@@ -70,11 +101,18 @@ export const LoginPage: React.FC = () => {
     setIsVerifying(true);
     setOtpError('');
     try {
-      await login(phoneNumber, otp);
-      showToast({ type: 'success', title: 'Welcome back!' });
-      navigate(from, { replace: true });
+      const result = await verifyOTP(phoneNumber, otp, 'login');
+      if (result.success) {
+        showToast({ type: 'success', title: 'Welcome back!' });
+        // Set pending redirect - actual redirect will happen in useEffect when user state updates
+        setPendingRedirect(from);
+      } else {
+        setOtpError(result.error || 'Invalid OTP. Please try again.');
+      }
     } catch (error: any) {
-      setOtpError(error.response?.data?.detail || 'Invalid OTP. Please try again.');
+      // Extract error message from backend error response structure
+      const errorMessage = error.response?.data?.error?.message || error.response?.data?.error || error.message || 'Invalid OTP. Please try again.';
+      setOtpError(errorMessage);
     } finally {
       setIsVerifying(false);
     }
@@ -127,15 +165,15 @@ export const LoginPage: React.FC = () => {
                     type="tel"
                     value={phoneNumber}
                     onChange={handlePhoneChange}
-                    placeholder="09XX XXX XXXX"
+                    placeholder="09XX XXX XXXX or +639XXXXXXXXX"
                     className="pl-10"
-                    maxLength={11}
+                    maxLength={13}
                     disabled={isSending}
                     autoComplete="tel"
                     autoFocus
                   />
                 </div>
-                <p className="text-xs text-gray-400 mt-1">Philippines format: 09XXXXXXXXX</p>
+                <p className="text-xs text-gray-400 mt-1">Philippines format: 09XXXXXXXXX or +639XXXXXXXXX</p>
               </div>
             )}
 
