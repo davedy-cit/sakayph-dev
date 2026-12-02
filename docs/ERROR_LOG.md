@@ -1335,25 +1335,28 @@ const base64 = await new Promise<string>((resolve, reject) => {
 
 ### 69. Verification Link Not Generated for Verified Driver
 
-**Error**: When a driver is approved for accreditation, the badge verification URL (`verification_url`) is not generated or displayed. The driver's accreditation status page shows "Not issued" for badge number and no verification link.
+**Error**: When a driver is approved for accreditation, the badge verification URL (`verification_url`) is not generated or displayed. The driver's accreditation status page shows "Not issued" for badge number and no verification link. The public badge verification page at `/verify-badge` also fails when submitting a badge number.
 
-**Root Causes** (4 issues found):
+**Root Causes** (5 issues found):
 
 1. **`FRONTEND_URL` not set in backend `.env`**: `generate_badge()` in `services.py` defaults `verification_url` to `https://sakay.ph` instead of `http://localhost:5173`, making the link point to the wrong domain for local development.
 
 2. **`driverApi.getBadge()` not unwrapping API response**: Backend returns `{'success': True, 'badge': {...badge_data...}}` but frontend's `getBadge()` returned `response.data` directly (the wrapper object) instead of `response.data.badge` (the actual badge data). So `badgeData.verification_url`, `badgeData.badge_number`, etc. were all `undefined`.
 
-3. **`publicApi.verifyBadge` wrong API URL**: Called `/driver/public/verify-badge/` but the backend endpoint is `/public/verify-badge/`. The public badge verification page couldn't reach the API.
+3. **`publicApi.verifyBadge` / `driverApi.verifyBadge` wrong API URL**: Both called `/public/verify-badge/` but the backend endpoint is at `/driver/public/verify-badge/` because `drivers.urls` is mounted under `path('api/v1/driver/', include('drivers.urls'))` in `sakayph/urls.py`. The full correct URL is `/api/v1/driver/public/verify-badge/`.
 
-4. **`driverApi.verifyBadge` missing `lgu_code` parameter**: Backend `BadgeVerificationView` requires `driver_id` or `lgu_code` query param, but `driverApi.verifyBadge` only sent `badge_number`, causing "driver_id or lgu_code is required" error.
+4. **`driverApi.verifyBadge` missing `lgu_code` parameter**: Backend `BadgeVerificationView` required `driver_id` or `lgu_code` query param alongside `badge_number`.
+
+5. **`BadgeVerificationView` unnecessarily requires `driver_id` or `lgu_code`**: Even though `badge_number` is unique (db_indexed), the view returned 400 "driver_id or lgu_code is required" when neither was provided, making it impossible to verify by badge number alone.
 
 **Fixes Applied**:
 1. Added `FRONTEND_URL=http://localhost:5173` to `backend/.env` (defaults used if not set)
 2. Fixed `driverApi.getBadge()` to return `response.data.badge` (unwraps the `{'success': True, 'badge': ...}` wrapper)
-3. Fixed `publicApi.verifyBadge` URL from `/driver/public/verify-badge/` to `/public/verify-badge/`
+3. Fixed both `driverApi.verifyBadge` and `publicApi.verifyBadge` URL to `/driver/public/verify-badge/` (resolves to `/api/v1/driver/public/verify-badge/` with baseURL `/api/v1`)
 4. Fixed `driverApi.verifyBadge` to accept optional `lgu_code` parameter and pass it in query params
+5. Removed the `driver_id` or `lgu_code` requirement from `BadgeVerificationView.get()` - `badge_number` alone is sufficient since it's unique
 
-**Files**: `backend/.env`, `frontend/src/services/api.ts`
+**Files**: `backend/.env`, `backend/drivers/views.py`, `frontend/src/services/api.ts`
 
 ---
 

@@ -482,15 +482,8 @@ class BadgeVerificationView(generics.GenericAPIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # If driver_id not provided, try to find from badge_number pattern
-        # Badge format: LGU_CODE-YEAR-SEQUENCE
-        if not driver_id and not lgu_code:
-            # We need driver_id or lgu_code for the service
-            return Response(
-                {'success': False, 'error': 'driver_id or lgu_code is required'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
+        # badge_number is unique, so we can verify with just the badge number.
+        # lgu_code and driver_id are optional additional filters.
         service = AccreditationService()
         result = service.verify_accreditation(
             driver_id=driver_id,
