@@ -53,7 +53,7 @@ export const AccreditationBadge: React.FC<AccreditationBadgeProps> = ({
             <Shield className="w-7 h-7" />
           </div>
           <div>
-            <h3 className="text-xl font-semibold text-gray-900">Sertipikadong Manong</h3>
+            <h3 className="text-xl font-semibold text-gray-900">{accreditation.driver_name}</h3>
             <p className="text-sm text-gray-500">LGU Accredited Driver</p>
           </div>
         </div>
