@@ -305,14 +305,28 @@ export const driverApi = {
   },
 
   submitAccreditationApplication: async (data: AccreditationApplicationData): Promise<ApiResponse<{ accreditation_id: string }>> => {
-    const formData = new FormData();
-    formData.append('lgu_code', data.lgu_code);
-    data.documents.forEach((doc, index) => {
-      formData.append(`documents[${index}][document_type]`, doc.document_type);
-      formData.append(`documents[${index}][file]`, doc.file);
-    });
-    const response = await api.post('/driver/accreditation/apply/', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+    // Convert File objects to base64 strings for backend
+    const documents = await Promise.all(
+      data.documents.map(async (doc) => {
+        const file = doc.file;
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        return {
+          document_type: doc.document_type,
+          file: base64,
+          file_name: file.name,
+          mime_type: file.type,
+        };
+      })
+    );
+
+    const response = await api.post('/driver/accreditation/apply/', {
+      lgu_code: data.lgu_code,
+      documents,
     });
     return response.data;
   },

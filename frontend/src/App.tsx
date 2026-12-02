@@ -37,6 +37,7 @@ const AppRoutes: React.FC = () => {
         <Route element={<DriverRoute />}>
           <Route path="/driver/dashboard" element={<DriverDashboardPage />} />
           <Route path="/driver/registration" element={<DriverRegistrationPage />} />
+          <Route path="/driver/register" element={<Navigate to="/driver/registration" replace />} />
           <Route path="/driver/accreditation/status" element={<AccreditationStatusPage />} />
           <Route path="/driver/profile" element={<div className="p-8 text-center">Profile Page - Coming Soon</div>} />
           <Route path="/driver/documents" element={<div className="p-8 text-center">Documents Page - Coming Soon</div>} />

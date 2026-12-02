@@ -221,15 +221,20 @@ export const DriverRegistrationPage: React.FC = () => {
       // Step 3: Upload documents
       // (Document uploads would happen here)
 
-      // Step 4: Submit accreditation application
+      // Step 4: Submit accreditation application with all documents
+      const documents = [
+        ...(formData.license_image_front ? [{ document_type: 'license', file: formData.license_image_front }] : []),
+        ...(formData.license_image_back ? [{ document_type: 'license', file: formData.license_image_back }] : []),
+        ...(formData.selfie_image ? [{ document_type: 'license', file: formData.selfie_image }] : []),
+        ...(formData.vehicle.or_image ? [{ document_type: 'vehicle_inspection', file: formData.vehicle.or_image }] : []),
+        ...(formData.vehicle.cr_image ? [{ document_type: 'franchise', file: formData.vehicle.cr_image }] : []),
+        ...(formData.vehicle.insurance_image ? [{ document_type: 'vehicle_inspection', file: formData.vehicle.insurance_image }] : []),
+        ...(formData.franchise_image ? [{ document_type: 'franchise', file: formData.franchise_image }] : []),
+      ];
+
       await driverApi.submitAccreditationApplication({
         lgu_code: formData.lgu_code,
-        documents: [
-          ...(formData.license_image_front ? [{ document_type: 'license', file: formData.license_image_front }] : []),
-          ...(formData.vehicle.or_image ? [{ document_type: 'vehicle_inspection', file: formData.vehicle.or_image }] : []),
-          ...(formData.vehicle.cr_image ? [{ document_type: 'franchise', file: formData.vehicle.cr_image }] : []),
-          ...(formData.franchise_image ? [{ document_type: 'franchise', file: formData.franchise_image }] : []),
-        ],
+        documents,
       });
 
       showToast({
