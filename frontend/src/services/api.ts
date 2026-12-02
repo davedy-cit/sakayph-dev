@@ -431,6 +431,11 @@ export const lguApi = {
   },
 
   // Accreditations (LGU Officer only)
+  listAccreditations: async (params?: ListParams): Promise<PaginatedResponse<DriverAccreditation>> => {
+    const response = await api.get('/driver/lgu/accreditations/', { params });
+    return response.data;
+  },
+
   listPendingAccreditations: async (params?: ListParams): Promise<PaginatedResponse<DriverAccreditation>> => {
     const response = await api.get('/driver/lgu/accreditations/pending/', { params });
     return response.data;

@@ -82,7 +82,7 @@ export const LGUOfficerDashboardPage: React.FC = () => {
   // Load stats - compute from applications
   const loadStats = useCallback(async () => {
     try {
-      const response: PaginatedResponse<DriverAccreditation> = await lguApi.listPendingAccreditations({ page_size: 1000 });
+      const response: PaginatedResponse<DriverAccreditation> = await lguApi.listAccreditations({ page_size: 1000 });
       const allApps = response.results;
       setStats({
         total: allApps.length,
