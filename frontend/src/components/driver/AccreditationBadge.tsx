@@ -73,7 +73,7 @@ export const AccreditationBadge: React.FC<AccreditationBadgeProps> = ({
             </div>
             <div>
               <p className="text-xs text-gray-500 uppercase tracking-wide">LGU</p>
-              <p className="font-medium text-gray-900">{badgeData.lgu_unit_name}</p>
+              <p className="font-medium text-gray-900">{badgeData.lgu_unit}</p>
             </div>
             <div>
               <p className="text-xs text-gray-500 uppercase tracking-wide">Issued</p>

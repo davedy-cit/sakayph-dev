@@ -337,7 +337,7 @@ export interface AccreditationApplicationData {
 export interface BadgeData {
   badge_number: string;
   driver_name: string;
-  lgu_unit_name: string;
+  lgu_unit: string;
   issued_at: string;
   expires_at: string;
   qr_code_url: string;
