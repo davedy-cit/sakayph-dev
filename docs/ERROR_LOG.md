@@ -1333,6 +1333,30 @@ const base64 = await new Promise<string>((resolve, reject) => {
 
 ---
 
+### 69. Verification Link Not Generated for Verified Driver
+
+**Error**: When a driver is approved for accreditation, the badge verification URL (`verification_url`) is not generated or displayed. The driver's accreditation status page shows "Not issued" for badge number and no verification link.
+
+**Root Causes** (4 issues found):
+
+1. **`FRONTEND_URL` not set in backend `.env`**: `generate_badge()` in `services.py` defaults `verification_url` to `https://sakay.ph` instead of `http://localhost:5173`, making the link point to the wrong domain for local development.
+
+2. **`driverApi.getBadge()` not unwrapping API response**: Backend returns `{'success': True, 'badge': {...badge_data...}}` but frontend's `getBadge()` returned `response.data` directly (the wrapper object) instead of `response.data.badge` (the actual badge data). So `badgeData.verification_url`, `badgeData.badge_number`, etc. were all `undefined`.
+
+3. **`publicApi.verifyBadge` wrong API URL**: Called `/driver/public/verify-badge/` but the backend endpoint is `/public/verify-badge/`. The public badge verification page couldn't reach the API.
+
+4. **`driverApi.verifyBadge` missing `lgu_code` parameter**: Backend `BadgeVerificationView` requires `driver_id` or `lgu_code` query param, but `driverApi.verifyBadge` only sent `badge_number`, causing "driver_id or lgu_code is required" error.
+
+**Fixes Applied**:
+1. Added `FRONTEND_URL=http://localhost:5173` to `backend/.env` (defaults used if not set)
+2. Fixed `driverApi.getBadge()` to return `response.data.badge` (unwraps the `{'success': True, 'badge': ...}` wrapper)
+3. Fixed `publicApi.verifyBadge` URL from `/driver/public/verify-badge/` to `/public/verify-badge/`
+4. Fixed `driverApi.verifyBadge` to accept optional `lgu_code` parameter and pass it in query params
+
+**Files**: `backend/.env`, `frontend/src/services/api.ts`
+
+---
+
 ## Test Results Summary (After All Fixes)
 
 | Test Suite | Passed | Failed | Skipped |
@@ -1340,6 +1364,7 @@ const base64 = await new Promise<string>((resolve, reject) => {
 | Playwright Feature #2 API | 17 | 1 | 7 |
 | Playwright Maps API | 16 | 0 | 0 |
 | TypeScript Compilation | 0 errors | - | - |
+| Django drivers tests | 29 | 0 | 0 |
 
 The 1 API test failure is invalid badge number returning 400 instead of 404 (backend behavior, handled correctly by frontend).
 The 7 skipped tests are due to backend badge_number unique constraint preventing new accreditation creation on re-runs.
@@ -1351,6 +1376,7 @@ The 7 skipped tests are due to backend badge_number unique constraint preventing
 - ✅ **Issue 2**: LGU Officer Profile for Test Superuser - FIXED (test setup)
 - ✅ **Issue 3**: Badge Number Unique Constraint - FIXED (models.py + migration)
 - ✅ **Issue 4**: Document Upload File Validation - FIXED (test fixtures)
+- ✅ **Issue 5**: Verification Link Not Generated - FIXED (.env + api.ts response unwrapping + URL fixes)
 
 ---
 
@@ -1372,10 +1398,13 @@ The 7 skipped tests are due to backend badge_number unique constraint preventing
 - [ ] Cast event targets to specific element types
 - [ ] **Don't use `unique=True` on fields empty during creation** - use nullable + app-level check
 - [ ] **Generate unique identifiers at approval time, not creation time** - avoids constraint issues
+- [ ] **Always unwrap API response wrappers** - check if backend returns `{'success': True, 'data': ...}` vs raw data
+- [ ] **Set FRONTEND_URL in .env** - verification URLs need correct domain for links to work
+- [ ] **Verify public API endpoints match backend URLs** - don't prefix with app namespace unless route exists
 
 ---
 
-*Last updated: 2026-12-01*
+*Last updated: 2026-12-02*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Backend Complete, Frontend Complete, API Tests Complete (69 passing, 1 skipped)*
-*Fixed: Issues #61-64 (Badge constraint, verification_url, LGU profile, document fixtures)*
+*Fixed: Issues #65-69 (Upload limits, route redirect, document types, base64 encoding, verification link generation)*

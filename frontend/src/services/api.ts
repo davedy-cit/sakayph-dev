@@ -333,7 +333,8 @@ export const driverApi = {
 
   getBadge: async (): Promise<BadgeData> => {
     const response = await api.get('/driver/accreditation/badge/');
-    return response.data;
+    // Backend wraps response as { success: true, badge: { ... } }
+    return response.data.badge;
   },
 
   // ----- Documents -----
@@ -406,8 +407,10 @@ export const driverApi = {
     return response.data;
   },
 
-  verifyBadge: async (badge_number: string): Promise<ApiResponse<{ verified: boolean; driver_name: string; lgu_unit: string; expires_at: string }>> => {
-    const response = await api.get(`/public/verify-badge/?badge_number=${badge_number}`);
+  verifyBadge: async (badge_number: string, lgu_code?: string): Promise<ApiResponse<{ verified: boolean; driver_name: string; lgu_unit: string; expires_at: string }>> => {
+    const params = new URLSearchParams({ badge_number });
+    if (lgu_code) params.append('lgu_code', lgu_code);
+    const response = await api.get(`/public/verify-badge/?${params.toString()}`);
     return response.data;
   },
 };
@@ -484,7 +487,7 @@ export const publicApi = {
   verifyBadge: async (badge_number: string, lgu_code?: string): Promise<ApiResponse<{ verified: boolean; driver_name: string; lgu_unit: string; expires_at: string }>> => {
     const params = new URLSearchParams({ badge_number });
     if (lgu_code) params.append('lgu_code', lgu_code);
-    const response = await api.get(`/driver/public/verify-badge/?${params.toString()}`);
+    const response = await api.get(`/public/verify-badge/?${params.toString()}`);
     return response.data;
   },
 };
