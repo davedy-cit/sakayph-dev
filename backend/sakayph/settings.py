@@ -371,6 +371,9 @@ LOGGING = {
     },
 }
 
+# Frontend URL (for badge verification links)
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'https://sakay.ph')
+
 # Security (Production)
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
