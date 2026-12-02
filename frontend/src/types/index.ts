@@ -507,6 +507,140 @@ export const REGISTRATION_STEPS: { step: RegistrationStep; title: string; descri
   { step: 6, title: 'Review & Submit', description: 'Confirm application' },
 ];
 
+// ==================== RIDE TYPES ====================
+
+export type RideModeType = 'tricycle' | 'jeepney' | 'uv_express' | 'habal_habal' | 'etrike' | 'car';
+
+export type RideStatus = 'requested' | 'matched' | 'driver_en_route' | 'ongoing' | 'completed' | 'cancelled';
+
+export interface RideMode {
+  mode_code: RideModeType;
+  mode_name: string;
+  base_fare: string;
+  per_km_rate: string;
+  seat_capacity: number;
+  is_shared: boolean;
+  booking_fee: string;
+  is_active: boolean;
+  display_order: number;
+}
+
+export interface FareBreakdown {
+  base_fare: string;
+  distance_fare: string;
+  booking_fee: string;
+  surge_multiplier: string;
+  surge_amount: string;
+  total_fare: string;
+  currency: string;
+}
+
+export interface FareEstimateRequest {
+  pickup_lat: number;
+  pickup_lng: number;
+  dropoff_lat: number;
+  dropoff_lng: number;
+  mode_code: RideModeType;
+}
+
+export interface FareEstimateResponse {
+  distance_km: number;
+  duration_min: number;
+  base_fare: string;
+  distance_fare: string;
+  booking_fee: string;
+  surge_multiplier: string;
+  surge_amount: string;
+  total_fare: string;
+  currency: string;
+  mode_code: RideModeType;
+  mode_name: string;
+}
+
+export interface RideLocation {
+  id: string;
+  street: string;
+  barangay: string;
+  city: string;
+  province: string;
+  landmark: string;
+  latitude: number;
+  longitude: number;
+  formatted_address: string;
+  place_id?: string;
+}
+
+export interface RideLeg {
+  id: string;
+  leg_no: number;
+  mode: RideMode;
+  origin_location: RideLocation;
+  destination_location: RideLocation;
+  fare: string;
+  distance_km: string;
+  eta_minutes: number;
+  status: string;
+  started_at?: string;
+  completed_at?: string;
+}
+
+export interface Ride {
+  id: string;
+  passenger: string;
+  passenger_name: string;
+  driver?: string;
+  driver_name?: string;
+  vehicle?: string;
+  mode: RideMode;
+  pickup_location: RideLocation;
+  dropoff_location: RideLocation;
+  status: RideStatus;
+  is_trip_chain: boolean;
+  leg_count: number;
+  fare_estimate: string;
+  final_fare?: string;
+  total_fare: string;
+  request_time: string;
+  matched_at?: string;
+  started_at?: string;
+  ended_at?: string;
+  cancellation_reason?: string;
+  cancellation_fee: string;
+  refund_amount: string;
+  passenger_notes: string;
+  driver_notes: string;
+  legs: RideLeg[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RideCreateRequest {
+  pickup_address: string;
+  pickup_lat: number;
+  pickup_lng: number;
+  dropoff_address: string;
+  dropoff_lat: number;
+  dropoff_lng: number;
+  mode_code: RideModeType;
+  passenger_notes?: string;
+  is_trip_chain?: boolean;
+}
+
+export interface RideCancelRequest {
+  reason?: 'changed_mind' | 'driver_not_found' | 'emergency' | 'weather' | 'other';
+  notes?: string;
+}
+
+export interface RideRateRequest {
+  rating: number;
+  comment?: string;
+}
+
+export interface RideAcceptRequest {
+  driver_id: string;
+  vehicle_id: string;
+}
+
 // ==================== UI STATE ====================
 
 export interface Toast {

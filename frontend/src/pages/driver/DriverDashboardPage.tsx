@@ -1,14 +1,15 @@
 // Driver Dashboard Page
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Car, Shield, Wallet, Clock,
   LogOut, Settings, ChevronRight,
   TrendingUp,
-  FileText, AlertTriangle
+  FileText, AlertTriangle, MapPin, Phone, CheckCircle, X
 } from 'lucide-react';
-import type { DriverProfile, Vehicle, BadgeData } from '../../types';
+import type { DriverProfile, Vehicle, BadgeData, Ride } from '../../types';
 import { driverApi, authApi } from '../../services/api';
+import { rideApi } from '../../services/rideApi';
 import { VehicleCard } from '../../components/driver/VehicleCard';
 import { AccreditationBadge, MiniAccreditationBadge } from '../../components/driver/AccreditationBadge';
 import { Button } from '../../components/ui/Button';
@@ -19,6 +20,7 @@ import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { RideRequestCard } from '../../components/Driver/RideRequestCard';
 
 export const DriverDashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -32,6 +34,12 @@ export const DriverDashboardPage: React.FC = () => {
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [badgeData, setBadgeData] = useState<BadgeData | null>(null);
+
+  // Ride Request State
+  const [rideRequests, setRideRequests] = useState<Ride[]>([]);
+  const [activeRideRequest, setActiveRideRequest] = useState<Ride | null>(null);
+  const [showRideRequestModal, setShowRideRequestModal] = useState(false);
+  const [pollInterval, setPollInterval] = useState<ReturnType<typeof setInterval> | null>(null);
 
   // Load profile on mount
   const loadProfile = useCallback(async () => {
@@ -65,6 +73,58 @@ export const DriverDashboardPage: React.FC = () => {
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
+
+  // Poll for ride requests when driver is online
+  useEffect(() => {
+    if (!isOnline) {
+      if (pollInterval) {
+        clearInterval(pollInterval);
+        setPollInterval(null);
+      }
+      return;
+    }
+
+    const fetchRequests = async () => {
+      try {
+        const response = await rideApi.listRideRequests();
+        const requests = response.requests || [];
+        setRideRequests(requests);
+
+        // Show the first unhandled request in modal
+        if (requests.length > 0 && !activeRideRequest && !showRideRequestModal) {
+          setActiveRideRequest(requests[0]);
+          setShowRideRequestModal(true);
+        }
+      } catch (error) {
+        // Silently ignore polling errors
+      }
+    };
+
+    fetchRequests();
+    const interval = setInterval(fetchRequests, 5000);
+    setPollInterval(interval);
+
+    return () => {
+      clearInterval(interval);
+      setPollInterval(null);
+    };
+  }, [isOnline, activeRideRequest, showRideRequestModal]);
+
+  const handleRideAccepted = useCallback((acceptedRide: Ride) => {
+    setActiveRideRequest(null);
+    setShowRideRequestModal(false);
+    setRideRequests(prev => prev.filter(r => r.id !== acceptedRide.id));
+    loadProfile();
+    showToast({ type: 'success', title: 'Ride Accepted', message: 'You are now matched with a passenger.' });
+  }, [showToast, loadProfile]);
+
+  const handleRideDeclined = useCallback((rideId: string) => {
+    setRideRequests(prev => prev.filter(r => r.id !== rideId));
+    if (activeRideRequest?.id === rideId) {
+      setActiveRideRequest(null);
+      setShowRideRequestModal(false);
+    }
+  }, [activeRideRequest]);
 
   const handleGoOnline = async () => {
     try {
@@ -523,6 +583,36 @@ export const DriverDashboardPage: React.FC = () => {
         confirmText="Log Out"
         variant="danger"
       />
+
+      {/* Ride Request Modal */}
+      {showRideRequestModal && activeRideRequest && (
+        <Modal
+          isOpen={showRideRequestModal}
+          onClose={() => {
+            setShowRideRequestModal(false);
+            setActiveRideRequest(null);
+          }}
+          title="New Ride Request"
+          size="lg"
+          closeOnOverlayClick={false}
+          closeOnEscape={false}
+        >
+          <RideRequestCard
+            ride={activeRideRequest}
+            onAccepted={handleRideAccepted}
+            onDeclined={handleRideDeclined}
+          />
+        </Modal>
+      )}
+
+      {/* Pending Requests Badge in Header */}
+      {rideRequests.length > 0 && isOnline && (
+        <div className="fixed top-20 right-4 z-50">
+          <Badge variant="danger" size="lg" dot>
+            {rideRequests.length} New Request{rideRequests.length !== 1 ? 's' : ''}
+          </Badge>
+        </div>
+      )}
     </div>
   );
 };

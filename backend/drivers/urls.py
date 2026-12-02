@@ -23,6 +23,8 @@ router.register(r'lgu/documents', views.LGUDocumentViewSet, basename='lgu-docume
 
 urlpatterns = [
     path('', include(router.urls)),
+    # Ride request endpoints
+    path('rides/', include('rides.urls.driver')),
     # Public verification endpoint
     path('public/verify-badge/', views.BadgeVerificationView.as_view(), name='verify-badge'),
     # Test utilities (DEBUG only)

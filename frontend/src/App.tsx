@@ -6,12 +6,13 @@ import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
+import { RideBookingPage } from './pages/passenger/RideBookingPage';
 import { DriverRegistrationPage } from './pages/driver/DriverRegistrationPage';
 import { DriverDashboardPage } from './pages/driver/DriverDashboardPage';
 import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage';
 import { LGUOfficerDashboardPage } from './pages/driver/LGUOfficerDashboardPage';
 import { BadgeVerificationPage } from './pages/public/BadgeVerificationPage';
-import { PrivateRoute, DriverRoute, LGUOfficerRoute } from './components/auth/ProtectedRoute';
+import { PrivateRoute, DriverRoute, LGUOfficerRoute, PassengerRoute } from './components/auth/ProtectedRoute';
 import './index.css';
 
 // Create QueryClient
@@ -31,6 +32,14 @@ const AppRoutes: React.FC = () => {
       {/* Public Routes */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+
+      {/* Passenger Routes (Protected) */}
+      <Route element={<PrivateRoute />}>
+        <Route element={<PassengerRoute />}>
+          <Route path="/passenger/book" element={<RideBookingPage />} />
+          <Route path="/passenger/rides/:rideId" element={<div className="p-8 text-center">Ride Tracking - Coming Soon</div>} />
+        </Route>
+      </Route>
 
       {/* Driver Routes (Protected) */}
       <Route element={<PrivateRoute />}>

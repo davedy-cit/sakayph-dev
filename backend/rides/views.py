@@ -11,6 +11,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import Ride, RideLeg, RideMode, Location, PakyawanGroup
+from .serializers import (
+    RideCreateSerializer, RideSerializer, RideListSerializer,
+    FareEstimateSerializer, RideModeSerializer, LocationSerializer,
+    RideCancelSerializer, RideRateSerializer, RideAcceptSerializer,
+)
 from accounts.models import User, Passenger, Driver
 from core.permissions import IsPassenger, IsDriver, IsAccreditedDriver, IsRideParticipant, IsRidePassenger, IsRideDriver
 from core.exceptions import (
@@ -18,7 +23,8 @@ from core.exceptions import (
     RideAlreadyStartedError, RideAlreadyCompletedError,
     InvalidRideStatusTransitionError, BusinessLogicError
 )
-from core.services import IGeocodingService, IFareCalculator, IDriverMatchingService
+from core.services import IGeocodingService, IFareCalculator, IDriverMatchingService, FareCalculatorService, OSRMDriverMatchingService
+from core.osm_services import maps_service
 
 
 # ==================== Passenger Views ====================
@@ -29,8 +35,106 @@ class PassengerBookingViewSet(viewsets.GenericViewSet):
 
     def create(self, request):
         """Book a single ride."""
-        # TODO: Implement booking logic
-        return Response({'message': 'Booking endpoint - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        serializer = RideCreateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data = serializer.validated_data
+        user = request.user
+
+        try:
+            with transaction.atomic():
+                # Create or get pickup location
+                pickup_location, _ = Location.objects.get_or_create(
+                    latitude=data['pickup_lat'],
+                    longitude=data['pickup_lng'],
+                    defaults={
+                        'street': data['pickup_address'],
+                        'city': '',
+                        'province': '',
+                        'formatted_address': data['pickup_address'],
+                    }
+                )
+
+                # Create or get dropoff location
+                dropoff_location, _ = Location.objects.get_or_create(
+                    latitude=data['dropoff_lat'],
+                    longitude=data['dropoff_lng'],
+                    defaults={
+                        'street': data['dropoff_address'],
+                        'city': '',
+                        'province': '',
+                        'formatted_address': data['dropoff_address'],
+                    }
+                )
+
+                # Get ride mode
+                mode = data['mode_code']  # Already a RideMode instance from SlugRelatedField
+
+                # Calculate distance using OSRM or Haversine fallback
+                try:
+                    route = maps_service.get_directions(
+                        origin=(data['pickup_lat'], data['pickup_lng']),
+                        destination=(data['dropoff_lat'], data['dropoff_lng']),
+                        mode='driving'
+                    )
+                    distance_km = route['distance_km']
+                    duration_min = route['duration_min']
+                except Exception:
+                    # Fallback to Haversine
+                    from math import radians, sin, cos, sqrt, atan2
+                    R = 6371
+                    lat1, lon1 = radians(data['pickup_lat']), radians(data['pickup_lng'])
+                    lat2, lon2 = radians(data['dropoff_lat']), radians(data['dropoff_lng'])
+                    dlat = lat2 - lat1
+                    dlon = lon2 - lon1
+                    a = sin(dlat/2)**2 + cos(lat1) * cos(lat2) * sin(dlon/2)**2
+                    c = 2 * atan2(sqrt(a), sqrt(1-a))
+                    distance_km = R * c
+                    duration_min = int((distance_km / 30) * 60)  # 30 km/h average
+
+                # Calculate fare
+                fare_svc = FareCalculatorService()
+                breakdown = fare_svc.calculate_fare(
+                    distance_km=distance_km,
+                    ride_mode=mode.mode_code,
+                )
+
+                # Create the ride
+                ride = Ride.objects.create(
+                    passenger=user,
+                    mode=mode,
+                    pickup_location=pickup_location,
+                    dropoff_location=dropoff_location,
+                    status=Ride.RideStatus.REQUESTED,
+                    fare_estimate=breakdown.total,
+                    is_trip_chain=data.get('is_trip_chain', False),
+                    leg_count=1,
+                    passenger_notes=data.get('passenger_notes', ''),
+                )
+
+                # Create ride leg
+                RideLeg.objects.create(
+                    ride=ride,
+                    leg_no=1,
+                    mode=mode,
+                    origin_location=pickup_location,
+                    destination_location=dropoff_location,
+                    fare=breakdown.total,
+                    distance_km=Decimal(str(round(distance_km, 2))),
+                    eta_minutes=duration_min,
+                    status=RideLeg.LegStatus.PENDING,
+                )
+
+                # Serialize and return
+                ride_serializer = RideSerializer(ride)
+                return Response(ride_serializer.data, status=status.HTTP_201_CREATED)
+
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     def create_trip_chain(self, request):
         """Book a multi-leg trip (Isang Biyahe)."""
@@ -38,7 +142,55 @@ class PassengerBookingViewSet(viewsets.GenericViewSet):
 
     def estimate_fare(self, request):
         """Estimate fare for a ride."""
-        return Response({'message': 'Fare estimation - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        serializer = FareEstimateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data = serializer.validated_data
+        mode = data['mode_code']  # RideMode instance
+
+        # Calculate distance using OSRM or Haversine fallback
+        try:
+            route = maps_service.get_directions(
+                origin=(data['pickup_lat'], data['pickup_lng']),
+                destination=(data['dropoff_lat'], data['dropoff_lng']),
+                mode='driving'
+            )
+            distance_km = route['distance_km']
+            duration_min = route['duration_min']
+        except Exception:
+            # Fallback to Haversine
+            from math import radians, sin, cos, sqrt, atan2
+            R = 6371
+            lat1, lon1 = radians(data['pickup_lat']), radians(data['pickup_lng'])
+            lat2, lon2 = radians(data['dropoff_lat']), radians(data['dropoff_lng'])
+            dlat = lat2 - lat1
+            dlon = lon2 - lon1
+            a = sin(dlat/2)**2 + cos(lat1) * cos(lat2) * sin(dlon/2)**2
+            c = 2 * atan2(sqrt(a), sqrt(1-a))
+            distance_km = R * c
+            duration_min = int((distance_km / 30) * 60)
+
+        # Calculate fare
+        fare_svc = FareCalculatorService()
+        breakdown = fare_svc.calculate_fare(
+            distance_km=distance_km,
+            ride_mode=mode.mode_code,
+        )
+
+        return Response({
+            'distance_km': round(distance_km, 2),
+            'duration_min': duration_min,
+            'base_fare': str(breakdown.base_fare),
+            'distance_fare': str(breakdown.distance_fare),
+            'booking_fee': str(breakdown.booking_fee),
+            'surge_multiplier': str(breakdown.surge_multiplier),
+            'surge_amount': str(breakdown.surge_amount),
+            'total_fare': str(breakdown.total),
+            'currency': 'PHP',
+            'mode_code': mode.mode_code,
+            'mode_name': mode.mode_name,
+        })
 
     def available_modes(self, request):
         """Get available ride modes."""
@@ -75,12 +227,101 @@ class PassengerRideViewSet(viewsets.GenericViewSet):
         return Response({'ride': {}})  # TODO: serialize
 
     def cancel(self, request, ride_id=None):
-        """Cancel a ride."""
-        return Response({'message': 'Cancel ride - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        """Cancel a ride (passenger cancels)."""
+        # Lazy import to avoid circular import
+        from rides.models import Ride
+
+        serializer = RideCancelSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data = serializer.validated_data
+
+        try:
+            with transaction.atomic():
+                ride = Ride.objects.select_for_update().get(
+                    id=ride_id, passenger=request.user
+                )
+
+                if ride.status in [Ride.RideStatus.COMPLETED, Ride.RideStatus.CANCELLED]:
+                    return Response(
+                        {'error': f'Cannot cancel a ride that is already {ride.status.lower()}. '},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
+                ride.status = Ride.RideStatus.CANCELLED
+                ride.cancellation_reason = data.get('reason', 'passenger_cancelled')
+                ride.passenger_notes = data.get('notes', '')
+                ride.save(update_fields=['status', 'cancellation_reason', 'passenger_notes', 'updated_at'])
+
+                return Response({
+                    'message': 'Ride cancelled.',
+                }, status=status.HTTP_200_OK)
+
+        except Ride.DoesNotExist:
+            raise RideNotFoundError()
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     def rate(self, request, ride_id=None):
         """Rate a completed ride."""
-        return Response({'message': 'Rate ride - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        # Lazy import to avoid circular import
+        from rides.models import Ride
+        from analytics.models import Rating
+
+        serializer = RideRateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data = serializer.validated_data
+
+        try:
+            ride = Ride.objects.get(
+                id=ride_id, passenger=request.user, status=Ride.RideStatus.COMPLETED
+            )
+
+            # Create or update rating (unique_together: ride, rater, rating_type)
+            rating, created = Rating.objects.update_or_create(
+                ride=ride,
+                rater=request.user,
+                rating_type=Rating.RatingType.DRIVER,
+                defaults={
+                    'ratee': ride.driver,
+                    'score': data['rating'],
+                    'comment': data.get('comment', ''),
+                }
+            )
+
+            # Update driver average rating
+            from django.db.models import Avg
+            driver = ride.driver
+            avg = Rating.objects.filter(
+                ratee=driver, rating_type=Rating.RatingType.DRIVER
+            ).aggregate(avg=Avg('score'))['avg']
+            if avg is not None:
+                from accounts.models import Driver as DriverModel
+                driver_obj = DriverModel.objects.get(id=driver.id)
+                driver_obj.rating = round(avg, 2)
+                driver_obj.save(update_fields=['rating', 'updated_at'])
+
+            return Response({
+                'message': 'Ride rated successfully.',
+                'rating': data['rating'],
+            }, status=status.HTTP_200_OK)
+
+        except Ride.DoesNotExist:
+            return Response(
+                {'error': 'Ride not found or not completed.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
 
 class PassengerTrackingViewSet(viewsets.GenericViewSet):
@@ -121,39 +362,305 @@ class DriverRideViewSet(viewsets.GenericViewSet):
 
     def list_requests(self, request):
         """List incoming ride requests for driver."""
-        return Response({'requests': []})
+        # Lazy import to avoid circular import
+        from rides.models import Ride
+
+        driver = request.user  # User is the Driver subtype
+        rides = Ride.objects.filter(
+            status=Ride.RideStatus.REQUESTED,
+        ).exclude(
+            driver__isnull=False
+        ).select_related('passenger', 'mode', 'pickup_location', 'dropoff_location').order_by('-request_time')
+
+        serializer = RideSerializer(rides, many=True)
+        return Response({'requests': serializer.data})
 
     def retrieve_request(self, request, ride_id=None):
         """Get ride request details."""
-        return Response({'request': {}})
+        # Lazy import to avoid circular import
+        from rides.models import Ride
+
+        try:
+            ride = Ride.objects.select_related('passenger', 'mode', 'pickup_location', 'dropoff_location').get(id=ride_id)
+        except Ride.DoesNotExist:
+            raise RideNotFoundError()
+        serializer = RideSerializer(ride)
+        return Response({'request': serializer.data})
 
     def accept(self, request, ride_id=None):
         """Accept a ride request."""
-        return Response({'message': 'Accept ride - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        # Lazy import to avoid circular import
+        from rides.models import Ride, RideLeg
+        from drivers.models import Vehicle
+
+        serializer = RideAcceptSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data = serializer.validated_data
+        driver = request.user  # User object (Ride.driver is FK to User)
+
+        try:
+            with transaction.atomic():
+                ride = Ride.objects.select_for_update().get(id=ride_id, status=Ride.RideStatus.REQUESTED)
+
+                # Verify driver is not already assigned to another active ride
+                if Ride.objects.filter(driver=driver).exclude(
+                    status__in=[Ride.RideStatus.COMPLETED, Ride.RideStatus.CANCELLED]
+                ).exists():
+                    return Response(
+                        {'error': 'You already have an active ride.'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
+                # Get the vehicle (from serializer data or driver's primary vehicle)
+                vehicle_id = data.get('vehicle_id')
+                vehicle = None
+                if vehicle_id:
+                    try:
+                        vehicle = Vehicle.objects.get(id=vehicle_id, driver=driver, status='active')
+                    except Vehicle.DoesNotExist:
+                        return Response(
+                            {'error': 'Vehicle not found or not active.'},
+                            status=status.HTTP_400_BAD_REQUEST
+                        )
+                else:
+                    vehicle = Vehicle.objects.filter(driver=driver, status='active', is_primary=True).first()
+
+                ride.driver = driver
+                ride.vehicle = vehicle
+                ride.status = Ride.RideStatus.MATCHED
+                ride.matched_at = timezone.now()
+                ride.save(update_fields=['driver', 'vehicle', 'status', 'matched_at', 'updated_at'])
+
+                # Set driver on ride leg
+                RideLeg.objects.filter(ride=ride, leg_no=1).update(
+                    driver=driver,
+                    status=RideLeg.LegStatus.DRIVER_ASSIGNED,
+                )
+
+                self.log_driver_action('accept_ride', str(driver.pk), str(ride.id))
+
+                ride_serializer = RideSerializer(ride)
+                return Response({
+                    'message': 'Ride accepted successfully.',
+                    'ride': ride_serializer.data,
+                }, status=status.HTTP_200_OK)
+
+        except Ride.DoesNotExist:
+            return Response(
+                {'error': 'Ride request not found or already taken.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     def decline(self, request, ride_id=None):
         """Decline a ride request."""
-        return Response({'message': 'Decline ride - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        # Lazy import to avoid circular import
+        from rides.models import Ride
+
+        driver = request.user
+
+        try:
+            ride = Ride.objects.get(id=ride_id, status=Ride.RideStatus.REQUESTED)
+
+            # Just log the decline - no state change since driver wasn't assigned yet
+            self.log_driver_action('decline_ride', str(driver.pk), str(ride.id))
+
+            return Response({
+                'message': 'Ride request declined.',
+            }, status=status.HTTP_200_OK)
+
+        except Ride.DoesNotExist:
+            return Response(
+                {'error': 'Ride request not found or already taken.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     def list_active(self, request):
         """List driver's active rides."""
-        return Response({'rides': []})
+        # Lazy import to avoid circular import
+        from rides.models import Ride
+
+        driver = request.user
+        rides = Ride.objects.filter(
+            driver=driver,
+        ).exclude(
+            status__in=[Ride.RideStatus.COMPLETED, Ride.RideStatus.CANCELLED]
+        ).select_related('passenger', 'mode', 'pickup_location', 'dropoff_location').order_by('-request_time')
+
+        serializer = RideSerializer(rides, many=True)
+        return Response({'rides': serializer.data})
 
     def retrieve(self, request, ride_id=None):
         """Get ride details."""
-        return Response({'ride': {}})
+        # Lazy import to avoid circular import
+        from rides.models import Ride
+
+        driver = request.user
+        try:
+            ride = Ride.objects.select_related('passenger', 'mode', 'pickup_location', 'dropoff_location').get(
+                id=ride_id, driver=driver
+            )
+        except Ride.DoesNotExist:
+            raise RideNotFoundError()
+        serializer = RideSerializer(ride)
+        return Response({'ride': serializer.data})
 
     def start(self, request, ride_id=None):
-        """Start a ride."""
-        return Response({'message': 'Start ride - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        """Start a ride (driver begins trip after pickup)."""
+        # Lazy import to avoid circular import
+        from rides.models import Ride, RideLeg
+
+        driver = request.user
+
+        try:
+            with transaction.atomic():
+                ride = Ride.objects.select_for_update().get(
+                    id=ride_id, driver=driver, status=Ride.RideStatus.MATCHED
+                )
+
+                ride.status = Ride.RideStatus.ONGOING
+                ride.started_at = timezone.now()
+                ride.save(update_fields=['status', 'started_at', 'updated_at'])
+
+                # Start the ride leg
+                RideLeg.objects.filter(ride=ride, leg_no=1).update(
+                    status=RideLeg.LegStatus.ONGOING,
+                    started_at=timezone.now(),
+                )
+
+                self.log_driver_action('start_ride', str(driver.pk), str(ride.id))
+
+                ride_serializer = RideSerializer(ride)
+                return Response({
+                    'message': 'Ride started.',
+                    'ride': ride_serializer.data,
+                }, status=status.HTTP_200_OK)
+
+        except Ride.DoesNotExist:
+            return Response(
+                {'error': 'Ride not found or not in matched status.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     def end(self, request, ride_id=None):
-        """End a ride."""
-        return Response({'message': 'End ride - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        """End a ride (driver completes trip)."""
+        # Lazy import to avoid circular import
+        from rides.models import Ride, RideLeg
+
+        driver = request.user
+
+        try:
+            with transaction.atomic():
+                ride = Ride.objects.select_for_update().get(
+                    id=ride_id, driver=driver, status=Ride.RideStatus.ONGOING
+                )
+
+                ride.status = Ride.RideStatus.COMPLETED
+                ride.ended_at = timezone.now()
+                ride.final_fare = ride.fare_estimate
+                ride.save(update_fields=['status', 'ended_at', 'final_fare', 'updated_at'])
+
+                # Complete the ride leg
+                RideLeg.objects.filter(ride=ride, leg_no=1).update(
+                    status=RideLeg.LegStatus.COMPLETED,
+                    completed_at=timezone.now(),
+                )
+
+                # Update driver stats
+                driver_profile = getattr(driver, 'driver_profile', None)
+                if driver_profile:
+                    driver_profile.total_trips = (driver_profile.total_trips or 0) + 1
+                    driver_profile.save(update_fields=['total_trips', 'updated_at'])
+
+                self.log_driver_action('end_ride', str(driver.pk), str(ride.id))
+
+                ride_serializer = RideSerializer(ride)
+                return Response({
+                    'message': 'Ride completed.',
+                    'ride': ride_serializer.data,
+                }, status=status.HTTP_200_OK)
+
+        except Ride.DoesNotExist:
+            return Response(
+                {'error': 'Ride not found or not in ongoing status.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     def cancel(self, request, ride_id=None):
-        """Cancel a ride."""
-        return Response({'message': 'Cancel ride - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        """Cancel a ride (driver cancels)."""
+        # Lazy import to avoid circular import
+        from rides.models import Ride
+
+        driver = request.user
+        serializer = RideCancelSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data = serializer.validated_data
+
+        try:
+            with transaction.atomic():
+                ride = Ride.objects.select_for_update().get(
+                    id=ride_id, driver=driver
+                )
+
+                if ride.status in [Ride.RideStatus.COMPLETED, Ride.RideStatus.CANCELLED]:
+                    return Response(
+                        {'error': f'Cannot cancel a ride that is already {ride.status.lower()}. '},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
+                ride.status = Ride.RideStatus.CANCELLED
+                ride.cancellation_reason = data.get('reason', 'driver_cancelled')
+                ride.driver_notes = data.get('notes', '')
+                ride.save(update_fields=['status', 'cancellation_reason', 'driver_notes', 'updated_at'])
+
+                self.log_driver_action('cancel_ride', str(driver.pk), str(ride.id))
+
+                return Response({
+                    'message': 'Ride cancelled.',
+                }, status=status.HTTP_200_OK)
+
+        except Ride.DoesNotExist:
+            return Response(
+                {'error': 'Ride not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except Exception as e:
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    def log_driver_action(self, action: str, driver_id, ride_id: str = None):
+        """Log driver action for audit trail."""
+        import logging
+        logger = logging.getLogger('rides.driver')
+        details = {'driver_id': str(driver_id)}
+        if ride_id:
+            details['ride_id'] = str(ride_id)
+        logger.info(f"Driver action: {action} | {details}")
 
 
 class DriverEarningsViewSet(viewsets.GenericViewSet):

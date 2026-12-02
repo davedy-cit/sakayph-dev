@@ -117,7 +117,7 @@ export const FullscreenMapProvider: React.FC<{ children: React.ReactNode }> = ({
 const useFullscreenMap = () => {
   const context = React.useContext(FullscreenMapContext);
   if (!context) {
-    throw new Error('useFullscreenMap must be used within FullscreenMapProvider');
+    return { isFullscreen: false, toggleFullscreen: () => {} };
   }
   return context;
 };

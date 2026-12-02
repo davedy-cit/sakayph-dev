@@ -306,6 +306,260 @@ class BaseService:
         }
 
 
+# ==================== Concrete Service Implementations ====================
+
+class FareCalculatorService(BaseService, IFareCalculator):
+    """
+    Concrete fare calculation service implementing IFareCalculator.
+
+    Uses RideMode rates and OSRM distance for fare estimation.
+    """
+
+    def __init__(self):
+        super().__init__()
+        from core.osm_services import maps_service
+        self.maps_service = maps_service
+
+    def calculate_fare(
+        self,
+        distance_km: float,
+        ride_mode: str,
+        passenger_count: int = 1,
+        surge_multiplier: Decimal = Decimal('1.0')
+    ) -> FareBreakdown:
+        """
+        Calculate fare for a single ride leg.
+
+        Formula: total = (base_fare + distance_km * per_km_rate) * surge + booking_fee
+        """
+        # Lazy import to avoid circular import (rides.views imports core.services)
+        from rides.models import RideMode
+
+        try:
+            mode = RideMode.objects.get(mode_code=ride_mode, is_active=True)
+        except RideMode.DoesNotExist:
+            raise ValueError(f"Ride mode '{ride_mode}' not found or inactive.")
+
+        base_fare = Decimal(str(mode.base_fare))
+        per_km_rate = Decimal(str(mode.per_km_rate))
+        booking_fee = Decimal(str(mode.booking_fee))
+        distance_decimal = Decimal(str(round(distance_km, 2)))
+
+        distance_fare = distance_decimal * per_km_rate
+        subtotal = base_fare + distance_fare
+        surged = subtotal * surge_multiplier
+        surge_amount = surged - subtotal
+        total = surged + surge_amount + booking_fee
+
+        breakdown = FareBreakdown(
+            base_fare=base_fare,
+            distance_fare=distance_fare,
+            surge_multiplier=surge_multiplier,
+            surge_amount=surge_amount,
+            booking_fee=booking_fee,
+        )
+
+        self.log_action(
+            'calculate_fare',
+            details={
+                'ride_mode': ride_mode,
+                'distance_km': distance_km,
+                'total': str(total),
+            }
+        )
+        return breakdown
+
+    def calculate_trip_chain_fare(self, legs: List[Dict[str, Any]]) -> FareBreakdown:
+        """Calculate combined fare for multi-leg trip (Isang Biyahe)."""
+        total_breakdown = FareBreakdown(
+            base_fare=Decimal('0'),
+            distance_fare=Decimal('0'),
+            surge_multiplier=Decimal('1.0'),
+            surge_amount=Decimal('0'),
+            booking_fee=Decimal('0'),
+        )
+
+        for leg in legs:
+            mode_code = leg.get('mode_code')
+            distance_km = leg.get('distance_km', 0)
+            surge = leg.get('surge_multiplier', Decimal('1.0'))
+
+            leg_breakdown = self.calculate_fare(
+                distance_km=distance_km,
+                ride_mode=mode_code,
+                surge_multiplier=surge,
+            )
+
+            total_breakdown.base_fare += leg_breakdown.base_fare
+            total_breakdown.distance_fare += leg_breakdown.distance_fare
+            total_breakdown.booking_fee += leg_breakdown.booking_fee
+            total_breakdown.surge_amount += leg_breakdown.surge_amount
+
+        return total_breakdown
+
+    def calculate_pakyawan_share(self, total_fare: Decimal, passenger_count: int) -> Decimal:
+        """Calculate per-passenger share for Pakyawan."""
+        if passenger_count <= 0:
+            raise ValueError("Passenger count must be greater than 0.")
+        return total_fare / passenger_count
+
+
+class OSRMDriverMatchingService(BaseService, IDriverMatchingService):
+    """
+    Concrete driver matching service implementing IDriverMatchingService.
+
+    Finds nearby online accredited drivers and ranks them by distance, rating, and trip count.
+    """
+
+    def __init__(self):
+        super().__init__()
+        from django.conf import settings
+        self.default_radius_km = float(getattr(settings, 'DEFAULT_SEARCH_RADIUS_KM', 5.0))
+        self.max_radius_km = float(getattr(settings, 'MAX_SEARCH_RADIUS_KM', 20.0))
+        self.driver_timeout = int(getattr(settings, 'DRIVER_REQUEST_TIMEOUT_SECONDS', 30))
+        self.max_driver_requests = int(getattr(settings, 'MAX_DRIVER_REQUESTS', 5))
+
+    def _haversine_km(self, lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+        """Calculate great-circle distance between two points in km."""
+        from math import radians, sin, cos, sqrt, atan2
+        R = 6371.0
+        lat1, lon1 = radians(lat1), radians(lng1)
+        lat2, lon2 = radians(lat2), radians(lng2)
+        dlat = lat2 - lat1
+        dlon = lon2 - lon1
+        a = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2
+        c = 2 * atan2(sqrt(a), sqrt(1 - a))
+        return R * c
+
+    def find_nearby_drivers(
+        self,
+        pickup_location: Coordinates,
+        ride_mode: str,
+        radius_km: float = 5.0,
+        limit: int = 10
+    ) -> List[Dict[str, Any]]:
+        """
+        Find available drivers near pickup location.
+
+        Filters: online + accredited + within radius + accepts ride mode.
+        Ranks by: distance (closest first), then rating (desc), then total_trips (desc).
+        """
+        # Lazy import to avoid circular import
+        from accounts.models import Driver
+
+        radius_km = min(radius_km, self.max_radius_km)
+
+        # Get online accredited drivers with location
+        drivers = Driver.objects.filter(
+            is_online=True,
+            accreditation_status='verified',
+            current_latitude__isnull=False,
+            current_longitude__isnull=False,
+        )
+
+        nearby = []
+        for driver in drivers:
+            driver_lat = float(driver.current_latitude)
+            driver_lng = float(driver.current_longitude)
+
+            dist = self._haversine_km(
+                pickup_location.latitude, pickup_location.longitude,
+                driver_lat, driver_lng
+            )
+
+            if dist > radius_km:
+                continue
+
+            # Check if driver accepts this ride mode
+            preferred_modes = driver.preferred_modes or []
+            if preferred_modes and ride_mode not in preferred_modes:
+                continue
+
+            nearby.append({
+                'driver_id': str(driver.pk),
+                'vehicle_id': None,
+                'driver_name': getattr(driver.id, 'full_name', str(driver.id)),
+                'rating': float(driver.rating),
+                'total_trips': driver.total_trips,
+                'distance_km': round(dist, 2),
+                'estimated_arrival_minutes': max(1, int(dist / 30 * 60)),  # ~30 km/h avg
+                'is_online': driver.is_online,
+                'accepts_pakyawan': driver.accepts_pakyawan,
+            })
+
+        # Sort by distance (asc), then rating (desc), then total_trips (desc)
+        nearby.sort(key=lambda d: (d['distance_km'], -d['rating'], -d['total_trips']))
+
+        self.log_action(
+            'find_nearby_drivers',
+            details={
+                'ride_mode': ride_mode,
+                'radius_km': radius_km,
+                'found': len(nearby),
+            }
+        )
+        return nearby[:limit]
+
+    def match_driver(self, ride_id: str, search_radius_km: float = 5.0) -> Optional[RideMatchResult]:
+        """
+        Match a ride with the best available driver.
+
+        Returns the closest eligible driver or None if no driver available.
+        """
+        # Lazy import to avoid circular import
+        from rides.models import Ride
+
+        try:
+            ride = Ride.objects.select_related('pickup_location', 'dropoff_location', 'mode').get(id=ride_id)
+        except Ride.DoesNotExist:
+            return None
+
+        pickup = ride.pickup_location
+        if not pickup or pickup.latitude is None or pickup.longitude is None:
+            return None
+
+        coords = Coordinates(
+            latitude=float(pickup.latitude),
+            longitude=float(pickup.longitude),
+        )
+
+        nearby = self.find_nearby_drivers(
+            pickup_location=coords,
+            ride_mode=ride.mode.mode_code,
+            radius_km=search_radius_km,
+            limit=1,
+        )
+
+        if not nearby:
+            return None
+
+        best = nearby[0]
+        # Calculate fare estimate for the match
+        from core.services import FareCalculatorService
+        fare_svc = FareCalculatorService()
+        fare_breakdown = fare_svc.calculate_fare(
+            distance_km=best['distance_km'],
+            ride_mode=ride.mode.mode_code,
+        )
+
+        return RideMatchResult(
+            driver_id=best['driver_id'],
+            vehicle_id=best['vehicle_id'],
+            estimated_arrival_minutes=best['estimated_arrival_minutes'],
+            distance_km=best['distance_km'],
+            fare_estimate=fare_breakdown,
+        )
+
+    def match_pakyawan_group(
+        self,
+        ride_requests: List[str],
+        max_group_size: int = 4
+    ) -> Optional[Dict[str, Any]]:
+        """Match multiple ride requests into a Pakyawan group."""
+        # TODO: Implement Pakyawan group matching (Feature #5)
+        return None
+
+
 # ==================== Service Registry (for Dependency Injection) ====================
 
 class ServiceRegistry:

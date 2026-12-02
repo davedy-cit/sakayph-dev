@@ -1,0 +1,765 @@
+"""
+Backend unit tests for Feature #3: Ride Booking & Matching.
+
+Tests cover:
+- RideMode model and queryset
+- Location model
+- Ride model creation and status transitions
+- RideLeg model
+- FareCalculatorService
+- OSRMDriverMatchingService
+- Ride booking API endpoints
+- Ride accept/decline API endpoints
+- Ride start/end API endpoints
+- Ride cancel/rate API endpoints
+
+Following SOLID principles and ACID compliance patterns.
+"""
+import uuid
+from decimal import Decimal
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from accounts.models import User, Passenger, Driver
+from rides.models import RideMode, Location, Ride, RideLeg
+from core.services import FareCalculatorService, OSRMDriverMatchingService
+from core.services import ServiceRegistry
+from core.osm_services import maps_service
+
+
+def create_user(phone='+639123456789', full_name='Test User', role='passenger', password='testpass123'):
+    """Helper to create a test user."""
+    user = User.objects.create_user(
+        phone=phone,
+        full_name=full_name,
+        password=password,
+        user_role=role,
+        account_status=User.AccountStatus.ACTIVE,
+    )
+    return user
+
+
+def create_driver_user(phone='+639123456780', full_name='Test Driver', password='testpass123'):
+    """Helper to create a test driver user."""
+    user = create_user(phone=phone, full_name=full_name, role='driver', password=password)
+    Driver.objects.create(
+        id=user,
+        license_number=f'LIC-{uuid.uuid4().hex[:8].upper()}',
+        accreditation_status=Driver.AccreditationStatus.VERIFIED,
+        is_online=True,
+        current_latitude=Decimal('14.5995'),
+        current_longitude=Decimal('120.9842'),
+        rating=Decimal('4.5'),
+        total_trips=10,
+        preferred_modes=['tricycle', 'jeepney'],
+        accepts_pakyawan=True,
+    )
+    return user
+
+
+class RideModeModelTests(TestCase):
+    """Tests for RideMode model."""
+
+    def setUp(self):
+        self.mode = RideMode.objects.create(
+            mode_code='tricycle',
+            mode_name='Tricycle',
+            base_fare=Decimal('40.00'),
+            per_km_rate=Decimal('15.00'),
+            seat_capacity=3,
+            is_shared=False,
+            booking_fee=Decimal('10.00'),
+            is_active=True,
+            display_order=1,
+        )
+
+    def test_ride_mode_creation(self):
+        """Test creating a ride mode."""
+        self.assertEqual(self.mode.mode_code, 'tricycle')
+        self.assertEqual(self.mode.mode_name, 'Tricycle')
+        self.assertEqual(self.mode.base_fare, Decimal('40.00'))
+        self.assertTrue(self.mode.is_active)
+
+    def test_ride_mode_str(self):
+        """Test string representation."""
+        self.assertEqual(str(self.mode), 'Tricycle')
+
+    def test_active_modes_only(self):
+        """Test that only active modes are returned."""
+        RideMode.objects.create(
+            mode_code='car',
+            mode_name='Car',
+            base_fare=Decimal('100.00'),
+            per_km_rate=Decimal('25.00'),
+            seat_capacity=4,
+            is_shared=False,
+            booking_fee=Decimal('20.00'),
+            is_active=False,
+            display_order=2,
+        )
+        active_modes = RideMode.objects.filter(is_active=True)
+        self.assertEqual(active_modes.count(), 1)
+        self.assertEqual(active_modes.first().mode_code, 'tricycle')
+
+
+class LocationModelTests(TestCase):
+    """Tests for Location model."""
+
+    def test_location_creation(self):
+        """Test creating a location."""
+        location = Location.objects.create(
+            street='Test Street',
+            barangay='Test Barangay',
+            city='Manila',
+            province='Metro Manila',
+            latitude=Decimal('14.5995'),
+            longitude=Decimal('120.9842'),
+            formatted_address='Test Street, Test Barangay, Manila, Metro Manila',
+        )
+        self.assertEqual(location.city, 'Manila')
+        self.assertEqual(location.latitude, Decimal('14.5995'))
+        self.assertIsNotNone(location.id)
+
+    def test_location_coordinates_property(self):
+        """Test coordinates property."""
+        location = Location.objects.create(
+            street='Test',
+            barangay='Test',
+            city='Test',
+            province='Test',
+            latitude=Decimal('14.5995'),
+            longitude=Decimal('120.9842'),
+        )
+        coords = location.coordinates
+        self.assertEqual(coords, (14.5995, 120.9842))
+
+    def test_location_distance_to(self):
+        """Test distance calculation between locations."""
+        loc1 = Location.objects.create(
+            street='Loc1', barangay='B1', city='C1', province='P1',
+            latitude=Decimal('14.5995'), longitude=Decimal('120.9842'),
+        )
+        loc2 = Location.objects.create(
+            street='Loc2', barangay='B2', city='C2', province='P2',
+            latitude=Decimal('14.6000'), longitude=Decimal('120.9900'),
+        )
+        distance = loc1.distance_to(loc2)
+        self.assertGreater(distance, 0)
+        self.assertIsInstance(distance, float)
+
+
+class RideModelTests(TestCase):
+    """Tests for Ride model."""
+
+    def setUp(self):
+        self.passenger_user = create_user(role='passenger')
+        self.driver_user = create_driver_user()
+        self.mode = RideMode.objects.create(
+            mode_code='tricycle',
+            mode_name='Tricycle',
+            base_fare=Decimal('40.00'),
+            per_km_rate=Decimal('15.00'),
+            seat_capacity=3,
+            is_shared=False,
+            booking_fee=Decimal('10.00'),
+            is_active=True,
+            display_order=1,
+        )
+        self.pickup_location = Location.objects.create(
+            street='Pickup St', barangay='Brgy 1', city='Manila', province='Metro Manila',
+            latitude=Decimal('14.5995'), longitude=Decimal('120.9842'),
+            formatted_address='Pickup St, Brgy 1, Manila, Metro Manila',
+        )
+        self.dropoff_location = Location.objects.create(
+            street='Dropoff St', barangay='Brgy 2', city='Quezon City', province='Metro Manila',
+            latitude=Decimal('14.6200'), longitude=Decimal('121.0100'),
+            formatted_address='Dropoff St, Brgy 2, Quezon City, Metro Manila',
+        )
+
+    def test_ride_creation(self):
+        """Test creating a ride."""
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+            is_trip_chain=False,
+            leg_count=1,
+        )
+        self.assertEqual(ride.passenger, self.passenger_user)
+        self.assertEqual(ride.status, Ride.RideStatus.REQUESTED)
+        self.assertEqual(ride.fare_estimate, Decimal('100.00'))
+        self.assertFalse(ride.is_trip_chain)
+        self.assertIsNotNone(ride.request_time)
+        self.assertIsNone(ride.driver)
+
+    def test_ride_status_transitions(self):
+        """Test valid ride status transitions."""
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        # REQUESTED -> MATCHED
+        valid = ride.get_valid_transitions()
+        self.assertIn(Ride.RideStatus.MATCHED, valid[Ride.RideStatus.REQUESTED])
+        self.assertIn(Ride.RideStatus.CANCELLED, valid[Ride.RideStatus.REQUESTED])
+        self.assertNotIn(Ride.RideStatus.ONGOING, valid[Ride.RideStatus.REQUESTED])
+
+        # COMPLETED has no valid transitions
+        self.assertEqual(valid[Ride.RideStatus.COMPLETED], [])
+
+    def test_ride_str(self):
+        """Test string representation."""
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        self.assertIn('Ride', str(ride))
+        self.assertIn('Requested', str(ride))
+
+    def test_calculate_total_fare_single_leg(self):
+        """Test total fare calculation for single leg ride."""
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        RideLeg.objects.create(
+            ride=ride,
+            leg_no=1,
+            mode=self.mode,
+            origin_location=self.pickup_location,
+            destination_location=self.dropoff_location,
+            fare=Decimal('100.00'),
+            distance_km=Decimal('5.00'),
+            eta_minutes=15,
+            status=RideLeg.LegStatus.PENDING,
+        )
+        total = ride.calculate_total_fare()
+        self.assertEqual(total, Decimal('100.00'))
+
+
+class RideLegModelTests(TestCase):
+    """Tests for RideLeg model."""
+
+    def setUp(self):
+        self.passenger_user = create_user(role='passenger')
+        self.mode = RideMode.objects.create(
+            mode_code='tricycle',
+            mode_name='Tricycle',
+            base_fare=Decimal('40.00'),
+            per_km_rate=Decimal('15.00'),
+            seat_capacity=3,
+            is_shared=False,
+            booking_fee=Decimal('10.00'),
+            is_active=True,
+            display_order=1,
+        )
+        self.pickup_location = Location.objects.create(
+            street='Pickup St', barangay='Brgy 1', city='Manila', province='Metro Manila',
+            latitude=Decimal('14.5995'), longitude=Decimal('120.9842'),
+            formatted_address='Pickup St, Brgy 1, Manila, Metro Manila',
+        )
+        self.dropoff_location = Location.objects.create(
+            street='Dropoff St', barangay='Brgy 2', city='Quezon City', province='Metro Manila',
+            latitude=Decimal('14.6200'), longitude=Decimal('121.0100'),
+            formatted_address='Dropoff St, Brgy 2, Quezon City, Metro Manila',
+        )
+        self.ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+
+    def test_ride_leg_creation(self):
+        """Test creating a ride leg."""
+        leg = RideLeg.objects.create(
+            ride=self.ride,
+            leg_no=1,
+            mode=self.mode,
+            origin_location=self.pickup_location,
+            destination_location=self.dropoff_location,
+            fare=Decimal('100.00'),
+            distance_km=Decimal('5.00'),
+            eta_minutes=15,
+            status=RideLeg.LegStatus.PENDING,
+        )
+        self.assertEqual(leg.ride, self.ride)
+        self.assertEqual(leg.leg_no, 1)
+        self.assertEqual(leg.status, RideLeg.LegStatus.PENDING)
+        self.assertEqual(leg.fare, Decimal('100.00'))
+
+    def test_leg_status_transitions(self):
+        """Test valid leg status transitions."""
+        leg = RideLeg.objects.create(
+            ride=self.ride,
+            leg_no=1,
+            mode=self.mode,
+            origin_location=self.pickup_location,
+            destination_location=self.dropoff_location,
+            fare=Decimal('100.00'),
+            distance_km=Decimal('5.00'),
+            eta_minutes=15,
+            status=RideLeg.LegStatus.PENDING,
+        )
+        valid = leg.get_valid_transitions()
+        self.assertIn(RideLeg.LegStatus.DRIVER_ASSIGNED, valid[RideLeg.LegStatus.PENDING])
+        self.assertIn(RideLeg.LegStatus.CANCELLED, valid[RideLeg.LegStatus.PENDING])
+        self.assertEqual(valid[RideLeg.LegStatus.COMPLETED], [])
+
+
+class FareCalculatorServiceTests(TestCase):
+    """Tests for FareCalculatorService."""
+
+    def setUp(self):
+        self.service = FareCalculatorService()
+        self.mode = RideMode.objects.create(
+            mode_code='tricycle',
+            mode_name='Tricycle',
+            base_fare=Decimal('40.00'),
+            per_km_rate=Decimal('15.00'),
+            seat_capacity=3,
+            is_shared=False,
+            booking_fee=Decimal('10.00'),
+            is_active=True,
+            display_order=1,
+        )
+
+    def test_calculate_fare_basic(self):
+        """Test basic fare calculation."""
+        breakdown = self.service.calculate_fare(
+            distance_km=5.0,
+            ride_mode='tricycle',
+        )
+        self.assertEqual(breakdown.base_fare, Decimal('40.00'))
+        self.assertEqual(breakdown.distance_fare, Decimal('75.00'))  # 5 * 15
+        self.assertEqual(breakdown.booking_fee, Decimal('10.00'))
+        self.assertEqual(breakdown.surge_multiplier, Decimal('1.0'))
+        expected_total = Decimal('40.00') + Decimal('75.00') + Decimal('10.00')
+        self.assertEqual(breakdown.total, expected_total)
+
+    def test_calculate_fare_with_surge(self):
+        """Test fare calculation with surge multiplier."""
+        breakdown = self.service.calculate_fare(
+            distance_km=5.0,
+            ride_mode='tricycle',
+            surge_multiplier=Decimal('1.5'),
+        )
+        subtotal = Decimal('40.00') + Decimal('75.00')  # 115
+        surged = subtotal * Decimal('1.5')  # 172.5
+        surge_amount = surged - subtotal  # 57.5
+        expected_total = surged + surge_amount + Decimal('10.00')  # 172.5 + 57.5 + 10 = 240
+        self.assertEqual(breakdown.surge_amount, surge_amount)
+        self.assertEqual(breakdown.total, expected_total)
+
+    def test_calculate_fare_invalid_mode(self):
+        """Test fare calculation with invalid mode."""
+        with self.assertRaises(ValueError):
+            self.service.calculate_fare(
+                distance_km=5.0,
+                ride_mode='invalid_mode',
+            )
+
+    def test_calculate_pakyawan_share(self):
+        """Test Pakyawan fare sharing."""
+        share = self.service.calculate_pakyawan_share(
+            total_fare=Decimal('100.00'),
+            passenger_count=4,
+        )
+        self.assertEqual(share, Decimal('25.00'))
+
+    def test_calculate_pakyawan_share_zero_passengers(self):
+        """Test Pakyawan share with zero passengers raises error."""
+        with self.assertRaises(ValueError):
+            self.service.calculate_pakyawan_share(
+                total_fare=Decimal('100.00'),
+                passenger_count=0,
+            )
+
+
+class OSRMDriverMatchingServiceTests(TestCase):
+    """Tests for OSRMDriverMatchingService."""
+
+    def setUp(self):
+        self.service = OSRMDriverMatchingService()
+        self.driver_user = create_driver_user(
+            phone='+639123456780',
+            full_name='Test Driver',
+        )
+        self.driver_user.driver_profile.is_online = True
+        self.driver_user.driver_profile.accreditation_status = Driver.AccreditationStatus.VERIFIED
+        self.driver_user.driver_profile.current_latitude = Decimal('14.5995')
+        self.driver_user.driver_profile.current_longitude = Decimal('120.9842')
+        self.driver_user.driver_profile.preferred_modes = ['tricycle', 'jeepney']
+        self.driver_user.driver_profile.save()
+
+        self.pickup_coords = {
+            'latitude': 14.5995,
+            'longitude': 120.9842,
+        }
+
+    def test_find_nearby_drivers(self):
+        """Test finding nearby drivers."""
+        drivers = self.service.find_nearby_drivers(
+            pickup_location=self.service.__class__.__bases__[0] and __import__('core.services', fromlist=['Coordinates']).Coordinates(
+                latitude=14.5995, longitude=120.9842
+            ),
+            ride_mode='tricycle',
+            radius_km=5.0,
+            limit=10,
+        )
+        self.assertGreaterEqual(len(drivers), 1)
+        self.assertEqual(drivers[0]['driver_id'], str(self.driver_user.pk))
+
+    def test_find_nearby_drivers_empty(self):
+        """Test finding drivers with no matches."""
+        drivers = self.service.find_nearby_drivers(
+            pickup_location=self.service.__class__.__bases__[0] and __import__('core.services', fromlist=['Coordinates']).Coordinates(
+                latitude=14.5995, longitude=120.9842
+            ),
+            ride_mode='car',  # Driver doesn't accept car
+            radius_km=5.0,
+            limit=10,
+        )
+        self.assertEqual(len(drivers), 0)
+
+    def test_match_driver(self):
+        """Test driver matching for a ride."""
+        from rides.models import Ride
+        passenger_user = create_user(role='passenger')
+        mode = RideMode.objects.create(
+            mode_code='tricycle', mode_name='Tricycle',
+            base_fare=Decimal('40.00'), per_km_rate=Decimal('15.00'),
+            seat_capacity=3, is_shared=False, booking_fee=Decimal('10.00'),
+            is_active=True, display_order=1,
+        )
+        pickup = Location.objects.create(
+            street='Pickup', barangay='B', city='Manila', province='MM',
+            latitude=Decimal('14.5995'), longitude=Decimal('120.9842'),
+        )
+        dropoff = Location.objects.create(
+            street='Dropoff', barangay='B', city='QC', province='MM',
+            latitude=Decimal('14.6200'), longitude=Decimal('121.0100'),
+        )
+        ride = Ride.objects.create(
+            passenger=passenger_user, mode=mode,
+            pickup_location=pickup, dropoff_location=dropoff,
+            status=Ride.RideStatus.REQUESTED, fare_estimate=Decimal('100.00'),
+        )
+        result = self.service.match_driver(ride_id=str(ride.id), search_radius_km=5.0)
+        self.assertIsNotNone(result)
+        self.assertEqual(result.driver_id, str(self.driver_user.pk))
+
+
+class RideBookingApiTests(TestCase):
+    """Tests for ride booking API endpoints."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.passenger_user = create_user(role='passenger')
+        self.driver_user = create_driver_user()
+        self.mode = RideMode.objects.create(
+            mode_code='tricycle',
+            mode_name='Tricycle',
+            base_fare=Decimal('40.00'),
+            per_km_rate=Decimal('15.00'),
+            seat_capacity=3,
+            is_shared=False,
+            booking_fee=Decimal('10.00'),
+            is_active=True,
+            display_order=1,
+        )
+        self.pickup_location = Location.objects.create(
+            street='Pickup St', barangay='Brgy 1', city='Manila', province='Metro Manila',
+            latitude=Decimal('14.5995'), longitude=Decimal('120.9842'),
+            formatted_address='Pickup St, Brgy 1, Manila, Metro Manila',
+        )
+        self.dropoff_location = Location.objects.create(
+            street='Dropoff St', barangay='Brgy 2', city='Quezon City', province='Metro Manila',
+            latitude=Decimal('14.6200'), longitude=Decimal('121.0100'),
+            formatted_address='Dropoff St, Brgy 2, Quezon City, Metro Manila',
+        )
+
+    def authenticate_passenger(self):
+        """Authenticate as passenger."""
+        refresh = RefreshToken.for_user(self.passenger_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+
+    def authenticate_driver(self):
+        """Authenticate as driver."""
+        refresh = RefreshToken.for_user(self.driver_user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+
+    def test_get_available_modes(self):
+        """Test getting available ride modes."""
+        self.authenticate_passenger()
+        url = reverse('passenger-available-modes')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertGreaterEqual(len(response.data), 1)
+
+    def test_estimate_fare(self):
+        """Test fare estimation endpoint."""
+        self.authenticate_passenger()
+        url = reverse('passenger-estimate-fare')
+        data = {
+            'pickup_lat': 14.5995,
+            'pickup_lng': 120.9842,
+            'dropoff_lat': 14.6200,
+            'dropoff_lng': 121.0100,
+            'mode_code': 'tricycle',
+        }
+        response = self.client.post(url, data, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('total_fare', response.data)
+        self.assertIn('distance_km', response.data)
+
+    def test_estimate_fare_same_location(self):
+        """Test fare estimation with same pickup and dropoff."""
+        self.authenticate_passenger()
+        url = reverse('passenger-estimate-fare')
+        data = {
+            'pickup_lat': 14.5995,
+            'pickup_lng': 120.9842,
+            'dropoff_lat': 14.5995,
+            'dropoff_lng': 120.9842,
+            'mode_code': 'tricycle',
+        }
+        response = self.client.post(url, data, format='json')
+        self.assertEqual(response.status_code, 400)
+
+    def test_create_ride(self):
+        """Test creating a ride booking."""
+        self.authenticate_passenger()
+        url = reverse('passenger-book-ride')
+        data = {
+            'pickup_address': '123 Test Street, Manila',
+            'pickup_lat': 14.5995,
+            'pickup_lng': 120.9842,
+            'dropoff_address': '456 Test Avenue, Quezon City',
+            'dropoff_lat': 14.6200,
+            'dropoff_lng': 121.0100,
+            'mode_code': 'tricycle',
+        }
+        response = self.client.post(url, data, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['status'], 'requested')
+        self.assertEqual(response.data['mode']['mode_code'], 'tricycle')
+
+    def test_create_ride_unauthenticated(self):
+        """Test creating a ride without authentication."""
+        url = reverse('passenger-book-ride')
+        data = {
+            'pickup_address': '123 Test Street',
+            'pickup_lat': 14.5995,
+            'pickup_lng': 120.9842,
+            'dropoff_address': '456 Test Avenue',
+            'dropoff_lat': 14.6200,
+            'dropoff_lng': 121.0100,
+            'mode_code': 'tricycle',
+        }
+        response = self.client.post(url, data, format='json')
+        self.assertEqual(response.status_code, 401)
+
+    def test_list_rides(self):
+        """Test listing passenger rides."""
+        self.authenticate_passenger()
+        # Create a ride first
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        url = reverse('passenger-ride-list')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+
+    def test_driver_list_requests(self):
+        """Test driver listing ride requests."""
+        self.authenticate_driver()
+        # Create a ride request
+        passenger_user = create_user(phone='+639123456781', full_name='Passenger 2', role='passenger')
+        Ride.objects.create(
+            passenger=passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        url = reverse('driver-ride-requests')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('requests', response.data)
+
+    def test_driver_accept_ride(self):
+        """Test driver accepting a ride request."""
+        self.authenticate_driver()
+        passenger_user = create_user(phone='+639123456781', full_name='Passenger 2', role='passenger')
+        ride = Ride.objects.create(
+            passenger=passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        url = reverse('driver-accept-ride', kwargs={'ride_id': ride.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['message'], 'Ride accepted successfully.')
+        # Verify ride status changed
+        ride.refresh_from_db()
+        self.assertEqual(ride.status, Ride.RideStatus.MATCHED)
+        self.assertEqual(ride.driver, self.driver_user)
+
+    def test_driver_decline_ride(self):
+        """Test driver declining a ride request."""
+        self.authenticate_driver()
+        passenger_user = create_user(phone='+639123456781', full_name='Passenger 2', role='passenger')
+        ride = Ride.objects.create(
+            passenger=passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        url = reverse('driver-decline-ride', kwargs={'ride_id': ride.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        # Ride should still be REQUESTED (decline doesn't change status)
+        ride.refresh_from_db()
+        self.assertEqual(ride.status, Ride.RideStatus.REQUESTED)
+        self.assertIsNone(ride.driver)
+
+    def test_driver_start_ride(self):
+        """Test driver starting a matched ride."""
+        self.authenticate_driver()
+        passenger_user = create_user(phone='+639123456781', full_name='Passenger 2', role='passenger')
+        ride = Ride.objects.create(
+            passenger=passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.MATCHED,
+            fare_estimate=Decimal('100.00'),
+            driver=self.driver_user,
+        )
+        url = reverse('driver-start-ride', kwargs={'ride_id': ride.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        ride.refresh_from_db()
+        self.assertEqual(ride.status, Ride.RideStatus.ONGOING)
+        self.assertIsNotNone(ride.started_at)
+
+    def test_driver_end_ride(self):
+        """Test driver ending an ongoing ride."""
+        self.authenticate_driver()
+        passenger_user = create_user(phone='+639123456781', full_name='Passenger 2', role='passenger')
+        ride = Ride.objects.create(
+            passenger=passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.ONGOING,
+            fare_estimate=Decimal('100.00'),
+            driver=self.driver_user,
+            started_at=timezone.now(),
+        )
+        url = reverse('driver-end-ride', kwargs={'ride_id': ride.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        ride.refresh_from_db()
+        self.assertEqual(ride.status, Ride.RideStatus.COMPLETED)
+        self.assertIsNotNone(ride.ended_at)
+
+    def test_passenger_cancel_ride(self):
+        """Test passenger cancelling a ride."""
+        self.authenticate_passenger()
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        url = reverse('passenger-cancel-ride', kwargs={'ride_id': ride.id})
+        response = self.client.post(url, {'reason': 'changed_mind'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        ride.refresh_from_db()
+        self.assertEqual(ride.status, Ride.RideStatus.CANCELLED)
+
+    def test_passenger_rate_ride(self):
+        """Test passenger rating a completed ride."""
+        self.authenticate_passenger()
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.COMPLETED,
+            fare_estimate=Decimal('100.00'),
+            driver=self.driver_user,
+        )
+        url = reverse('passenger-rate-ride', kwargs={'ride_id': ride.id})
+        response = self.client.post(url, {'rating': 5, 'comment': 'Great ride!'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['rating'], 5)
+
+    def test_passenger_rate_ride_not_completed(self):
+        """Test passenger rating a non-completed ride."""
+        self.authenticate_passenger()
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        url = reverse('passenger-rate-ride', kwargs={'ride_id': ride.id})
+        response = self.client.post(url, {'rating': 5}, format='json')
+        self.assertEqual(response.status_code, 404)
+
+
+class ServiceRegistryTests(TestCase):
+    """Tests for ServiceRegistry dependency injection."""
+
+    def test_register_and_get(self):
+        """Test registering and getting a service."""
+        ServiceRegistry.clear()
+        ServiceRegistry.register(FareCalculatorService, FareCalculatorService)
+        service = ServiceRegistry.get(FareCalculatorService)
+        self.assertIsInstance(service, FareCalculatorService)
+
+    def test_clear(self):
+        """Test clearing service registry."""
+        ServiceRegistry.clear()
+        ServiceRegistry.register(FareCalculatorService, FareCalculatorService)
+        ServiceRegistry.clear()
+        with self.assertRaises(ValueError):
+            ServiceRegistry.get(FareCalculatorService)

@@ -23,9 +23,7 @@ urlpatterns = [
     ], 'passenger'))),
 
     # Driver endpoints
-    path('driver/', include(([
-        path('rides/', include('rides.urls.driver')),
-    ], 'driver'))),
+    path('driver/', include('rides.urls.driver', namespace='driver')),
 
     # General ride endpoints
     path('', include(([
