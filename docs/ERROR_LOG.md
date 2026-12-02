@@ -1133,9 +1133,9 @@ if (existingAccredResponse.ok()) {
 | Signal/Logic Conflicts | 2 |
 | JWT/Auth Config | 1 |
 | Test Fixes | 6 |
-| **Frontend TypeScript Errors** | **16** |
+| **Frontend TypeScript Errors** | **18** |
 | **Playwright/E2E Testing Errors** | **13** |
-| **Total** | **60** |
+| **Total** | **62** |
 
 ---
 
@@ -1276,6 +1276,8 @@ The 1 skipped test is the public badge verification test that checks for `verifi
 - ✅ **Issue 3**: LGU Officer Profile for Test Superuser - FIXED (test setup)
 - ✅ **Issue 4**: Badge Number Unique Constraint - FIXED (models.py + migration)
 - ✅ **Issue 5**: Document Upload File Validation - FIXED (test fixtures)
+- ✅ **Issue 6**: AccreditationBadge Shows Hardcoded Title Instead of Driver Name - FIXED (AccreditationBadge.tsx uses accreditation.driver_name)
+- ✅ **Issue 7**: Blank LGU Info in Driver Badge Card - FIXED (BadgeData.lgu_unit_name → lgu_unit to match backend response)
 
 ---
 
@@ -1360,6 +1362,43 @@ const base64 = await new Promise<string>((resolve, reject) => {
 
 ---
 
+### 70. AccreditationBadge Shows Hardcoded Title Instead of Driver Name
+
+**Error**: The AccreditationStatusPage badge card header displays hardcoded "Sertipikadong Manong" instead of the driver's actual name (e.g., "Juan Dela Cruz").
+
+**Root Cause**: `frontend/src/components/driver/AccreditationBadge.tsx` line 56 hardcoded `<h3>Sertipikadong Manong</h3>` as the badge header instead of reading `accreditation.driver_name` from the accreditation object.
+
+**Fix Applied**: Changed the badge header to use `accreditation.driver_name`:
+```tsx
+// Before:
+<h3 className="text-xl font-semibold text-gray-900">Sertipikadong Manong</h3>
+
+// After:
+<h3 className="text-xl font-semibold text-gray-900">{accreditation.driver_name}</h3>
+```
+
+**Files**: `frontend/src/components/driver/AccreditationBadge.tsx`
+
+**Test Results**: TypeScript compiles cleanly (0 errors). Django driver tests pass 29/29.
+
+---
+
+### 71. Blank LGU Info in Driver Badge Card
+
+**Error**: The LGU field in the AccreditationBadge card renders blank on the AccreditationStatusPage.
+
+**Root Cause**: Field name mismatch between backend response and frontend type. Backend `generate_badge()` in `services.py` line 334 returns `'lgu_unit': accreditation.lgu_unit.name`, but the frontend `BadgeData` interface declared `lgu_unit_name: string`, and `AccreditationBadge.tsx` line 76 read `badgeData.lgu_unit_name` which was `undefined`.
+
+**Fix Applied**:
+1. Updated `BadgeData` interface in `frontend/src/types/index.ts`: `lgu_unit_name: string` → `lgu_unit: string`
+2. Updated `AccreditationBadge.tsx` line 76: `badgeData.lgu_unit_name` → `badgeData.lgu_unit`
+
+**Files**: `frontend/src/types/index.ts`, `frontend/src/components/driver/AccreditationBadge.tsx`
+
+**Test Results**: TypeScript compiles cleanly (0 errors). Django driver tests pass 29/29.
+
+---
+
 ## Test Results Summary (After All Fixes)
 
 | Test Suite | Passed | Failed | Skipped |
@@ -1380,6 +1419,8 @@ The 7 skipped tests are due to backend badge_number unique constraint preventing
 - ✅ **Issue 3**: Badge Number Unique Constraint - FIXED (models.py + migration)
 - ✅ **Issue 4**: Document Upload File Validation - FIXED (test fixtures)
 - ✅ **Issue 5**: Verification Link Not Generated - FIXED (.env + api.ts response unwrapping + URL fixes)
+- ✅ **Issue 6**: AccreditationBadge Shows Hardcoded Title Instead of Driver Name - FIXED (AccreditationBadge.tsx uses accreditation.driver_name)
+- ✅ **Issue 7**: Blank LGU Info in Driver Badge Card - FIXED (BadgeData.lgu_unit_name → lgu_unit to match backend response)
 
 ---
 

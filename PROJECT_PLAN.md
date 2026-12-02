@@ -18,7 +18,7 @@
 | Backend | Django 5.x, Django REST Framework |
 | Database | MySQL 8.0+ |
 | Frontend | React 18+ with Vite, Tailwind CSS |
-| Maps | Google Maps JavaScript API |
+| Maps | OpenStreetMap / Leaflet (primary), Google Maps JavaScript API (optional, future scale-up) |
 | Auth | JWT (djangorestframework-simplejwt) |
 | Real-time | Django Channels + Redis |
 | Payments | GCash/Maya API integration |
@@ -26,6 +26,13 @@
 | Testing | pytest, factory_boy, Playwright (E2E) |
 
 ---
+
+### Map Provider Decision
+
+**Primary (Current):** OpenStreetMap / Leaflet with Nominatim geocoding and OSRM routing — completely free, no API key required, suitable for development and production use.
+
+**Future Scale-Up:** Google Maps JavaScript API is kept as an optional integration for production-scale needs (e.g., advanced place autocomplete, Street View, traffic layers). It is not required for local development or initial deployment. Enable by setting `GOOGLE_MAPS_API_KEY` in `.env` and switching `MAP_PROVIDER=google` in settings.
+
 
 ## Database Schema (ER Diagram)
 
@@ -92,13 +99,13 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [ ] Basic API structure & permissions
 
 ### Feature #2: Driver Onboarding & Accreditation
-- [ ] Driver registration flow
-- [ ] Vehicle registration
-- [ ] LGU accreditation workflow
-- [ ] Badge display
+- [x] Driver registration flow
+- [x] Vehicle registration
+- [x] LGU accreditation workflow
+- [x] Badge display (verified: badge shows driver name, LGU info, verification URL)
 
 ### Feature #3: Ride Booking & Matching
-- [ ] Location/geocoding (Google Maps)
+- [ ] Location/geocoding (OpenStreetMap/Nominatim primary; Google Maps optional for future scale-up)
 - [ ] Ride mode selection
 - [ ] Fare estimation
 - [ ] Driver matching algorithm
@@ -143,8 +150,7 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - MySQL 8.0+
 - Node.js 18+
 - Docker & Docker Compose (optional)
-- Google Maps API Key
-- GCash/Maya Developer Accounts (for payments)
+- Google Maps API Key (optional - only needed for production Google Maps integration)
 ```
 
 ### Phase 1: Backend Setup (Feature #1)
@@ -317,13 +323,18 @@ git push origin feature/1-auth
 
 ## Next Steps
 
-**Start with Feature #1: Core Infrastructure & Authentication**
+**Feature #1 (Core Infrastructure & Authentication) and Feature #2 (Driver Onboarding & Accreditation) are complete.**
 
-1. Set up Django backend with MySQL
-2. Implement custom User model (Passenger/Driver subtypes)
-3. Build JWT authentication with OTP verification
-4. Create React frontend with login/register flows
-5. Write comprehensive tests
-6. Verify end-to-end auth flow works
+All Feature #2 items are implemented and verified:
+- [x] Driver registration flow
+- [x] Vehicle registration
+- [x] LGU accreditation workflow
+- [x] Badge display (driver name, LGU info, verification URL)
 
-Let's begin!
+**Next: Feature #3: Ride Booking & Matching**
+
+1. Location/geocoding using OpenStreetMap/Nominatim (primary) with Google Maps as optional future scale-up
+2. Ride mode selection (tricycle, jeepney, UV Express, habal-habal, e-trike, car)
+3. Fare estimation
+4. Driver matching algorithm
+5. Booking confirmation
