@@ -484,10 +484,10 @@ class BadgeVerificationView(generics.GenericAPIView):
 
         # If driver_id not provided, try to find from badge_number pattern
         # Badge format: LGU_CODE-YEAR-SEQUENCE
-        if not driver_id and lgu_code:
-            # We need driver_id for the service - would need to parse badge or add endpoint
+        if not driver_id and not lgu_code:
+            # We need driver_id or lgu_code for the service
             return Response(
-                {'success': False, 'error': 'driver_id or lgu_code with driver lookup needed'},
+                {'success': False, 'error': 'driver_id or lgu_code is required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 

@@ -353,20 +353,30 @@ class AccreditationService(BaseService, IAccreditationService):
 
         return {'success': True, 'badge': badge_data}
 
-    def verify_accreditation(self, driver_id: str, lgu_code: str, badge_number: str) -> dict:
+    def verify_accreditation(self, driver_id: str = None, lgu_code: str = None, badge_number: str = None) -> dict:
         """
         Public verification endpoint for badge.
 
         Returns verification data without sensitive info.
+        Can verify using either:
+        - driver_id + lgu_code + badge_number
+        - badge_number + lgu_code (driver_id optional)
         """
         try:
-            accreditation = DriverAccreditation.objects.select_related(
+            query = DriverAccreditation.objects.select_related(
                 'driver', 'lgu_unit', 'driver__driver_profile'
-            ).get(
-                driver_id=driver_id,
-                lgu_unit__code=lgu_code,
-                badge_number=badge_number
             )
+
+            if driver_id:
+                query = query.filter(driver_id=driver_id)
+
+            if lgu_code:
+                query = query.filter(lgu_unit__code=lgu_code)
+
+            if badge_number:
+                query = query.filter(badge_number=badge_number)
+
+            accreditation = query.get()
 
             if not accreditation.is_verified:
                 return {

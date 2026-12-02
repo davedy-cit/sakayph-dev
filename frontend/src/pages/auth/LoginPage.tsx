@@ -77,7 +77,7 @@ export const LoginPage: React.FC = () => {
     setIsSending(true);
     setOtpError('');
     try {
-      await sendOtp(phoneNumber);
+      await sendOtp(phoneNumber, 'login');
       setStep('otp');
       setCountdown(300); // 5 minutes
       showToast({ type: 'success', title: 'OTP sent', message: 'Check your SMS for the 6-digit code' });

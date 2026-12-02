@@ -10,6 +10,7 @@ import { DriverRegistrationPage } from './pages/driver/DriverRegistrationPage';
 import { DriverDashboardPage } from './pages/driver/DriverDashboardPage';
 import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage';
 import { LGUOfficerDashboardPage } from './pages/driver/LGUOfficerDashboardPage';
+import { BadgeVerificationPage } from './pages/public/BadgeVerificationPage';
 import { PrivateRoute, DriverRoute, LGUOfficerRoute } from './components/auth/ProtectedRoute';
 import './index.css';
 
@@ -52,6 +53,9 @@ const AppRoutes: React.FC = () => {
           <Route path="/lgu/applications/:id" element={<div className="p-8 text-center">Application Detail - Coming Soon</div>} />
         </Route>
       </Route>
+
+      {/* Public Routes */}
+      <Route path="/verify-badge" element={<BadgeVerificationPage />} />
 
       {/* Default redirect */}
       <Route path="/" element={<Navigate to="/driver/dashboard" replace />} />

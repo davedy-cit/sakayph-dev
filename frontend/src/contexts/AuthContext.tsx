@@ -10,9 +10,9 @@ interface AuthContextType {
   userLoaded: boolean;
   login: (phone: string, password: string) => Promise<{ success: boolean; error?: string }>;
   register: (data: any) => Promise<{ success: boolean; error?: string }>;
-  requestOTP: (phone: string) => Promise<{ success: boolean; error?: string }>;
-  sendOtp: (phone: string) => Promise<{ success: boolean; error?: string }>;
-  verifyOTP: (phone: string, otp: string) => Promise<{ success: boolean; error?: string }>;
+  requestOTP: (phone: string, purpose?: 'registration' | 'login' | 'password_reset' | 'phone_change') => Promise<{ success: boolean; error?: string }>;
+  sendOtp: (phone: string, purpose?: 'registration' | 'login' | 'password_reset' | 'phone_change') => Promise<{ success: boolean; error?: string }>;
+  verifyOTP: (phone: string, otp: string, purpose?: 'registration' | 'login' | 'password_reset' | 'phone_change') => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateUser: (userData: Partial<User>) => void;
   refreshProfile: () => Promise<void>;
@@ -68,7 +68,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { success: false, error: response.error || 'Login failed' };
     } catch (error: any) {
       setAuthState(prev => ({ ...prev, isLoading: false }));
-      return { success: false, error: error.response?.data?.error || 'Login failed' };
+      const errorMessage = error.response?.data?.error?.message
+        || (typeof error.response?.data?.error === 'string' ? error.response?.data?.error : undefined)
+        || error.message
+        || 'Login failed';
+      return { success: false, error: errorMessage };
     }
   }, []);
 
@@ -81,19 +85,36 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return { success: true };
       }
       setAuthState(prev => ({ ...prev, isLoading: false }));
-      return { success: false, error: response.error || 'Registration failed' };
+      const err = response.error;
+      let errorMessage = 'Registration failed';
+      if (err != null) {
+        if (typeof err === 'object' && 'message' in err) {
+          errorMessage = (err as { message: string }).message;
+        } else if (typeof err === 'string') {
+          errorMessage = err;
+        }
+      }
+      return { success: false, error: errorMessage };
     } catch (error: any) {
       setAuthState(prev => ({ ...prev, isLoading: false }));
-      return { success: false, error: error.response?.data?.error || 'Registration failed' };
+      const errorMessage = error.response?.data?.error?.message
+        || (typeof error.response?.data?.error === 'string' ? error.response?.data?.error : undefined)
+        || error.message
+        || 'Registration failed';
+      return { success: false, error: errorMessage };
     }
   }, []);
 
-  const requestOTP = useCallback(async (phone: string) => {
+  const requestOTP = useCallback(async (phone: string, purpose: 'registration' | 'login' | 'password_reset' | 'phone_change' = 'registration') => {
     try {
-      const response = await authApi.requestOTP(phone);
+      const response = await authApi.requestOTP(phone, purpose);
       return { success: response.success, error: response.error };
     } catch (error: any) {
-      return { success: false, error: error.response?.data?.error || 'Failed to send OTP' };
+      const errorMessage = error.response?.data?.error?.message
+        || (typeof error.response?.data?.error === 'string' ? error.response?.data?.error : undefined)
+        || error.message
+        || 'Failed to send OTP';
+      return { success: false, error: errorMessage };
     }
   }, []);
 
@@ -115,7 +136,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
       setAuthState(prev => ({ ...prev, isLoading: false, userLoaded: true }));
       // Extract error message from backend error response structure
-      const errorMessage = response.error?.message || response.error || 'Invalid OTP';
+      const err = response.error;
+      let errorMessage = 'Invalid OTP';
+      if (err != null) {
+        if (typeof err === 'object' && 'message' in err) {
+          errorMessage = (err as { message: string }).message;
+        } else if (typeof err === 'string') {
+          errorMessage = err;
+        }
+      }
       return { success: false, error: errorMessage };
     } catch (error: any) {
       setAuthState(prev => ({ ...prev, isLoading: false, userLoaded: true }));

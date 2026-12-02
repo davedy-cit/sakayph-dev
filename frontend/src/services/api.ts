@@ -171,8 +171,8 @@ export const authApi = {
   },
 
   // Request OTP
-  requestOTP: async (phone: string): Promise<ApiResponse> => {
-    const response = await api.post('/auth/otp/request/', { phone });
+  requestOTP: async (phone: string, purpose: 'registration' | 'login' | 'password_reset' | 'phone_change' = 'registration'): Promise<ApiResponse> => {
+    const response = await api.post('/auth/otp/request/', { phone, purpose });
     return response.data;
   },
 
@@ -202,14 +202,14 @@ export const authApi = {
     return response.data;
   },
 
-  // Get current user profile
-  getProfile: async (): Promise<ApiResponse<User>> => {
+  // Get current user profile - backend returns User directly, not wrapped in ApiResponse
+  getProfile: async (): Promise<User> => {
     const response = await api.get('/auth/profile/user/me/');
     return response.data;
   },
 
-  // Update profile
-  updateProfile: async (data: Partial<User>): Promise<ApiResponse<User>> => {
+  // Update profile - backend returns User directly
+  updateProfile: async (data: Partial<User>): Promise<User> => {
     const response = await api.patch('/auth/profile/user/me/', data);
     return response.data;
   },
@@ -462,8 +462,10 @@ export const lguApi = {
 // ==================== PUBLIC API ====================
 
 export const publicApi = {
-  verifyBadge: async (badge_number: string): Promise<ApiResponse<{ verified: boolean; driver_name: string; lgu_unit: string; expires_at: string }>> => {
-    const response = await api.get(`/public/verify-badge/?badge_number=${badge_number}`);
+  verifyBadge: async (badge_number: string, lgu_code?: string): Promise<ApiResponse<{ verified: boolean; driver_name: string; lgu_unit: string; expires_at: string }>> => {
+    const params = new URLSearchParams({ badge_number });
+    if (lgu_code) params.append('lgu_code', lgu_code);
+    const response = await api.get(`/driver/public/verify-badge/?${params.toString()}`);
     return response.data;
   },
 };

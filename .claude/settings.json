@@ -27,7 +27,9 @@
       "Bash(curl -s http://localhost:8000/api/v1/auth/profile/user/me/)",
       "Bash(python -c \"import django; print\\(django.VERSION\\)\")",
       "Bash(curl -s http://localhost:5173/)",
-      "Bash(curl -s http://localhost:5174/)"
+      "Bash(curl -s http://localhost:5174/)",
+      "Bash(python manage.py makemigrations drivers --name remove_badge_number_unique)",
+      "Bash(node e2e/standalone-test.js)"
     ]
   }
 }

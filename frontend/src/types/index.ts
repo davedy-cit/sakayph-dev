@@ -122,7 +122,7 @@ export type RouteResponse = RouteResult;
 export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;
-  error?: string;
+  error?: string | { message: string };
   message?: string;
 }
 
@@ -135,7 +135,7 @@ export interface PaginatedResponse<T> {
 
 // ==================== USER & AUTH ====================
 
-export type UserRole = 'passenger' | 'driver' | 'admin';
+export type UserRole = 'passenger' | 'driver' | 'lgu_officer' | 'admin';
 export type AccountStatus = 'active' | 'inactive' | 'suspended' | 'pending_verification' | 'banned';
 
 export interface User {
@@ -276,6 +276,8 @@ export interface LGUUnit {
   contact_phone: string;
   address: string;
   is_active: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 // ==================== ACCREDITATION ====================

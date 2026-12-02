@@ -4,9 +4,11 @@ import { useNavigate } from 'react-router-dom';
 import {
   Users, FileText, CheckCircle, XCircle,
   Search, Eye, Clock,
-  MapPin, BadgePercent, Calendar, Settings
+  MapPin, BadgePercent, Calendar, Settings, LogOut
 } from 'lucide-react';
-import type { DriverAccreditation, DriverDocument } from '../../types';
+import { useAuth } from '../../contexts/AuthContext';
+import { ConfirmModal } from '../../components/ui/Modal';
+import type { DriverAccreditation, DriverDocument, PaginatedResponse } from '../../types';
 import { lguApi } from '../../services/api';
 import { MiniAccreditationBadge } from '../../components/driver/AccreditationBadge';
 import { DocumentReviewList } from '../../components/driver/DocumentUploader';
@@ -16,12 +18,11 @@ import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
-import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 
 export const LGUOfficerDashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { showToast } = useToast();
 
   // State
@@ -41,6 +42,7 @@ export const LGUOfficerDashboardPage: React.FC = () => {
   const [reviewNotes, setReviewNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingDocs, setIsLoadingDocs] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [stats, setStats] = useState({
     pending: 0,
     document_review: 0,
@@ -48,6 +50,11 @@ export const LGUOfficerDashboardPage: React.FC = () => {
     rejected: 0,
     total: 0,
   });
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
 
   // Load applications
   const loadApplications = useCallback(async () => {
@@ -60,8 +67,8 @@ export const LGUOfficerDashboardPage: React.FC = () => {
         search: filters.search || undefined,
         ordering: filters.sort,
       };
-      const response = await lguApi.listPendingAccreditations(params);
-      setApplications(response.results || response);
+      const response: PaginatedResponse<DriverAccreditation> = await lguApi.listPendingAccreditations(params);
+      setApplications(response.results);
       if (response.count !== undefined) {
         setPagination(prev => ({ ...prev, total: response.count, total_pages: Math.ceil(response.count / pagination.page_size) }));
       }
@@ -75,8 +82,8 @@ export const LGUOfficerDashboardPage: React.FC = () => {
   // Load stats - compute from applications
   const loadStats = useCallback(async () => {
     try {
-      const response = await lguApi.listPendingAccreditations({ page_size: 1000 });
-      const allApps = response.results || response;
+      const response: PaginatedResponse<DriverAccreditation> = await lguApi.listPendingAccreditations({ page_size: 1000 });
+      const allApps = response.results;
       setStats({
         total: allApps.length,
         pending: allApps.filter(a => a.accreditation_status === 'pending').length,
@@ -93,8 +100,8 @@ export const LGUOfficerDashboardPage: React.FC = () => {
   const loadDocuments = useCallback(async (applicationId: string) => {
     setIsLoadingDocs(true);
     try {
-      const response = await lguApi.listPendingDocuments({ application: applicationId });
-      setSelectedDocuments(response.results || response);
+      const response: PaginatedResponse<DriverDocument> = await lguApi.listPendingDocuments({ application: applicationId });
+      setSelectedDocuments(response.results);
     } catch (error) {
       showToast({ type: 'error', title: 'Failed to load documents' });
     } finally {
@@ -177,6 +184,9 @@ export const LGUOfficerDashboardPage: React.FC = () => {
               <Button variant="ghost" size="sm" onClick={() => navigate('/driver/dashboard')}>
                 <Settings className="w-4 h-4" />
                 Driver View
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowLogoutConfirm(true)}>
+                <LogOut className="w-4 h-4" />
               </Button>
             </div>
           </div>
@@ -458,6 +468,17 @@ export const LGUOfficerDashboardPage: React.FC = () => {
           </div>
         )}
       </Modal>
+
+      {/* Logout Confirm */}
+      <ConfirmModal
+        isOpen={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        onConfirm={handleLogout}
+        title="Log Out"
+        message="Are you sure you want to log out?"
+        confirmText="Log Out"
+        variant="danger"
+      />
     </div>
   );
 };

@@ -5,7 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { Spinner } from '../ui/Spinner';
 
 export const PrivateRoute: React.FC = () => {
-  const { isLoading, isAuthenticated, user } = useAuth();
+  const { isLoading, isAuthenticated } = useAuth();
   const location = useLocation();
 
   if (isLoading) {

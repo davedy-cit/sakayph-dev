@@ -86,14 +86,14 @@ export const DriverRegistrationPage: React.FC = () => {
 
   // Fallback LGU data for development (when backend endpoint is not accessible)
   const fallbackLGUs: LGUUnit[] = [
-    { id: '1', code: 'MNL', name: 'City of Manila', region: 'NCR', is_active: true, created_at: '', updated_at: '' },
-    { id: '2', code: 'QC', name: 'Quezon City', region: 'NCR', is_active: true, created_at: '', updated_at: '' },
-    { id: '3', code: 'MKT', name: 'City of Makati', region: 'NCR', is_active: true, created_at: '', updated_at: '' },
-    { id: '4', code: 'PSG', name: 'City of Pasig', region: 'NCR', is_active: true, created_at: '', updated_at: '' },
-    { id: '5', code: 'TAG', name: 'City of Taguig', region: 'NCR', is_active: true, created_at: '', updated_at: '' },
-    { id: '6', code: 'CEB', name: 'Cebu City', region: 'Region VII', is_active: true, created_at: '', updated_at: '' },
-    { id: '7', code: 'DVO', name: 'Davao City', region: 'Region XI', is_active: true, created_at: '', updated_at: '' },
-    { id: '8', code: 'BCD', name: 'Bacolod City', region: 'Region VI', is_active: true, created_at: '', updated_at: '' },
+    { id: '1', code: 'MNL', name: 'City of Manila', lgu_type: 'city', lgu_type_display: 'City', province: 'Metro Manila', region: 'NCR', contact_email: 'lgu@manila.gov.ph', contact_phone: '+632-527-8888', address: 'Manila City Hall, Padre Burgos Ave, Ermita, Manila', is_active: true, created_at: '', updated_at: '' },
+    { id: '2', code: 'QC', name: 'Quezon City', lgu_type: 'city', lgu_type_display: 'City', province: 'Metro Manila', region: 'NCR', contact_email: 'lgu@quezoncity.gov.ph', contact_phone: '+632-988-4242', address: 'Quezon City Hall, Elliptical Rd, Diliman, Quezon City', is_active: true, created_at: '', updated_at: '' },
+    { id: '3', code: 'MKT', name: 'City of Makati', lgu_type: 'city', lgu_type_display: 'City', province: 'Metro Manila', region: 'NCR', contact_email: 'lgu@makati.gov.ph', contact_phone: '+632-889-0000', address: 'Makati City Hall, J.P. Rizal Ave, Makati', is_active: true, created_at: '', updated_at: '' },
+    { id: '4', code: 'PSG', name: 'City of Pasig', lgu_type: 'city', lgu_type_display: 'City', province: 'Metro Manila', region: 'NCR', contact_email: 'lgu@pasig.gov.ph', contact_phone: '+632-643-1111', address: 'Pasig City Hall, Caruncho Ave, Pasig', is_active: true, created_at: '', updated_at: '' },
+    { id: '5', code: 'TAG', name: 'City of Taguig', lgu_type: 'city', lgu_type_display: 'City', province: 'Metro Manila', region: 'NCR', contact_email: 'lgu@taguig.gov.ph', contact_phone: '+632-838-1111', address: 'Taguig City Hall, Cayetano Blvd, Taguig', is_active: true, created_at: '', updated_at: '' },
+    { id: '6', code: 'CEB', name: 'Cebu City', lgu_type: 'city', lgu_type_display: 'City', province: 'Cebu', region: 'Region VII', contact_email: 'lgu@cebucity.gov.ph', contact_phone: '+6332-255-5555', address: 'Cebu City Hall, Osmena Blvd, Cebu City', is_active: true, created_at: '', updated_at: '' },
+    { id: '7', code: 'DVO', name: 'Davao City', lgu_type: 'city', lgu_type_display: 'City', province: 'Davao del Sur', region: 'Region XI', contact_email: 'lgu@davaocity.gov.ph', contact_phone: '+6382-222-3333', address: 'Davao City Hall, San Pedro St, Davao City', is_active: true, created_at: '', updated_at: '' },
+    { id: '8', code: 'BCD', name: 'Bacolod City', lgu_type: 'city', lgu_type_display: 'City', province: 'Negros Occidental', region: 'Region VI', contact_email: 'lgu@bacolod.gov.ph', contact_phone: '+6334-433-4444', address: 'Bacolod City Hall, Araneta St, Bacolod', is_active: true, created_at: '', updated_at: '' },
   ];
 
   // Load LGUs on mount
@@ -240,10 +240,15 @@ export const DriverRegistrationPage: React.FC = () => {
 
       navigate('/driver/accreditation/status');
     } catch (error: any) {
+      // Backend returns error as {code, message, details} object - extract message string
+      const errorMessage = error.response?.data?.error?.message
+        || error.response?.data?.error
+        || error.message
+        || 'Please try again';
       showToast({
         type: 'error',
         title: 'Submission Failed',
-        message: error.response?.data?.error || 'Please try again'
+        message: errorMessage
       });
     } finally {
       setIsSubmitting(false);

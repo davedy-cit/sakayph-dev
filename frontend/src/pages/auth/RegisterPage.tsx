@@ -102,7 +102,7 @@ export const RegisterPage: React.FC = () => {
     setIsSending(true);
     setOtpError('');
     try {
-      await sendOtp(formData.phone_number);
+      await sendOtp(formData.phone_number, 'registration');
       setStep('otp');
       setCountdown(300); // 5 minutes
       showToast({ type: 'success', title: 'OTP sent', message: 'Check your SMS for the 6-digit code' });

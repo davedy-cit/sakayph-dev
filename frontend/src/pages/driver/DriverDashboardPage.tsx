@@ -22,7 +22,7 @@ import { useToast } from '../../contexts/ToastContext';
 
 export const DriverDashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { logout, user } = useAuth();
+  const { logout } = useAuth();
   const { showToast } = useToast();
 
   const [profile, setProfile] = useState<DriverProfile | null>(null);
@@ -73,7 +73,11 @@ export const DriverDashboardPage: React.FC = () => {
       showToast({ type: 'success', title: 'You are now online' });
       loadProfile();
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Cannot go online', message: error.response?.data?.error });
+      const errorMessage = error.response?.data?.error?.message
+        || error.response?.data?.error
+        || error.message
+        || 'Please try again';
+      showToast({ type: 'error', title: 'Cannot go online', message: errorMessage });
     }
   };
 
