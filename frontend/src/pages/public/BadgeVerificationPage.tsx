@@ -41,17 +41,17 @@ export const BadgeVerificationPage: React.FC = () => {
       const lguCode = parts.length >= 3 ? parts.slice(0, 3).join('-') : undefined;
 
       const response = await publicApi.verifyBadge(badgeNumber.trim(), lguCode);
-      if (response.success && response.data) {
-        setResult({ ...response.data, badge_number: badgeNumber.trim() });
+      if (response.success) {
+        setResult({ ...response, badge_number: badgeNumber.trim() });
         showToast({
-          type: response.data.verified ? 'success' : 'error',
-          title: response.data.verified ? 'Badge Verified' : 'Badge Invalid',
-          message: response.data.verified
-            ? `Badge belongs to ${response.data.driver_name}`
+          type: response.verified ? 'success' : 'error',
+          title: response.verified ? 'Badge Verified' : 'Badge Invalid',
+          message: response.verified
+            ? `Badge belongs to ${response.driver_name}`
             : 'This badge number is not valid or has been revoked'
         });
       } else {
-        const err = response.error;
+        const err = response.error || response.message;
         let errorMsg = 'Verification failed';
         if (err != null) {
           if (typeof err === 'object' && 'message' in err) {
