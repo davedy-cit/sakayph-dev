@@ -259,7 +259,24 @@ class OSMGeocodingService:
             ]
         except Exception as e:
             logger.error(f"Nominatim autocomplete error: {e}")
-            return []
+
+        # Fallback: match against known Philippine locations
+        addr_lower = input_text.strip().lower()
+        results = []
+        for name, (lat, lng) in self.KNOWN_LOCATIONS.items():
+            if addr_lower in name or name in addr_lower:
+                results.append({
+                    'place_id': f'fallback_{name}',
+                    'description': f'{name.title()}, Philippines',
+                    'lat': lat,
+                    'lng': lng,
+                    'types': 'city',
+                    'importance': 0.5,
+                })
+                if len(results) >= limit:
+                    break
+
+        return results
 
     def get_place_details(self, place_id: str, language: str = 'en') -> Dict[str, Any]:
         """Get detailed place information by place_id."""

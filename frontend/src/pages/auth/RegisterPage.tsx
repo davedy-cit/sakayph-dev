@@ -10,7 +10,7 @@ import { useToast } from '../../contexts/ToastContext';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
-  const { register, sendOtp } = useAuth();
+  const { register, verifyOTP } = useAuth();
   const { showToast } = useToast();
 
   const [step, setStep] = useState<'info' | 'otp'>('info');
@@ -96,20 +96,27 @@ export const RegisterPage: React.FC = () => {
     }
   };
 
-  const handleSendOtp = async () => {
+  const handleRegister = async () => {
     if (!validateStep1()) return;
 
     setIsSending(true);
     setOtpError('');
     try {
-      await sendOtp(formData.phone_number, 'registration');
+      await register({
+        phone: formData.phone_number,
+        password: formData.password,
+        password_confirm: formData.confirm_password,
+        full_name: formData.full_name,
+        email: formData.email,
+        user_role: formData.user_type,
+      });
       setStep('otp');
       setCountdown(300); // 5 minutes
-      showToast({ type: 'success', title: 'OTP sent', message: 'Check your SMS for the 6-digit code' });
+      showToast({ type: 'success', title: 'Account created', message: 'Enter the 6-digit code to activate your account.' });
     } catch (error: any) {
       showToast({
         type: 'error',
-        title: 'Failed to send OTP',
+        title: 'Registration failed',
         message: error.response?.data?.detail || 'Please try again'
       });
     } finally {
@@ -117,7 +124,7 @@ export const RegisterPage: React.FC = () => {
     }
   };
 
-  const handleRegister = async () => {
+  const handleVerifyOTP = async () => {
     if (otp.length !== 6) {
       setOtpError('Please enter the 6-digit code');
       return;
@@ -126,21 +133,11 @@ export const RegisterPage: React.FC = () => {
     setIsRegistering(true);
     setOtpError('');
     try {
-      // Transform formData to match API expectations
-      const registerData = {
-        phone: formData.phone_number,
-        password: formData.password,
-        password_confirm: formData.confirm_password,
-        full_name: formData.full_name,
-        email: formData.email,
-        user_role: formData.user_type,
-        otp_code: otp,
-      };
-      await register(registerData);
-      showToast({ type: 'success', title: 'Account created successfully!' });
-      navigate('/login');
+      await verifyOTP(formData.phone_number, otp, 'registration');
+      showToast({ type: 'success', title: 'Account activated!', message: 'Your account is now active.' });
+      navigate('/passenger/book');
     } catch (error: any) {
-      setOtpError(error.response?.data?.detail || 'Registration failed. Please try again.');
+      setOtpError(error.response?.data?.detail || 'Invalid OTP. Please try again.');
     } finally {
       setIsRegistering(false);
     }
@@ -148,7 +145,7 @@ export const RegisterPage: React.FC = () => {
 
   const handleResendOtp = async () => {
     if (countdown > 0) return;
-    await handleSendOtp();
+    await handleRegister();
   };
 
   // Countdown timer
@@ -391,12 +388,12 @@ export const RegisterPage: React.FC = () => {
               variant="primary"
               className="w-full"
               size="lg"
-              onClick={step === 'info' ? handleSendOtp : handleRegister}
+              onClick={step === 'info' ? handleRegister : handleVerifyOTP}
               disabled={step === 'info' ? isSending : isRegistering}
             >
               {step === 'info'
-                ? (isSending ? 'Sending OTP...' : 'Send OTP & Continue')
-                : (isRegistering ? 'Creating Account...' : 'Verify & Register')
+                ? (isSending ? 'Creating Account...' : 'Create Account')
+                : (isRegistering ? 'Verifying...' : 'Verify & Activate')
               }
             </Button>
 

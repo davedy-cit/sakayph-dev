@@ -6,7 +6,7 @@
 **Architecture**: SOLID-compliant, ACID-compliant database operations
 **Maps**: OpenStreetMap / Leaflet (primary), Google Maps optional future scale-up
 
-## Current State (as of 2026-12-02)
+## Current State (as of 2026-12-03)
 
 | Component | Status | Notes |
 |-----------|--------|-------|
@@ -22,11 +22,19 @@
 | Driver Accept/Decline Views | ✅ Complete | `DriverRideViewSet.accept()` / `decline()` implemented |
 | Ride Start/End Views | ✅ Complete | `DriverRideViewSet.start()` / `end()` implemented |
 | Ride Cancel/Rate Views | ✅ Complete | Passenger cancel + rate with Rating model |
-| Frontend Ride Booking UI | ❌ Not started | No pages/components |
+| Frontend Ride Booking UI | ✅ Complete | `RideBookingPage.tsx`, `RideModeSelector.tsx`, `FareEstimate.tsx` |
+| Frontend Ride API Service | ✅ Complete | `rideApi.ts` with all ride endpoints |
+| Driver Ride Request UI | ✅ Complete | `RideRequestCard.tsx`, `DriverDashboardPage.tsx` |
+| Backend Unit Tests | ✅ Complete | `backend/rides/tests.py` |
+| Frontend Component Tests | ✅ Complete | vitest 10/10 passing |
+| E2E Tests with Playwright | ✅ Complete | `frontend/e2e/ride-booking.spec.ts` all passing |
 
 **Commits**: `6aa7e42` - Feature #2 documentation complete
 
 **Errors & Fixes Log**:
+
+### Feature #3 Development Errors & Fixes
+
 - **Error**: PowerShell `&&` operator not supported — **Fix**: Used `;` to chain commands
 - **Error**: `BaseService` not defined when `FareCalculatorService` imported — **Fix**: Moved `FareCalculatorService` class after `BaseService` class definition
 - **Error**: Circular import risk (`core/services.py` importing `RideMode` from `rides.models`) — **Fix**: Used lazy import inside methods
@@ -36,6 +44,16 @@
 - **Error**: `driver.id` on Driver model returns User object (OneToOneField PK), not UUID — **Fix**: Used `driver.pk` for UUID strings and `driver.id.full_name` for User's full_name
 - **Error**: `Rating.score` not `rating`, `rating_type` required — **Fix**: Used `score=` for value, `rating_type=Rating.RatingType.DRIVER` for type
 - **Error**: `driver.total_trips` doesn't exist on User — **Fix**: Used `driver.driver_profile.total_trips` to access Driver subtype
+- **Error**: E2E test 2 (fare estimate): autocomplete selector `.autocomplete-suggestion, [role="option"]` didn't match rendered `<button>` elements — **Fix**: Changed to `page.locator('button', { hasText: 'Philippines' })`
+- **Error**: E2E test 4 (validation error): Book button is `disabled={!isFormValid}` so clicking does nothing; actual hint text is "Please enter pickup and dropoff locations, then select a ride mode." — **Fix**: Fixed test to check for correct hint text
+- **Error**: Strict mode violation: `text=Fare Estimate` matched 2 elements — **Fix**: Added `.first()`
+- **Error**: Vite build errors: import paths (RideModeSelector, FareEstimate), default import for api, Motorcycle→Motorbike icon — **Fix**: Corrected import paths and icon names
+- **Error**: OSMMap useFullscreenMap throwing error causing React not to mount — **Fix**: Changed to return default value when context is null
+- **Error**: **Registration returns `{"success": true, "message": "If the phone number is registered, an OTP has been sent."}` instead of registering** — **Root cause**: Frontend `RegisterPage.tsx` used a broken two-step flow: Step 1 called `sendOtp` → `request_otp` endpoint (`/auth/otp/request/`) which for new users returns that generic message but creates NO user and stores NO OTP (security feature to prevent phone enumeration). Step 2 called `register` → `/auth/register/` which created the user and generated a NEW OTP but IGNORED the OTP code the user entered (the `UserRegistrationSerializer` has no `otp_code` field). After registration, there was no OTP verification step, so the account stayed `PENDING_VERIFICATION` and the user couldn't log in. — **Fix**: Changed RegisterPage to a clean one-step register + verify flow matching the backend design and E2E test pattern: Step 1 calls `register()` → POST `/auth/register/` → creates user (PENDING_VERIFICATION), generates OTP, returns OTP (DEBUG mode). Step 2 calls `verifyOTP()` → POST `/auth/otp/verify/` → verifies OTP, activates account (`ACTIVE`), sets JWT tokens, navigates to `/passenger/book`. Removed `sendOtp`/`request_otp` step entirely.
+- **Error**: Map not interactive — `wrong listener type: undefined` from Leaflet — **Root cause**: `MapEventsHandler` in `OSMMap.tsx` passed `click: undefined` to Leaflet's `useMapEvents` when no `onClick` prop was provided. Leaflet rejects `undefined` event listeners, breaking map panning, zooming, and clicking. — **Fix**: Changed to `...(onClick ? { click: onClick } : {})` so undefined handlers are omitted.
+- **Error**: Autocomplete for pickup/dropoff locations returns no results — **Root cause**: Backend `OSMGeocodingService.autocomplete()` calls Nominatim (`nominatim.openstreetmap.org`) which returns Varnish 629 Unknown Error from this environment (unreachable). The method had no fallback, returning `[]` (empty predictions), so no autocomplete suggestions ever appeared. — **Fix**: Added a fallback in `autocomplete()` that matches the input against the existing `KNOWN_LOCATIONS` dictionary (Manila, Quezon City, Makati, Pasig, Taguig, and 16 other Philippine locations) when Nominatim fails. Partial matches work (e.g., "que" matches "quezon city").
+- **Error**: VS Code reports "there is a problem in this file" for RideBookingPage.tsx — **Root cause**: `Badge` and `Car` components were used in JSX but never imported. `Badge` from `../../components/ui/Badge` and `Car` from `lucide-react` were missing. — **Fix**: Added both missing imports.
+
 
 ---
 
@@ -688,6 +706,64 @@ from core.services import IDriverMatchingService
 ---
 
 ## Google Maps (Optional Future Scale-Up)
+
+Google Maps is NOT required for Feature #3. All mapping uses OpenStreetMap/Nominatim/OSRM.
+
+If Google Maps is enabled later (set `MAP_PROVIDER=google` in `.env`):
+- Replace Nominatim geocoding with Google Geocoding API
+- Replace OSRM routing with Google Directions API
+- Replace Leaflet with Google Maps JavaScript API
+- Enable `GOOGLE_MAPS_API_KEY` in settings
+
+---
+
+## Pending Steps & Next Steps
+
+### Feature #3: All Steps Complete ✅
+
+All 18 steps (3.1 through 3.18) for Feature #3 are implemented, tested, and verified:
+
+| Step | Description | Status |
+|------|-------------|--------|
+| 3.1 | Seed RideMode data | ✅ Complete |
+| 3.2 | Ride Serializers | ✅ Complete |
+| 3.3 | Fare Estimation Service | ✅ Complete |
+| 3.4 | Ride Booking View | ✅ Complete |
+| 3.5 | Driver Matching Service | ✅ Complete |
+| 3.6 | Driver Accept/Decline Views | ✅ Complete |
+| 3.7 | Ride Start/End Views | ✅ Complete |
+| 3.8 | Ride Cancel/Rate Views | ✅ Complete |
+| 3.9 | Database Migrations | ✅ Complete |
+| 3.10 | API Documentation | ✅ Complete |
+| 3.11 | Ride Booking Page | ✅ Complete |
+| 3.12 | Ride Mode Selection Component | ✅ Complete |
+| 3.13 | Fare Estimate Component | ✅ Complete |
+| 3.14 | API Integration | ✅ Complete |
+| 3.15 | Driver Ride Request UI | ✅ Complete |
+| 3.16 | Backend Unit Tests | ✅ Complete |
+| 3.17 | Frontend Component Tests | ✅ Complete |
+| 3.18 | E2E Tests with Playwright | ✅ Complete |
+
+### Next: Feature #4 — Trip Execution & Tracking
+
+Once Feature #3 is committed, proceed to:
+
+**Feature #4: Trip Execution & Tracking**
+- Real-time location tracking (WebSocket)
+- SOS Bantay emergency alerts
+- Isang Biyahe multi-leg support
+
+**Feature #6: Payment & Wallet** (before #4 in some orderings)
+- Digital wallet (GCash/Maya)
+- Payment processing for completed rides
+
+**Feature #7: Bagyo Mode & Surge Pricing**
+- Dynamic fare multipliers
+- Weather-based surge
+
+---
+
+*See feature-04-trip-execution.md for Feature #4 details.*
 
 Google Maps is NOT required for Feature #3. All mapping uses OpenStreetMap/Nominatim/OSRM.
 

@@ -8,7 +8,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, MapPin, ChevronRight, Clock, Phone, AlertCircle, CheckCircle } from 'lucide-react';
+import { Search, MapPin, ChevronRight, Clock, Phone, AlertCircle, CheckCircle, Car } from 'lucide-react';
 import type { RideMode, Ride, RideCreateRequest } from '../../types';
 import { OSMMap, DEFAULT_CENTER, MAP_ICONS } from '../../components/maps/OSMMap';
 import { usePlacesAutocomplete, useGeolocation } from '../../hooks';
@@ -18,6 +18,7 @@ import { rideApi } from '../../services/rideApi';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { Badge } from '../../components/ui/Badge';
 import { RideModeSelector } from '../../components/Ride/RideModeSelector';
 import { FareEstimate } from '../../components/Ride/FareEstimate';
 import { Spinner } from '../../components/ui/Spinner';

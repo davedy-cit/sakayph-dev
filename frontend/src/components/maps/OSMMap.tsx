@@ -128,7 +128,7 @@ const MapEventsHandler: React.FC<{
   onMapReady?: (map: L.Map) => void;
 }> = ({ onClick, onMapReady }) => {
   useMapEvents({
-    click: onClick,
+    ...(onClick ? { click: onClick } : {}),
     load: (e) => onMapReady?.(e.target),
   });
 
