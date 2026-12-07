@@ -637,8 +637,8 @@ export interface RideRateRequest {
 }
 
 export interface RideAcceptRequest {
-  driver_id: string;
-  vehicle_id: string;
+  driver_id?: string;
+  vehicle_id?: string;
 }
 
 // ==================== UI STATE ====================

@@ -68,10 +68,8 @@ export const RideRequestCard: React.FC<RideRequestCardProps> = ({
       // The backend accept endpoint requires driver_id and vehicle_id
       // We'll use the ride's mode to find an appropriate vehicle
       // For now, the backend will use driver's primary vehicle if vehicle_id not provided
-      const response = await rideApi.acceptRideRequest(ride.id, {
-        driver_id: '', // Will be set by backend from request.user
-        vehicle_id: '', // Will use primary vehicle if not provided
-      });
+      const response = await rideApi.acceptRideRequest(ride.id, {});
+      // Backend uses request.user for driver and falls back to primary vehicle
 
       setTimeoutReached(true);
       onAccepted?.(response.ride);
