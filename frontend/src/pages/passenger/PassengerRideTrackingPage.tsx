@@ -282,7 +282,7 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
         confirmText="Submit"
         cancelText="Edit Rating"
       />
-    </div>;
+    </div>
 };
 
 export default PassengerRideTrackingPage;

@@ -297,7 +297,7 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
         cancelText="Keep Ride"
         variant="danger"
       />
-    </div>;
+    </div>
 };
 
 export default DriverRideTrackingPage;
