@@ -89,17 +89,6 @@ export const DriverDashboardPage: React.FC = () => {
 
     const fetchRequests = async () => {
       try {
-        // If driver already has an active ride, don't show new ride requests
-        const activeResponse = await rideApi.listActiveRides();
-        const active = activeResponse.rides || [];
-
-        if (active.length > 0) {
-          setRideRequests([]);
-          setActiveRideRequest(null);
-          setShowRideRequestModal(false);
-          return;
-        }
-
         const response = await rideApi.listRideRequests();
         let requests = response.requests || [];
 
