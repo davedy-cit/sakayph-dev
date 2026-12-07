@@ -34,7 +34,7 @@ export const LoginPage: React.FC = () => {
       case 'driver':
         return '/driver/dashboard';
       case 'passenger':
-        return '/passenger/dashboard';
+        return '/passenger/book';
       default:
         return '/driver/dashboard';
     }

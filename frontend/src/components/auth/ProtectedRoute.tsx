@@ -105,7 +105,7 @@ export const RoleRedirect: React.FC = () => {
     case 'lgu_officer':
       return <Navigate to="/lgu/dashboard" replace />;
     case 'passenger':
-      return <Navigate to="/passenger/dashboard" replace />;
+      return <Navigate to="/passenger/book" replace />;
     default:
       return <Navigate to="/login" replace />;
   }
