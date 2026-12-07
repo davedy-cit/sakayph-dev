@@ -14,6 +14,7 @@ import { DriverRideTrackingPage } from './pages/driver/DriverRideTrackingPage';
 import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage';
 import { LGUOfficerDashboardPage } from './pages/driver/LGUOfficerDashboardPage';
 import { BadgeVerificationPage } from './pages/public/BadgeVerificationPage';
+import { SOSAlertPage } from './pages/safety/SOSAlertPage';
 import { PrivateRoute, DriverRoute, LGUOfficerRoute, PassengerRoute } from './components/auth/ProtectedRoute';
 import './index.css';
 
@@ -69,6 +70,11 @@ const AppRoutes: React.FC = () => {
 
       {/* Public Routes */}
       <Route path="/verify-badge" element={<BadgeVerificationPage />} />
+
+      {/* Safety Routes (Protected) */}
+      <Route element={<PrivateRoute />}>
+        <Route path="/safety/alerts" element={<SOSAlertPage />} />
+      </Route>
 
       {/* Default redirect */}
       <Route path="/" element={<Navigate to="/driver/dashboard" replace />} />

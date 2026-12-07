@@ -20,6 +20,7 @@ import { Badge } from '../../components/ui/Badge';
 import { ConfirmModal } from '../../components/ui/Modal';
 import { useToast } from '../../contexts/ToastContext';
 import { RideTrackingMap } from '../../components/maps/RideTrackingMap';
+import { SOSButton } from '../../components/safety/SOSButton';
 
 interface PassengerRideTrackingPageProps {}
 
@@ -289,6 +290,17 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
                 </CardContent>
               </Card>
             )}
+
+            {/* SOS Bantay Emergency Button */}
+            <Card>
+              <CardHeader title="Emergency SOS" />
+              <CardContent>
+                <p className="text-sm text-gray-500 mb-4">
+                  Trigger an emergency alert if you need immediate assistance.
+                </p>
+                <SOSButton rideId={rideId} showContacts={false} />
+              </CardContent>
+            </Card>
           </div>
         </div>
       </main>

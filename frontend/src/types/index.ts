@@ -641,6 +641,66 @@ export interface RideAcceptRequest {
   vehicle_id?: string;
 }
 
+// ==================== SAFETY (SOS BANTAY) TYPES ====================
+
+export type SOSAlertStatus = 'active' | 'resolved' | 'cancelled';
+export type ContactStatus = 'active' | 'inactive';
+
+export interface TrustedContact {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  status: ContactStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TrustedContactCreateRequest {
+  name: string;
+  phone: string;
+  email?: string;
+}
+
+export interface TrustedContactResponse {
+  trusted_contacts: TrustedContact[];
+}
+
+export interface SOSAlert {
+  id: string;
+  user: string;
+  ride: string | null;
+  latitude: number;
+  longitude: number;
+  status: SOSAlertStatus;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SOSAlertListResponse {
+  alerts: SOSAlert[];
+}
+
+export interface SOSAlertTriggerRequest {
+  latitude: number;
+  longitude: number;
+  ride_id?: string;
+}
+
+export interface SOSAlertTriggerResponse {
+  message: string;
+  alert_id: string;
+  status: string;
+  created_at: string;
+}
+
+export interface SOSAlertResolveResponse {
+  message: string;
+  alert_id: string;
+  status: string;
+}
+
 // ==================== UI STATE ====================
 
 export interface Toast {
