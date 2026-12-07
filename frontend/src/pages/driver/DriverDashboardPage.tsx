@@ -41,6 +41,9 @@ export const DriverDashboardPage: React.FC = () => {
   const [showRideRequestModal, setShowRideRequestModal] = useState(false);
   const [pollInterval, setPollInterval] = useState<ReturnType<typeof setInterval> | null>(null);
 
+  // Track declined ride IDs to prevent them from reappearing in the polling loop
+  const declinedRideIdsRef = useRef<Set<string>>(new Set());
+
   // Load profile on mount
   const loadProfile = useCallback(async () => {
     try {
@@ -86,8 +89,22 @@ export const DriverDashboardPage: React.FC = () => {
 
     const fetchRequests = async () => {
       try {
+        // If driver already has an active ride, don't show new ride requests
+        const activeResponse = await rideApi.listActiveRides();
+        const active = activeResponse.rides || [];
+
+        if (active.length > 0) {
+          setRideRequests([]);
+          setActiveRideRequest(null);
+          setShowRideRequestModal(false);
+          return;
+        }
+
         const response = await rideApi.listRideRequests();
-        const requests = response.requests || [];
+        let requests = response.requests || [];
+
+        // Filter out rides the driver has already declined
+        requests = requests.filter(r => !declinedRideIdsRef.current.has(r.id));
         setRideRequests(requests);
 
         // Show the first unhandled request in modal
@@ -119,6 +136,7 @@ export const DriverDashboardPage: React.FC = () => {
   }, [showToast, loadProfile]);
 
   const handleRideDeclined = useCallback((rideId: string) => {
+    declinedRideIdsRef.current.add(rideId);
     setRideRequests(prev => prev.filter(r => r.id !== rideId));
     if (activeRideRequest?.id === rideId) {
       setActiveRideRequest(null);
