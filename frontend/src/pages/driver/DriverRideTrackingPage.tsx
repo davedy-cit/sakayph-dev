@@ -1,0 +1,303 @@
+// Driver Ride Tracking Page
+//
+// Displays the driver's active ride with actions to:
+// - Start the ride (after pickup)
+// - End the ride (completion)
+// - Cancel the ride
+//
+// Routes: /driver/rides/:rideId (protected, driver only)
+
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  MapPin, Clock, Phone, User, AlertCircle, CheckCircle,
+  X, Play, Flag, Car, Trash2
+} from 'lucide-react';
+import type { Ride } from '../../types';
+import { rideApi } from '../../services/rideApi';
+import { Button } from '../../components/ui/Button';
+import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { Badge } from '../../components/ui/Badge';
+import { ConfirmModal } from '../../components/ui/Modal';
+import { useToast } from '../../contexts/ToastContext';
+
+interface DriverRideTrackingPageProps {}
+
+export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () => {
+  const navigate = useNavigate();
+  const { rideId } = useParams<{ rideId: string }>();
+  const { showToast } = useToast();
+
+  const [ride, setRide] = useState<Ride | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isStarting, setIsStarting] = useState(false);
+  const [isEnding, setIsEnding] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+
+  // Load ride details
+  const loadRide = useCallback(async () => {
+    if (!rideId) return;
+    try {
+      const response = await rideApi.getRideRequest(rideId);
+      setRide(response.request);
+    } catch (error: any) {
+      // Fall back to listActiveRides
+      try {
+        const response = await rideApi.listActiveRides();
+        const active = response.rides.find(r => r.id === rideId);
+        setRide(active ?? null);
+      } catch (err) {
+        showToast({ type: 'error', title: 'Failed to load ride' });
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  }, [rideId, showToast]);
+
+  useEffect(() => {
+    loadRide();
+  }, [loadRide]);
+
+  const handleStartRide = async () => {
+    if (!rideId) return;
+    setIsStarting(true);
+    try {
+      await rideApi.startRide(rideId);
+      showToast({ type: 'success', title: 'Ride Started', message: 'Trip is now ongoing.' });
+      loadRide();
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.error?.message || 'Failed to start ride';
+      showToast({ type: 'error', title: 'Start Failed', message: errorMessage });
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
+  const handleEndRide = async () => {
+    if (!rideId) return;
+    setIsEnding(true);
+    try {
+      await rideApi.endRide(rideId);
+      showToast({ type: 'success', title: 'Ride Completed', message: 'Trip completed successfully.' });
+      navigate('/driver/dashboard');
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.error?.message || 'Failed to end ride';
+      showToast({ type: 'error', title: 'End Failed', message: errorMessage });
+    } finally {
+      setIsEnding(false);
+    }
+  };
+
+  const handleCancelRide = async () => {
+    if (!rideId) return;
+    setIsCancelling(true);
+    try {
+      await rideApi.cancelDriverRide(rideId, { reason: 'driver_cancelled', notes: '' });
+      showToast({ type: 'info', title: 'Ride Cancelled', message: 'Ride has been cancelled.' });
+      navigate('/driver/dashboard');
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.error?.message || 'Failed to cancel ride';
+      showToast({ type: 'error', title: 'Cancel Failed', message: errorMessage });
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-sakay-green border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading ride...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!ride) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <AlertCircle className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+          <h2 className="text-xl font-semibold text-gray-900">Ride Not Found</h2>
+          <p className="text-gray-500">The ride you're looking for could not be found.</p>
+          <Button onClick={() => navigate('/driver/dashboard')} className="mt-4">
+            Back to Dashboard
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const isMatched = ride.status === 'matched';
+  const isOngoing = ride.status === 'ongoing';
+  const passengerName = ride.passenger_name || 'Passenger';
+  const fare = parseFloat(ride.fare_estimate || '0');
+  const eta = ride.legs?.[0]?.eta_minutes || 0;
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <header className="bg-white border-b border-gray-100 sticky top-0 z-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center gap-4">
+              <Button variant="ghost" size="sm" onClick={() => navigate('/driver/dashboard')} leftIcon={<Car className="w-4 h-4" />}>
+                Back to Dashboard
+              </Button>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium ${isOngoing ? 'bg-orange-100 text-orange-800' : 'bg-green-100 text-green-800'}`}>
+                <span className={`w-2 h-2 rounded-full ${isOngoing ? 'bg-orange-500' : 'bg-green-500'}`} />
+                {isMatched ? 'Matched' : isOngoing ? 'Ongoing' : ride.status}
+              </span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="lg:grid lg:grid-cols-2 lg:gap-8">
+          {/* Ride Details */}
+          <div className="lg:col-span-1 space-y-6">
+            <Card>
+              <CardHeader title="Ride Details" />
+              <CardContent className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900">Ride #{ride.id}</h3>
+                    <p className="text-sm text-gray-500">{ride.mode.mode_name}</p>
+                  </div>
+                  <Badge
+                    variant={isMatched ? 'warning' : isOngoing ? 'primary' : 'secondary'}
+                    size="sm"
+                  >
+                    {ride.status.replace('_', ' ')}
+                  </Badge>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                    <MapPin className="w-5 h-5 text-green-600" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-900">Pickup</p>
+                      <p className="text-sm text-gray-500">{ride.pickup_location.formatted_address}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                    <MapPin className="w-5 h-5 text-red-500" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-gray-900">Dropoff</p>
+                      <p className="text-sm text-gray-500">{ride.dropoff_location.formatted_address}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 mb-6">
+                  <div className="flex-1">
+                    <p className="text-xs font-medium text-gray-500 uppercase">Estimated Fare</p>
+                    <p className="text-xl font-bold text-gray-900">₱{fare.toFixed(2)}</p>
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-xs font-medium text-gray-500 uppercase">ETA</p>
+                    <p className="text-xl font-bold text-gray-900">{eta} min</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center text-gray-500">
+                    <User className="w-6 h-6" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-gray-900">{passengerName}</p>
+                    <p className="text-sm text-gray-500">Passenger</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Actions */}
+          <div className="lg:col-span-1 space-y-6">
+            {isMatched && (
+              <Card>
+                <CardHeader title="Start Ride" />
+                <CardContent>
+                  <p className="text-sm text-gray-500 mb-4">
+                    The passenger is waiting at the pickup location. Tap Start when you've picked them up.
+                  </p>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    onClick={handleStartRide}
+                    isLoading={isStarting}
+                    leftIcon={<Play className="w-4 h-4" />}
+                  >
+                    Start Ride
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
+            {isOngoing && (
+              <Card>
+                <CardHeader title="End Ride" />
+                <CardContent>
+                  <p className="text-sm text-gray-500 mb-4">
+                    The trip is ongoing. Tap End when you've dropped off the passenger.
+                  </p>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    onClick={handleEndRide}
+                    isLoading={isEnding}
+                    leftIcon={<Flag className="w-4 h-4" />}
+                  >
+                    End Ride
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
+            {(isMatched || isOngoing) && (
+              <Card>
+                <CardHeader title="Cancel Ride" />
+                <CardContent>
+                  <p className="text-sm text-gray-500 mb-4">
+                    Cancel this ride if you cannot complete it.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    fullWidth
+                    onClick={() => setShowCancelConfirm(true)}
+                    isLoading={isCancelling}
+                    leftIcon={<Trash2 className="w-4 h-4" />}
+                    className="bg-red-50 text-red-600 border-red-200 hover:bg-red-100 focus:ring-red-200"
+                  >
+                    Cancel Ride
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* Cancel Confirm Modal */}
+      <ConfirmModal
+        isOpen={showCancelConfirm}
+        onClose={() => setShowCancelConfirm(false)}
+        onConfirm={handleCancelRide}
+        title="Cancel Ride"
+        message="Are you sure you want to cancel this ride? The passenger will be notified."
+        confirmText="Cancel"
+        cancelText="Keep Ride"
+        variant="danger"
+      />
+    </div>;
+};
+
+export default DriverRideTrackingPage;

@@ -7,8 +7,10 @@ import { ToastProvider } from './contexts/ToastContext';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { RideBookingPage } from './pages/passenger/RideBookingPage';
+import { PassengerRideTrackingPage } from './pages/passenger/PassengerRideTrackingPage';
 import { DriverRegistrationPage } from './pages/driver/DriverRegistrationPage';
 import { DriverDashboardPage } from './pages/driver/DriverDashboardPage';
+import { DriverRideTrackingPage } from './pages/driver/DriverRideTrackingPage';
 import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage';
 import { LGUOfficerDashboardPage } from './pages/driver/LGUOfficerDashboardPage';
 import { BadgeVerificationPage } from './pages/public/BadgeVerificationPage';
@@ -37,7 +39,7 @@ const AppRoutes: React.FC = () => {
       <Route element={<PrivateRoute />}>
         <Route element={<PassengerRoute />}>
           <Route path="/passenger/book" element={<RideBookingPage />} />
-          <Route path="/passenger/rides/:rideId" element={<div className="p-8 text-center">Ride Tracking - Coming Soon</div>} />
+          <Route path="/passenger/rides/:rideId" element={<PassengerRideTrackingPage />} />
         </Route>
       </Route>
 
@@ -45,6 +47,7 @@ const AppRoutes: React.FC = () => {
       <Route element={<PrivateRoute />}>
         <Route element={<DriverRoute />}>
           <Route path="/driver/dashboard" element={<DriverDashboardPage />} />
+          <Route path="/driver/rides/:rideId" element={<DriverRideTrackingPage />} />
           <Route path="/driver/registration" element={<DriverRegistrationPage />} />
           <Route path="/driver/register" element={<Navigate to="/driver/registration" replace />} />
           <Route path="/driver/accreditation/status" element={<AccreditationStatusPage />} />

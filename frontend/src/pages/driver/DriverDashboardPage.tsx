@@ -122,7 +122,8 @@ export const DriverDashboardPage: React.FC = () => {
     setRideRequests(prev => prev.filter(r => r.id !== acceptedRide.id));
     loadProfile();
     showToast({ type: 'success', title: 'Ride Accepted', message: 'You are now matched with a passenger.' });
-  }, [showToast, loadProfile]);
+    navigate(`/driver/rides/${acceptedRide.id}`);
+  }, [showToast, loadProfile, navigate]);
 
   const handleRideDeclined = useCallback((rideId: string) => {
     declinedRideIdsRef.current.add(rideId);
