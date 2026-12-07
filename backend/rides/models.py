@@ -68,7 +68,7 @@ class RideMode(models.Model):
 class Location(TimeStampedUUIDModel, SoftDeleteModel):
     """Location with address components and coordinates."""
 
-    street = models.CharField(_('street'), max_length=120)
+    street = models.CharField(_('street'), max_length=255)
     barangay = models.CharField(_('barangay'), max_length=60)
     city = models.CharField(_('city'), max_length=60)
     province = models.CharField(_('province'), max_length=60)

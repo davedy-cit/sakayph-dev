@@ -76,6 +76,11 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
     loadModes();
   }, [showToast]);
 
+  // Re-estimate fare when ride mode changes (after pickup/dropoff are set)
+  useEffect(() => {
+    estimateFare();
+  }, [selectedMode, estimateFare]);
+
   // Set pickup from current location
   const handleUseCurrentLocation = async () => {
     try {
