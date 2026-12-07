@@ -283,6 +283,7 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
         cancelText="Edit Rating"
       />
     </div>
+);
 };
 
 export default PassengerRideTrackingPage;

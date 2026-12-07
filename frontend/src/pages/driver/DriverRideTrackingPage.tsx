@@ -298,6 +298,7 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
         variant="danger"
       />
     </div>
+);
 };
 
 export default DriverRideTrackingPage;
