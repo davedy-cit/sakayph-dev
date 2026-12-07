@@ -7,19 +7,20 @@
 //
 // Routes: /driver/rides/:rideId (protected, driver only)
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   MapPin, Clock, Phone, User, AlertCircle, CheckCircle,
   X, Play, Flag, Car, Trash2
 } from 'lucide-react';
-import type { Ride } from '../../types';
+import type { Ride, LatLng } from '../../types';
 import { rideApi } from '../../services/rideApi';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { ConfirmModal } from '../../components/ui/Modal';
 import { useToast } from '../../contexts/ToastContext';
+import { RideTrackingMap } from '../../components/maps/RideTrackingMap';
 
 interface DriverRideTrackingPageProps {}
 
@@ -34,6 +35,21 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
   const [isEnding, setIsEnding] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+
+  // Map positions
+  const [mapDriverPosition, setMapDriverPosition] = useState<LatLng | null>(null);
+  const mapPassengerPosition = useMemo<LatLng | null>(() => {
+    if (!ride?.pickup_location) return null;
+    return [ride.pickup_location.latitude, ride.pickup_location.longitude];
+  }, [ride]);
+  const mapDropoffPosition = useMemo<LatLng | null>(() => {
+    if (!ride?.dropoff_location) return null;
+    return [ride.dropoff_location.latitude, ride.dropoff_location.longitude];
+  }, [ride]);
+  const mapRoutePolyline = useMemo<LatLng[] | null>(() => {
+    if (!mapPassengerPosition || !mapDropoffPosition) return null;
+    return [mapPassengerPosition, mapDropoffPosition];
+  }, [mapPassengerPosition, mapDropoffPosition]);
 
   // Load ride details
   const loadRide = useCallback(async () => {
@@ -157,6 +173,23 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Live Tracking Map */}
+        {ride && (
+          <Card className="mb-8">
+            <CardHeader title="Live Tracking" />
+            <CardContent>
+              <RideTrackingMap
+                rideId={ride.id}
+                driverPosition={mapDriverPosition}
+                passengerPosition={mapPassengerPosition}
+                dropoffPosition={mapDropoffPosition}
+                routePolyline={mapRoutePolyline}
+                height="400px"
+              />
+            </CardContent>
+          </Card>
+        )}
+
         <div className="lg:grid lg:grid-cols-2 lg:gap-8">
           {/* Ride Details */}
           <div className="lg:col-span-1 space-y-6">
