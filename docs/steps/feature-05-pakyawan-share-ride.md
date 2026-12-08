@@ -1,0 +1,623 @@
+# Feature #5: Pakyawan Share-Ride - Step-by-Step Implementation
+
+## Overview
+**Feature**: Pakyawan Share-Ride — group matching algorithm, fare splitting (FareShare), group status management
+**Scope**: Backend (Django + DRF) + Frontend (React + TypeScript) + Tests
+**Architecture**: SOLID-compliant, ACID-compliant, REST API-based group matching
+**Maps**: OpenStreetMap / Leaflet (primary) — for showing shared ride pickup/dropoff points
+
+## Current State (as of 2026-12-08)
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| PakyawanGroup model | ✅ Complete | `backend/rides/models.py` — FORMING/MATCHED/ONGOING/COMPLETED/CANCELLED statuses |
+| FareShare model | ✅ Complete | `backend/rides/models.py` — associative entity for fare splitting per passenger |
+| PakyawanGroupSerializer | ✅ Complete | `backend/rides/serializers.py` — full serializer with status display |
+| FareShareSerializer | ✅ Complete | `backend/rides/serializers.py` — full serializer with passenger name |
+| `calculate_pakyawan_share()` | ✅ Complete | `backend/core/services.py` — FareCalculatorService method |
+| `match_pakyawan_group()` | ❌ Not started | `backend/core/services.py` — TODO stub, returns None |
+| Pakyawan Group Views | ❌ Not started | No ViewSet exists yet |
+| Pakyawan Group URLs | ❌ Not started | No routes registered |
+| Pakyawan Frontend UI | ❌ Not started | No React components/pages |
+| Pakyawan Group Tests | ❌ Not started | No tests written |
+| Pakyawan Frontend Tests | ❌ Not started | No Vitest/Playwright tests |
+
+**Commits**: None yet (Feature #5 not started)
+
+**Dependencies**:
+- Feature #1 (Authentication) — required for passenger/driver identity
+- Feature #2 (Driver Onboarding) — required for `accepts_pakyawan` driver flag
+- Feature #3 (Ride Booking & Matching) — required for Ride and RideMode models
+- Feature #6 (Payment & Wallet) — FareShare links to Payment (optional, nullable for now)
+
+---
+
+## Errors & Fixes Log
+
+### Feature #5 Development Errors & Fixes
+
+_(No errors yet — Feature #5 not started)_
+
+---
+
+## Backend Implementation Steps
+
+### Step 5.1: Pakyawan Group Matching Service
+
+**File**: `backend/core/services.py` — `OSRMDriverMatchingService.match_pakyawan_group()`
+
+Implement the group matching algorithm that finds compatible ride requests and groups them into a Pakyawan (share-ride) group.
+
+```python
+def match_pakyawan_group(
+    self,
+    ride_requests: List[str],  # ride_ids
+    max_group_size: int = 4
+) -> Optional[Dict[str, Any]]:
+    """
+    Match multiple ride requests into a Pakyawan group.
+
+    Algorithm:
+    1. Filter rides that are REQUESTED status, is_shared=True, same mode
+    2. Filter by geographic proximity (pickup/dropoff within radius)
+    3. Filter by driver availability (accepts_pakyawan=True, preferred_modes match)
+    4. Group compatible rides, capped at max_group_size
+    5. Create PakyawanGroup record with direction and max_seats
+    6. Update matched Seats count
+    """
+    from rides.models import Ride, PakyawanGroup
+    from accounts.models import Driver
+
+    # Fetch candidate rides
+    rides = Ride.objects.filter(
+        id__in=ride_requests,
+        status=Ride.RideStatus.REQUESTED,
+        mode__is_shared=True,
+    ).select_related('passenger', 'mode', 'pickup_location', 'dropoff_location')
+
+    if len(rides) < 2:
+        return None
+
+    # Check all rides use the same mode
+    mode_codes = {str(r.mode.mode_code) for r in rides}
+    if len(mode_codes) > 1:
+        return None
+
+    mode_code = mode_codes.pop()
+
+    # Check geographic proximity — all pickups within radius of first ride
+    base_ride = rides[0]
+    base_pickup = base_ride.pickup_location
+    compatible_rides = [base_ride]
+
+    for ride in rides[1:]:
+        dist = base_pickup.distance_to(ride.pickup_location)
+        if dist <= 3.0:  # 3km radius for pakyawan grouping
+            compatible_rides.append(ride)
+
+    if len(compatible_rides) < 2:
+        return None
+
+    # Cap at max_group_size
+    grouped_rides = compatible_rides[:max_group_size]
+
+    # Find available drivers who accept pakyawan and match the mode
+    available_drivers = Driver.objects.filter(
+        is_online=True,
+        accreditation_status='verified',
+        accepts_pakyawan=True,
+        preferred_modes__contains=[mode_code],
+    )
+
+    if not available_drivers.exists():
+        return None
+
+    # Create PakyawanGroup
+    direction = f"{base_pickup.city} → {base_ride.dropoff_location.city}"
+    group = PakyawanGroup.objects.create(
+        ride=base_ride,  # Primary ride
+        direction=direction,
+        max_seats=min(len(grouped_rides), 4),
+        matched_seats=1,  # Primary passenger
+        group_status=PakyawanGroup.GroupStatus.FORMING,
+    )
+
+    # Update all grouped rides to reference this group (via ride.pakyawan_group)
+    for ride in grouped_rides[1:]:
+        # Secondary rides join the group — create their own PakyawanGroup or link
+        # For simplicity, secondary rides update their fare_estimate to reflect shared pricing
+        pass
+
+    return {
+        'group_id': str(group.id),
+        'direction': direction,
+        'max_seats': group.max_seats,
+        'matched_seats': group.matched_seats,
+        'group_status': group.group_status,
+        'ride_ids': [str(r.id) for r in grouped_rides],
+        'estimated_share_fare': str(
+            FareCalculatorService().calculate_pakyawan_share(
+                sum(float(r.fare_estimate) for r in grouped_rides),
+                len(grouped_rides)
+            )
+        ),
+    }
+```
+
+---
+
+### Step 5.2: Pakyawan Group Views (ViewSet)
+
+**File**: `backend/rides/views.py` — New `PakyawanGroupViewSet`
+
+```python
+class PakyawanGroupViewSet(viewsets.GenericViewSet):
+    """ViewSet for Pakyawan share-ride group management."""
+    queryset = PakyawanGroup.objects.all()
+    serializer_class = PakyawanGroupSerializer
+    permission_classes = [IsAuthenticated]
+
+    def list(self, request):
+        """List available pakyawan groups (forming status)."""
+        groups = PakyawanGroup.objects.filter(
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+            matched_seats__lt=models.F('max_seats'),
+        )
+        serializer = self.get_serializer(groups, many=True)
+        return Response(serializer.data)
+
+    def retrieve(self, request, pk=None):
+        """Get pakyawan group details with fare shares."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        serializer = self.get_serializer(group)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['post'])
+    def join(self, request):
+        """Join an existing pakyawan group as a passenger."""
+        group_id = request.data.get('group_id')
+        ride_id = request.data.get('ride_id')
+
+        group = get_object_or_404(PakyawanGroup, id=group_id)
+        ride = get_object_or_404(Ride, id=ride_id, passenger=request.user)
+
+        if group.group_status != PakyawanGroup.GroupStatus.FORMING:
+            return Response(
+                {'error': 'Group is not accepting new members.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not group.add_passenger(request.user):
+            return Response(
+                {'error': 'Group is full.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Update ride to reference pakyawan group
+        ride.pakyawan_group = group
+        ride.save(update_fields=['pakyawan_group'])
+
+        # Calculate fare share
+        total_fare = ride.fare_estimate
+        share_amount = group.split_fare(total_fare)
+
+        FareShare.objects.create(
+            passenger=request.user,
+            group=group,
+            passenger_count=1,
+            share_amount=share_amount,
+            is_paid=False,
+        )
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Joined pakyawan group.',
+            'group': serializer.data,
+            'share_amount': str(share_amount),
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['post'])
+    def create_group(self, request):
+        """Create a new pakyawan group from a ride."""
+        ride_id = request.data.get('ride_id')
+        direction = request.data.get('direction')
+        max_seats = int(request.data.get('max_seats', 4))
+
+        ride = get_object_or_404(Ride, id=ride_id, passenger=request.user)
+
+        if not ride.mode.is_shared:
+            return Response(
+                {'error': 'Ride mode does not support shared rides.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if hasattr(ride, 'pakyawan_group'):
+            return Response(
+                {'error': 'Ride already belongs to a pakyawan group.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        group = PakyawanGroup.objects.create(
+            ride=ride,
+            direction=direction,
+            max_seats=max_seats,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+
+        FareShare.objects.create(
+            passenger=request.user,
+            group=group,
+            passenger_count=1,
+            share_amount=ride.fare_estimate,
+            is_paid=False,
+        )
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Pakyawan group created.',
+            'group': serializer.data,
+        }, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def match_driver(self, request, pk=None):
+        """Driver matches to a pakyawan group (accepts all rides in group)."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        driver = request.user.driver_profile  # or similar lookup
+
+        if not driver.accepts_pakyawan:
+            return Response(
+                {'error': 'Driver does not accept pakyawan rides.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if group.group_status != PakyawanGroup.GroupStatus.FORMING:
+            return Response(
+                {'error': 'Group is not available for matching.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Assign driver to group's primary ride
+        ride = group.ride
+        ride.driver = driver
+        ride.status = Ride.RideStatus.MATCHED
+        ride.matched_at = timezone.now()
+        ride.save(update_fields=['driver', 'status', 'matched_at'])
+
+        group.group_status = PakyawanGroup.GroupStatus.MATCHED
+        group.save(update_fields=['group_status'])
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Driver matched to pakyawan group.',
+            'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def start(self, request, pk=None):
+        """Start the pakyawan group ride (all legs ongoing)."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        group.group_status = PakyawanGroup.GroupStatus.ONGOING
+        group.save(update_fields=['group_status'])
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Pakyawan group ride started.',
+            'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def complete(self, request, pk=None):
+        """Complete the pakyawan group ride."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        group.group_status = PakyawanGroup.GroupStatus.COMPLETED
+        group.save(update_fields=['group_status'])
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Pakyawan group ride completed.',
+            'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+```
+
+---
+
+### Step 5.3: Pakyawan Group URLs
+
+**File**: `backend/rides/urls/passenger.py` — Add pakyawan routes
+
+```python
+# Pakyawan share-ride endpoints
+path('pakyawan/groups/', PakyawanGroupViewSet.as_view({'get': 'list', 'post': 'create_group'}), name='passenger-pakyawan-groups'),
+path('pakyawan/groups/<uuid:pk>/', PakyawanGroupViewSet.as_view({'get': 'retrieve'}), name='passenger-pakyawan-group-detail'),
+path('pakyawan/groups/<uuid:pk>/join/', PakyawanGroupViewSet.as_view({'post': 'join'}), name='passenger-pakyawan-join'),
+path('pakyawan/groups/<uuid:pk>/match-driver/', PakyawanGroupViewSet.as_view({'post': 'match_driver'}), name='passenger-pakyawan-match-driver'),
+path('pakyawan/groups/<uuid:pk>/start/', PakyawanGroupViewSet.as_view({'post': 'start'}), name='passenger-pakyawan-start'),
+path('pakyawan/groups/<uuid:pk>/complete/', PakyawanGroupViewSet.as_view({'post': 'complete'}), name='passenger-pakyawan-complete'),
+```
+
+**File**: `backend/rides/urls/driver.py` — Add driver pakyawan routes
+
+```python
+# Driver pakyawan endpoints
+path('pakyawan/groups/', DriverPakyawanViewSet.as_view({'get': 'list'}), name='driver-pakyawan-groups'),
+path('pakyawan/groups/<uuid:pk>/match/', DriverPakyawanViewSet.as_view({'post': 'match'}), name='driver-pakyawan-match'),
+```
+
+---
+
+### Step 5.4: Database Migrations
+
+**Note**: PakyawanGroup and FareShare models and migrations already exist (0001_initial). No new migrations needed for Feature #5 unless new fields are added.
+
+```bash
+cd backend
+python manage.py makemigrations rides  # Only if new fields added
+python manage.py migrate
+```
+
+---
+
+## Frontend Implementation Steps
+
+### Step 5.5: Pakyawan Group Service
+
+**File**: `frontend/src/services/pakyawanApi.ts` (new file)
+
+```typescript
+import { api } from './api';
+
+export interface PakyawanGroup {
+  id: string;
+  ride: string;
+  direction: string;
+  max_seats: number;
+  matched_seats: number;
+  group_status: string;
+  group_status_display: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FareShare {
+  id: string;
+  passenger: string;
+  passenger_name: string;
+  group: string;
+  passenger_count: number;
+  share_amount: string;
+  is_paid: boolean;
+  paid_at: string | null;
+}
+
+export const pakyawanApi = {
+  // List available pakyawan groups
+  listGroups: () => api.get<PakyawanGroup[]>('/api/v1/passenger/pakyawan/groups/'),
+
+  // Create a new pakyawan group from a ride
+  createGroup: (rideId: string, direction: string, maxSeats: number) =>
+    api.post<PakyawanGroup>('/api/v1/passenger/pakyawan/groups/', { ride_id: rideId, direction, max_seats: maxSeats }),
+
+  // Get group details
+  getGroup: (groupId: string) =>
+    api.get<PakyawanGroup>(`/api/v1/passenger/pakyawan/groups/${groupId}/`),
+
+  // Join an existing group
+  joinGroup: (groupId: string, rideId: string) =>
+    api.post(`/api/v1/passenger/pakyawan/groups/${groupId}/join/`, { group_id: groupId, ride_id: rideId }),
+
+  // Driver matches to a group
+  matchDriver: (groupId: string) =>
+    api.post(`/api/v1/passenger/pakyawan/groups/${groupId}/match-driver/`),
+
+  // Start group ride
+  startGroup: (groupId: string) =>
+    api.post(`/api/v1/passenger/pakyawan/groups/${groupId}/start/`),
+
+  // Complete group ride
+  completeGroup: (groupId: string) =>
+    api.post(`/api/v1/passenger/pakyawan/groups/${groupId}/complete/`),
+};
+```
+
+---
+
+### Step 5.6: Pakyawan Group Frontend UI
+
+**File**: `frontend/src/components/pakyawan/PakyawanGroupCard.tsx` (new file)
+
+Card component showing:
+- Group direction (origin → destination)
+- Available seats (max_seats - matched_seats)
+- Group status (Forming, Matched, Ongoing, Completed)
+- Estimated fare share per passenger
+- "Join Group" button (if seats available)
+
+**File**: `frontend/src/components/pakyawan/PakyawanGroupList.tsx` (new file)
+
+List of available pakyawan groups that a passenger can join.
+
+**File**: `frontend/src/pages/passenger/PakyawanPage.tsx` (new page)
+
+Main Pakyawan page with:
+- "Create Group" form (direction, max seats)
+- Available groups list
+- Join group flow
+- Fare share calculator
+
+**File**: `frontend/src/pages/driver/PakyawanDashboardPage.tsx` (new page)
+
+Driver view of available pakyawan groups to match with.
+
+**File**: `frontend/src/App.tsx` — Add routes
+
+```tsx
+<Route path="/passenger/pakyawan" element={<PakyawanPage />} />
+<Route path="/driver/pakyawan" element={<PakyawanDashboardPage />} />
+```
+
+---
+
+### Step 5.7: Fare Splitting UI
+
+**File**: `frontend/src/components/pakyawan/FareShareBreakdown.tsx` (new file)
+
+Component showing:
+- Total fare
+- Number of passengers
+- Per-passenger share amount
+- Payment status per passenger (paid/unpaid)
+
+**File**: `frontend/src/components/pakyawan/FareShareList.tsx` (new file)
+
+List of fare shares with passenger names and payment status.
+
+---
+
+## Testing Implementation Steps
+
+### Step 5.8: Pakyawan Group Matching Tests
+
+**File**: `backend/rides/tests.py` — Add test classes:
+
+```python
+class PakyawanGroupMatchingTest(TestCase):
+    def test_match_pakyawan_group_compatible_rides()
+    def test_match_pakyawan_group_different_modes_rejected()
+    def test_match_pakyawan_group_insufficient_rides()
+    def test_match_pakyawan_group_no_available_drivers()
+    def test_match_pakyawan_group_max_size_cap()
+
+class PakyawanGroupViewSetTest(TestCase):
+    def test_list_available_groups()
+    def test_create_group()
+    def test_join_group()
+    def test_join_full_group_rejected()
+    def test_driver_match_group()
+    def test_start_group()
+    def test_complete_group()
+
+class FareShareTest(TestCase):
+    def test_create_fare_share()
+    def test_split_fare_calculation()
+    def test_mark_fare_share_paid()
+```
+
+### Step 5.9: Pakyawan Frontend Component Tests
+
+```typescript
+// PakyawanGroupCard.test.tsx
+// PakyawanGroupList.test.tsx
+// FareShareBreakdown.test.tsx
+```
+
+### Step 5.10: Pakyawan E2E Tests
+
+**File**: `frontend/e2e/pakyawan-share-ride.spec.ts`
+
+```typescript
+test('passenger creates pakyawan group and another passenger joins', async ({ page }) => {
+  // Login as passenger 1
+  // Create pakyawan group from a ride
+  // Login as passenger 2
+  // Join the pakyawan group
+  // Verify fare split
+});
+```
+
+---
+
+## API Testing with curl
+
+### Create Pakyawan Group
+```bash
+curl -X POST http://localhost:8000/api/v1/passenger/pakyawan/groups/ \
+  -H "Authorization: Bearer TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "ride_id": "ride-uuid-here",
+    "direction": "Manila → Quezon City",
+    "max_seats": 4
+  }'
+```
+
+### Join Pakyawan Group
+```bash
+curl -X POST http://localhost:8000/api/v1/passenger/pakyawan/groups/{group_id}/join/ \
+  -H "Authorization: Bearer TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "group_id": "group-uuid-here",
+    "ride_id": "ride-uuid-here"
+  }'
+```
+
+### List Available Groups
+```bash
+curl -X GET http://localhost:8000/api/v1/passenger/pakyawan/groups/ \
+  -H "Authorization: Bearer TOKEN"
+```
+
+### Driver Match to Group
+```bash
+curl -X POST http://localhost:8000/api/v1/passenger/pakyawan/groups/{group_id}/match-driver/ \
+  -H "Authorization: Bearer DRIVER_TOKEN"
+```
+
+---
+
+## Deployment Checklist
+
+- [ ] PakyawanGroup and FareShare migrations applied
+- [ ] PakyawanGroupViewSet registered in URLs
+- [ ] Driver `accepts_pakyawan` flag functional
+- [ ] RideMode `is_shared` flag set for shared modes (jeepney, UV Express)
+- [ ] Frontend Pakyawan page integrated into navigation
+- [ ] Fare splitting calculations tested with various passenger counts
+- [ ] Group status transitions tested (FORMING → MATCHED → ONGOING → COMPLETED)
+- [ ] Concurrent join requests handled (race conditions on matched_seats)
+
+---
+
+## Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| `Group is full` when joining | matched_seats >= max_seats; check another group or create new one |
+| `Ride mode does not support shared rides` | Ensure RideMode.is_shared=True for the selected mode |
+| `Driver does not accept pakyawan rides` | Driver profile must have accepts_pakyawan=True |
+| `Fare share calculation incorrect` | Verify calculate_pakyawan_share() divides total by matched_seats correctly |
+| `Group status not updating` | Check that group_status field is being saved after each transition |
+
+---
+
+## Pending Steps & Next Steps
+
+### Feature #5 Steps Status
+
+| Step | Description | Status |
+|------|-------------|--------|
+| 5.1 | Pakyawan Group Matching Service | ⏳ Ready to implement |
+| 5.2 | Pakyawan Group Views (ViewSet) | ⏳ Ready to implement |
+| 5.3 | Pakyawan Group URLs | ⏳ Ready to implement |
+| 5.4 | Database Migrations | ✅ Complete (models exist) |
+| 5.5 | Pakyawan Group Service (frontend) | ⏳ Ready to implement |
+| 5.6 | Pakyawan Group Frontend UI | ⏳ Ready to implement |
+| 5.7 | Fare Splitting UI | ⏳ Ready to implement |
+| 5.8 | Pakyawan Group Matching Tests | ⏳ Ready to implement |
+| 5.9 | Pakyawan Frontend Component Tests | ⏳ Ready to implement |
+| 5.10 | Pakyawan E2E Tests | ⏳ Ready to implement |
+
+### Next: Feature #6 — Payment & Wallet
+- Digital wallet (GCash/Maya integration)
+- Payment processing for completed rides
+- FareShare payment linking
+
+### Next: Feature #7 — Bagyo Mode & Surge Pricing
+- Surge period management
+- LGU advisory integration
+- Dynamic fare multipliers
+
+---
+
+*See PROJECT_PLAN.md for full project overview and Feature #6+ details.*

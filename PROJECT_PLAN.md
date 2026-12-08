@@ -323,18 +323,27 @@ git push origin feature/1-auth
 
 ## Next Steps
 
-**Feature #1 (Core Infrastructure & Authentication) and Feature #2 (Driver Onboarding & Accreditation) are complete.**
+**Features #1–#4 are complete and verified:**
 
-All Feature #2 items are implemented and verified:
-- [x] Driver registration flow
-- [x] Vehicle registration
-- [x] LGU accreditation workflow
-- [x] Badge display (driver name, LGU info, verification URL)
+- [x] Feature #1: Core Infrastructure & Authentication
+- [x] Feature #2: Driver Onboarding & Accreditation
+- [x] Feature #3: Ride Booking & Matching
+- [x] Feature #4: Trip Execution & Tracking (WebSocket, SOS Bantay, RideTrackingMap)
 
-**Next: Feature #3: Ride Booking & Matching**
+**Next: Feature #5 — Pakyawan Share-Ride**
 
-1. Location/geocoding using OpenStreetMap/Nominatim (primary) with Google Maps as optional future scale-up
-2. Ride mode selection (tricycle, jeepney, UV Express, habal-habal, e-trike, car)
-3. Fare estimation
-4. Driver matching algorithm
-5. Booking confirmation
+1. Group matching algorithm (`match_pakyawan_group` in `backend/core/services.py`)
+2. Fare splitting (FareShare model + FareShareSerializer already exist)
+3. Group status management (FORMING → MATCHED → ONGOING → COMPLETED → CANCELLED)
+
+See `docs/steps/feature-05-pakyawan-share-ride.md` for the detailed step-by-step implementation plan.
+
+### Future: Feature #6 — Payment & Wallet
+- Digital wallet (GCash/Maya integration)
+- Payment processing for completed rides
+- FareShare payment linking
+
+### Future: Feature #7 — Bagyo Mode & Surge Pricing
+- Surge period management
+- LGU advisory integration
+- Dynamic fare multipliers
