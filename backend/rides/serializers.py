@@ -197,6 +197,7 @@ class RideSerializer(serializers.ModelSerializer):
 
     passenger_name = serializers.CharField(source='passenger.full_name', read_only=True)
     driver_name = serializers.CharField(source='driver.full_name', read_only=True, default=None)
+    cancelled_by_name = serializers.CharField(source='cancelled_by.full_name', read_only=True, default=None)
     mode = RideModeSerializer(read_only=True)
     pickup_location = LocationSerializer(read_only=True)
     dropoff_location = LocationSerializer(read_only=True)
@@ -211,6 +212,7 @@ class RideSerializer(serializers.ModelSerializer):
             'passenger_name',
             'driver',
             'driver_name',
+            'cancelled_by_name',
             'vehicle',
             'mode',
             'pickup_location',
@@ -337,7 +339,7 @@ class RideCancelSerializer(serializers.Serializer):
     """Serializer for cancelling a ride."""
 
     reason = serializers.ChoiceField(
-        choices=['changed_mind', 'driver_not_found', 'emergency', 'weather', 'other'],
+        choices=['changed_mind', 'driver_cancelled', 'driver_not_found', 'emergency', 'weather', 'other'],
         required=False,
         default='other'
     )

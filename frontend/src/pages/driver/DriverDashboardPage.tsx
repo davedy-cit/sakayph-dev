@@ -44,6 +44,9 @@ export const DriverDashboardPage: React.FC = () => {
   // Track declined ride IDs to prevent them from reappearing in the polling loop
   const declinedRideIdsRef = useRef<Set<string>>(new Set());
 
+  // Active ride state
+  const [activeRide, setActiveRide] = useState<Ride | null>(null);
+
   // Load profile on mount
   const loadProfile = useCallback(async () => {
     try {
@@ -73,9 +76,22 @@ export const DriverDashboardPage: React.FC = () => {
     }
   }, [showToast, navigate]);
 
+  // Load active ride if driver has one (MATCHED or ONGOING)
+  const loadActiveRide = useCallback(async () => {
+    try {
+      const response = await rideApi.listActiveRides();
+      const rides = response.rides || [];
+      setActiveRide(rides.length > 0 ? rides[0] : null);
+    } catch (error) {
+      // Silently ignore — driver may not have an active ride
+      setActiveRide(null);
+    }
+  }, []);
+
   useEffect(() => {
     loadProfile();
-  }, [loadProfile]);
+    loadActiveRide();
+  }, [loadProfile, loadActiveRide]);
 
   // Poll for ride requests when driver is online
   useEffect(() => {
@@ -140,6 +156,7 @@ export const DriverDashboardPage: React.FC = () => {
       setIsOnline(true);
       showToast({ type: 'success', title: 'You are now online' });
       loadProfile();
+      loadActiveRide();
     } catch (error: any) {
       const errorMessage = error.response?.data?.error?.message
         || error.response?.data?.error
@@ -548,6 +565,41 @@ export const DriverDashboardPage: React.FC = () => {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Active Ride */}
+            {activeRide && (
+              <Card>
+                <CardHeader title="Active Ride" />
+                <CardContent>
+                  <div className="space-y-3">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Ride ID</span>
+                      <span className="font-medium font-mono truncate">{activeRide.id}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Status</span>
+                      <Badge variant="primary">{activeRide.status.replace('_', ' ')}</Badge>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Passenger</span>
+                      <span className="font-medium">{activeRide.passenger_name || 'Passenger'}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Fare</span>
+                      <span className="font-medium">₱{parseFloat(activeRide.fare_estimate || '0').toFixed(2)}</span>
+                    </div>
+                  </div>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    fullWidth
+                    onClick={() => navigate(`/driver/rides/${activeRide.id}`)}
+                  >
+                    View Active Ride
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
           </div>
         </div>
       </main>

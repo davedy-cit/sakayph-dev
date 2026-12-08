@@ -12,11 +12,11 @@ urlpatterns = [
     path('requests/<uuid:ride_id>/decline/', DriverRideViewSet.as_view({'post': 'decline'}), name='driver-decline-ride'),
 
     # Active rides
-    path('rides/', DriverRideViewSet.as_view({'get': 'list_active'}), name='driver-active-rides'),
-    path('rides/<uuid:ride_id>/', DriverRideViewSet.as_view({'get': 'retrieve'}), name='driver-ride-detail'),
-    path('rides/<uuid:ride_id>/start/', DriverRideViewSet.as_view({'post': 'start'}), name='driver-start-ride'),
-    path('rides/<uuid:ride_id>/end/', DriverRideViewSet.as_view({'post': 'end'}), name='driver-end-ride'),
-    path('rides/<uuid:ride_id>/cancel/', DriverRideViewSet.as_view({'post': 'cancel'}), name='driver-cancel-ride'),
+    path('', DriverRideViewSet.as_view({'get': 'list_active'}), name='driver-active-rides'),
+    path('<uuid:ride_id>/', DriverRideViewSet.as_view({'get': 'retrieve'}), name='driver-ride-detail'),
+    path('<uuid:ride_id>/start/', DriverRideViewSet.as_view({'post': 'start'}), name='driver-start-ride'),
+    path('<uuid:ride_id>/end/', DriverRideViewSet.as_view({'post': 'end'}), name='driver-end-ride'),
+    path('<uuid:ride_id>/cancel/', DriverRideViewSet.as_view({'post': 'cancel'}), name='driver-cancel-ride'),
 
     # Earnings
     path('earnings/', DriverEarningsViewSet.as_view({'get': 'summary'}), name='driver-earnings-summary'),

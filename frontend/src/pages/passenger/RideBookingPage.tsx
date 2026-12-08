@@ -487,6 +487,7 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
                 handleBookRide(e);
               }}
               disabled={!isFormValid || isBooking}
+              type="button"
               leftIcon={<ChevronRight className="w-4 h-4" />}
             >
               Book Ride - ₱{estimate ? parseFloat(estimate.total_fare).toFixed(2) : '0.00'}

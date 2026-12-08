@@ -59,7 +59,11 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
   useEffect(() => {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
-    const ws = new WebSocket(`${protocol}//${host}/ws/ride/${rideId}/`);
+    const token = localStorage.getItem('access_token');
+    const wsUrl = token
+      ? `${protocol}//${host}/ws/ride/${rideId}/?token=${token}`
+      : `${protocol}//${host}/ws/ride/${rideId}/`;
+    const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 
     ws.onopen = () => {
@@ -121,13 +125,12 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
     }
   }, [driverPos, bearing]);
 
-  // Update driver marker position and bearing
+  // Update driver marker position (bearing stored for future rotated-marker support)
   useEffect(() => {
     if (driverPos && driverMarkerRef.current) {
       driverMarkerRef.current.setLatLng(driverPos);
-      driverMarkerRef.current.setRotationAngle(bearing);
     }
-  }, [driverPos, bearing]);
+  }, [driverPos]);
 
   // Determine map center
   const center = driverPos ?? passengerPosition ?? dropoffPosition ?? DEFAULT_CENTER;
@@ -153,8 +156,8 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
         />
 
         {/* Driver marker with bearing */}
-        {driverPos && driverMarkerRef.current && (
-          <Marker position={driverPos} icon={driverMarkerRef.current.options.icon}>
+        {driverPos && (
+          <Marker position={driverPos} icon={MAP_ICONS.driver}>
             <Popup>Driver</Popup>
           </Marker>
         )}

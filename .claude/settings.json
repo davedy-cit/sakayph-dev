@@ -29,7 +29,9 @@
       "Bash(curl -s http://localhost:5173/)",
       "Bash(curl -s http://localhost:5174/)",
       "Bash(python manage.py makemigrations drivers --name remove_badge_number_unique)",
-      "Bash(node e2e/standalone-test.js)"
+      "Bash(node e2e/standalone-test.js)",
+      "WebFetch(domain:localhost)",
+      "Bash(python manage.py runserver 127.0.0.1:8000)"
     ]
   }
 }

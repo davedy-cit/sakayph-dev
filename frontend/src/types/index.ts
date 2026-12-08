@@ -607,6 +607,8 @@ export interface Ride {
   cancellation_reason?: string;
   cancellation_fee: string;
   refund_amount: string;
+  cancelled_by_name?: string;
+  cancelled_at?: string;
   passenger_notes: string;
   driver_notes: string;
   legs: RideLeg[];
@@ -627,7 +629,7 @@ export interface RideCreateRequest {
 }
 
 export interface RideCancelRequest {
-  reason?: 'changed_mind' | 'driver_not_found' | 'emergency' | 'weather' | 'other';
+  reason?: 'changed_mind' | 'driver_cancelled' | 'driver_not_found' | 'emergency' | 'weather' | 'other';
   notes?: string;
 }
 

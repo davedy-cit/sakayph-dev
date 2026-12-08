@@ -74,7 +74,52 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
 
   useEffect(() => {
     loadRide();
-  }, [loadRide]);
+
+    // WebSocket connection for real-time ride status updates
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = window.location.host;
+    const token = localStorage.getItem('access_token');
+    const wsUrl = token
+      ? `${protocol}//${host}/ws/ride/${rideId}/?token=${token}`
+      : `${protocol}//${host}/ws/ride/${rideId}/`;
+    const ws = new WebSocket(wsUrl);
+    let isMounted = true;
+
+    ws.onopen = () => {
+      console.log(`[DriverRideTrackingPage] WebSocket connected: ride ${rideId}`);
+    };
+
+    ws.onmessage = (event) => {
+      if (!isMounted) return;
+      try {
+        const data = JSON.parse(event.data);
+
+        if (data.type === 'status_changed') {
+          console.log(`[DriverRideTrackingPage] Status changed: ${data.status}, reloading ride`);
+          loadRide();
+        }
+
+        if (data.type === 'sos_triggered') {
+          console.warn(`[DriverRideTrackingPage] SOS alert received: ${data.alert_id}`);
+        }
+      } catch (err) {
+        console.error('[DriverRideTrackingPage] Failed to parse WebSocket message:', err);
+      }
+    };
+
+    ws.onclose = () => {
+      console.log(`[DriverRideTrackingPage] WebSocket disconnected: ride ${rideId}`);
+    };
+
+    ws.onerror = (err) => {
+      console.error('[DriverRideTrackingPage] WebSocket error:', err);
+    };
+
+    return () => {
+      isMounted = false;
+      ws.close();
+    };
+  }, [loadRide, rideId]);
 
   const handleStartRide = async () => {
     if (!rideId) return;
@@ -82,7 +127,7 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
     try {
       await rideApi.startRide(rideId);
       showToast({ type: 'success', title: 'Ride Started', message: 'Trip is now ongoing.' });
-      loadRide();
+      await loadRide();
     } catch (error: any) {
       const errorMessage = error.response?.data?.error?.message || 'Failed to start ride';
       showToast({ type: 'error', title: 'Start Failed', message: errorMessage });

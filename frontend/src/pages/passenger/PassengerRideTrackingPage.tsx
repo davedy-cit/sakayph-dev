@@ -17,7 +17,7 @@ import { rideApi } from '../../services/rideApi';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
-import { ConfirmModal } from '../../components/ui/Modal';
+import { ConfirmModal, Modal } from '../../components/ui/Modal';
 import { useToast } from '../../contexts/ToastContext';
 import { RideTrackingMap } from '../../components/maps/RideTrackingMap';
 import { SOSButton } from '../../components/safety/SOSButton';
@@ -35,6 +35,7 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
   const [isRating, setIsRating] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [showRatingModal, setShowRatingModal] = useState(false);
+  const [showDriverCancelModal, setShowDriverCancelModal] = useState(false);
   const [rating, setRating] = useState(0);
 
   // Map positions
@@ -58,6 +59,15 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
     try {
       const response = await rideApi.getRide(rideId);
       setRide(response.ride);
+
+      // Check if ride was cancelled by the driver
+      const rideData = response.ride;
+      if (
+        rideData.status === 'cancelled' &&
+        rideData.cancelled_by_name
+      ) {
+        setShowDriverCancelModal(true);
+      }
     } catch (error: any) {
       showToast({ type: 'error', title: 'Failed to load ride' });
     } finally {
@@ -67,7 +77,53 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
 
   useEffect(() => {
     loadRide();
-  }, [loadRide]);
+
+    // WebSocket connection for real-time ride status updates
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = window.location.host;
+    const token = localStorage.getItem('access_token');
+    const wsUrl = token
+      ? `${protocol}//${host}/ws/ride/${rideId}/?token=${token}`
+      : `${protocol}//${host}/ws/ride/${rideId}/`;
+    const ws = new WebSocket(wsUrl);
+    let isMounted = true;
+
+    ws.onopen = () => {
+      console.log(`[PassengerRideTrackingPage] WebSocket connected: ride ${rideId}`);
+    };
+
+    ws.onmessage = (event) => {
+      if (!isMounted) return;
+      try {
+        const data = JSON.parse(event.data);
+
+        if (data.type === 'status_changed') {
+          console.log(`[PassengerRideTrackingPage] Status changed: ${data.status}, reloading ride`);
+          loadRide();
+        }
+
+        if (data.type === 'sos_triggered') {
+          console.warn(`[PassengerRideTrackingPage] SOS alert received: ${data.alert_id}`);
+          showToast({ type: 'error', title: 'Emergency Alert', message: 'The driver has triggered an SOS alert.' });
+        }
+      } catch (err) {
+        console.error('[PassengerRideTrackingPage] Failed to parse WebSocket message:', err);
+      }
+    };
+
+    ws.onclose = () => {
+      console.log(`[PassengerRideTrackingPage] WebSocket disconnected: ride ${rideId}`);
+    };
+
+    ws.onerror = (err) => {
+      console.error('[PassengerRideTrackingPage] WebSocket error:', err);
+    };
+
+    return () => {
+      isMounted = false;
+      ws.close();
+    };
+  }, [loadRide, rideId, showToast]);
 
   const handleCancelRide = async () => {
     if (!rideId) return;
@@ -82,6 +138,11 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
     } finally {
       setIsCancelling(false);
     }
+  };
+
+  const handleDriverCancelModalClose = () => {
+    setShowDriverCancelModal(false);
+    navigate('/passenger/book');
   };
 
   const handleSubmitRating = async () => {
@@ -111,7 +172,7 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
     );
   }
 
-  if (!ride) {
+  if (!ride || !ride.status) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
@@ -327,6 +388,28 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
         confirmText="Submit"
         cancelText="Edit Rating"
       />
+
+      {/* Driver Cancellation Modal */}
+      <Modal
+        isOpen={showDriverCancelModal}
+        onClose={handleDriverCancelModalClose}
+        title="Ride Cancelled by Driver"
+        description="Your ride has been cancelled by the driver. You will be redirected to the booking page."
+        size="sm"
+        showCloseButton={false}
+        closeOnOverlayClick={false}
+        closeOnEscape={false}
+      >
+        <div className="flex justify-center pt-4">
+          <Button
+            variant="primary"
+            onClick={handleDriverCancelModalClose}
+            className="w-auto"
+          >
+            OK
+          </Button>
+        </div>
+      </Modal>
     </div>
 );
 };

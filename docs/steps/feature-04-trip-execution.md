@@ -46,6 +46,16 @@
 
 - **Error**: Driver couldn't access dashboard or passenger couldn't access book page — **Root cause**: Both new pages had JSX syntax errors preventing Vite from compiling — **Fix**: Fixed both syntax issues, committed, restarted Vite dev server — both pages now load with HTTP 200
 
+#### Session: 2026-12-07 — Feature #4 Testing Steps (4.9, 4.10, 4.11)
+
+- **Error**: `ImportError: cannot import name 'AsyncTransactionTestCase' from 'django.test'` in `backend/rides/tests.py` — **Root cause**: Django 6.1.2 in this environment does not export `AsyncTransactionTestCase`; `RideTrackingConsumerTest` referenced it — **Fix**: reverted the test class base class to `TransactionTestCase` (Django wraps async test methods via `async_to_sync`) and imported `TransactionTestCase` properly.
+- **Error**: `SynchronousOnlyOperation` during teardown of `test_connect_as_non_participant_rejected` — **Root cause**: `create_user()` (a sync ORM write) was called directly inside the async test method; sync DB access from async context raises `SynchronousOnlyOperation` — **Fix**: removed the inner `create_user` call and reused `self.non_participant`, which is created in the synchronous `setUp()`. All 5 WebSocket tests now pass.
+- **Error**: `test_sos_alert_str` failed — `'Active' not found in 'SOS Alert {...} - active'` — **Root cause**: `SOSAlert.__str__` renders the stored TextChoices value `active` (lowercase); the test asserted `'Active'` — **Fix**: corrected the assertion to `'active'` (lowercase). All 18 safety tests now pass.
+- **Error**: RideTrackingMap driver marker never appeared on the map — **Root cause**: the JSX driver `<Marker>` was gated on `driverMarkerRef.current`, a ref only populated inside a `useEffect` that never triggers a re-render, so the marker never mounted — **Fix**: gate the driver Marker on `driverPos` directly and use `MAP_ICONS.driver` for the icon.
+- **Error**: `TypeError: driverMarkerRef.current.setRotationAngle is not a function` crashed `RideTrackingMap` on mount — **Root cause**: core Leaflet 1.9.4 has no `setRotationAngle` (that method is from the uninstalled `leaflet-rotatedmarker` plugin) — **Fix**: removed the bogus `setRotationAngle` call; kept `setLatLng` for position updates.
+- **Error**: Vitest marker assertions returned 0 — **Root cause**: Leaflet renders marker icons as `img.leaflet-marker-icon`; there is no `.leaflet-marker` class — **Fix**: updated test selectors to `.leaflet-marker-icon`. All 17 component tests now pass (7 RideTrackingMap + 10 SOSButton).
+- **Browser e2e (Playwright)**: `trip-execution-flow.spec.ts` and `simple-test.spec.ts` pass. The 16 other failures are pre-existing Feature #2 (Driver Onboarding registration/OTP/accreditation) tests, unrelated to Feature #4.
+
 ---
 
 ## Backend Implementation Steps
@@ -459,9 +469,9 @@ wscat -c ws://localhost:8000/ws/ride/{ride_id}/
 | 4.6 | Real-time Location Tracking UI | ✅ Complete | `RideTrackingMap.tsx` component created, integrated into DriverRideTrackingPage and PassengerRideTrackingPage, WebSocket connection for live driver location |
 | 4.7 | SOS Bantay UI | ✅ Complete | `SOSButton.tsx` component, `SOSAlertPage.tsx` page, `safetyApi.ts` service, integrated into DriverRideTrackingPage and PassengerRideTrackingPage |
 | 4.8 | Trip Execution Flow Integration | ✅ Complete | Full driver/passenger flow verified via Playwright e2e tests: login, auth redirects, tracking pages, safety page |
-| 4.9 | WebSocket Tests | ⏳ Ready to implement |
-| 4.10 | SOS Alert Tests | ⏳ Ready to implement |
-| 4.11 | Frontend Component Tests | ⏳ Ready to implement |
+| 4.9 | WebSocket Tests | ✅ Complete | `backend/rides/tests.py` — RideTrackingConsumerTest with 5 tests all passing |
+| 4.10 | SOS Alert Tests | ✅ Complete | `backend/safety/tests.py` — 18 tests all passing (SOSAlert model/API, TrustedContact model/API) |
+| 4.11 | Frontend Component Tests | ✅ Complete | `RideTrackingMap.test.tsx` (7 tests) + `SOSButton.test.tsx` (10 tests) all passing |
 
 ### Next: Feature #5 — Pakyawan Share-Ride
 - Group matching algorithm

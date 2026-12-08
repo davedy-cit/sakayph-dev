@@ -17,14 +17,16 @@ Following SOLID principles and ACID compliance patterns.
 """
 import uuid
 from decimal import Decimal
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
+from channels.testing import WebsocketCommunicator
 
 from accounts.models import User, Passenger, Driver
 from rides.models import RideMode, Location, Ride, RideLeg
+from rides.consumers import RideTrackingConsumer
 from core.services import FareCalculatorService, OSRMDriverMatchingService
 from core.services import ServiceRegistry
 from core.osm_services import maps_service
@@ -44,6 +46,7 @@ def create_user(phone='+639123456789', full_name='Test User', role='passenger', 
 
 def create_driver_user(phone='+639123456780', full_name='Test Driver', password='testpass123'):
     """Helper to create a test driver user."""
+    from drivers.models import Vehicle
     user = create_user(phone=phone, full_name=full_name, role='driver', password=password)
     Driver.objects.create(
         id=user,
@@ -56,6 +59,18 @@ def create_driver_user(phone='+639123456780', full_name='Test Driver', password=
         total_trips=10,
         preferred_modes=['tricycle', 'jeepney'],
         accepts_pakyawan=True,
+    )
+    Vehicle.objects.create(
+        driver=user,
+        plate_number=f'TEST-{uuid.uuid4().hex[:8].upper()}',
+        vehicle_type='tricycle',
+        brand='Test Brand',
+        model='Test Model',
+        color='Black',
+        year=2024,
+        seat_capacity=3,
+        status='active',
+        is_primary=True,
     )
     return user
 
@@ -635,6 +650,40 @@ class RideBookingApiTests(TestCase):
         self.assertEqual(ride.status, Ride.RideStatus.MATCHED)
         self.assertEqual(ride.driver, self.driver_user)
 
+    def test_driver_accept_ride_vehicle_type_mismatch(self):
+        """Test driver accepting a ride with mismatched vehicle type."""
+        # Create a car ride mode
+        car_mode = RideMode.objects.create(
+            mode_code='car',
+            mode_name='Car',
+            base_fare=Decimal('100.00'),
+            per_km_rate=Decimal('25.00'),
+            seat_capacity=4,
+            is_shared=False,
+            booking_fee=Decimal('20.00'),
+            is_active=True,
+            display_order=2,
+        )
+        self.authenticate_driver()
+        passenger_user = create_user(phone='+639123456782', full_name='Passenger 3', role='passenger')
+        ride = Ride.objects.create(
+            passenger=passenger_user,
+            mode=car_mode,  # Ride requests a car
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        url = reverse('driver-accept-ride', kwargs={'ride_id': ride.id})
+        # Driver's vehicle is tricycle, ride requests car → mismatch
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('vehicle type', response.data['error'].lower())
+        # Ride should still be REQUESTED
+        ride.refresh_from_db()
+        self.assertEqual(ride.status, Ride.RideStatus.REQUESTED)
+        self.assertIsNone(ride.driver)
+
     def test_driver_decline_ride(self):
         """Test driver declining a ride request."""
         self.authenticate_driver()
@@ -763,3 +812,179 @@ class ServiceRegistryTests(TestCase):
         ServiceRegistry.clear()
         with self.assertRaises(ValueError):
             ServiceRegistry.get(FareCalculatorService)
+
+
+class RideTrackingConsumerTest(TransactionTestCase):
+    """WebSocket tests for RideTrackingConsumer."""
+
+    def setUp(self):
+        self.passenger_user = create_user(
+            phone='+639123456789', full_name='Test Passenger', role='passenger'
+        )
+        self.driver_user = create_driver_user(
+            phone='+639123456780', full_name='Test Driver'
+        )
+        self.non_participant = create_user(
+            phone='+639123456790', full_name='Stranger', role='passenger'
+        )
+        self.mode = RideMode.objects.create(
+            mode_code='tricycle',
+            mode_name='Tricycle',
+            base_fare=Decimal('40.00'),
+            per_km_rate=Decimal('15.00'),
+            seat_capacity=3,
+            is_shared=False,
+            booking_fee=Decimal('10.00'),
+            is_active=True,
+            display_order=1,
+        )
+        self.pickup_location = Location.objects.create(
+            street='Pickup St', barangay='Brgy 1', city='Manila', province='Metro Manila',
+            latitude=Decimal('14.5995'), longitude=Decimal('120.9842'),
+            formatted_address='Pickup St, Brgy 1, Manila, Metro Manila',
+        )
+        self.dropoff_location = Location.objects.create(
+            street='Dropoff St', barangay='Brgy 2', city='Quezon City', province='Metro Manila',
+            latitude=Decimal('14.6200'), longitude=Decimal('121.0100'),
+            formatted_address='Dropoff St, Brgy 2, Quezon City, Metro Manila',
+        )
+        self.ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+            driver=self.driver_user,
+        )
+
+    async def test_connect_as_participant(self):
+        """Test that a ride participant can connect."""
+        communicator = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{self.ride.id}/'
+        )
+        communicator.scope['url_route'] = {'kwargs': {'ride_id': str(self.ride.id)}}
+        communicator.scope['user'] = self.passenger_user
+        connected, _ = await communicator.connect()
+        self.assertTrue(connected)
+        await communicator.receive_json_from()  # connection_established
+        await communicator.disconnect()
+
+    async def test_connect_as_non_participant_rejected(self):
+        """Test that a non-participant cannot connect."""
+        communicator = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{self.ride.id}/'
+        )
+        communicator.scope['url_route'] = {'kwargs': {'ride_id': str(self.ride.id)}}
+        communicator.scope['user'] = self.non_participant
+        connected, _ = await communicator.connect()
+        self.assertFalse(connected)
+
+    async def test_driver_location_broadcast(self):
+        """Test that driver location updates are broadcast to all participants."""
+        passenger_comm = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{self.ride.id}/'
+        )
+        passenger_comm.scope['url_route'] = {'kwargs': {'ride_id': str(self.ride.id)}}
+        passenger_comm.scope['user'] = self.passenger_user
+        await passenger_comm.connect()
+        await passenger_comm.receive_json_from()  # connection_established
+
+        driver_comm = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{self.ride.id}/'
+        )
+        driver_comm.scope['url_route'] = {'kwargs': {'ride_id': str(self.ride.id)}}
+        driver_comm.scope['user'] = self.driver_user
+        await driver_comm.connect()
+        await driver_comm.receive_json_from()  # connection_established
+
+        await driver_comm.send_json_to({
+            'type': 'driver_location',
+            'lat': 14.5995,
+            'lng': 120.9842,
+            'bearing': 90,
+        })
+
+        response = await passenger_comm.receive_json_from()
+        self.assertEqual(response['type'], 'driver_location')
+        self.assertEqual(response['lat'], 14.5995)
+        self.assertEqual(response['lng'], 120.9842)
+        self.assertEqual(response['bearing'], 90)
+
+        await passenger_comm.disconnect()
+        await driver_comm.disconnect()
+
+    async def test_status_changed_broadcast(self):
+        """Test that status changes are broadcast to all participants."""
+        passenger_comm = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{self.ride.id}/'
+        )
+        passenger_comm.scope['url_route'] = {'kwargs': {'ride_id': str(self.ride.id)}}
+        passenger_comm.scope['user'] = self.passenger_user
+        await passenger_comm.connect()
+        await passenger_comm.receive_json_from()  # connection_established
+
+        driver_comm = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{self.ride.id}/'
+        )
+        driver_comm.scope['url_route'] = {'kwargs': {'ride_id': str(self.ride.id)}}
+        driver_comm.scope['user'] = self.driver_user
+        await driver_comm.connect()
+        await driver_comm.receive_json_from()  # connection_established
+
+        await driver_comm.send_json_to({
+            'type': 'status_changed',
+            'status': 'ongoing',
+        })
+
+        passenger_response = await passenger_comm.receive_json_from()
+        self.assertEqual(passenger_response['type'], 'status_changed')
+        self.assertEqual(passenger_response['status'], 'ongoing')
+
+        driver_response = await driver_comm.receive_json_from()
+        self.assertEqual(driver_response['type'], 'status_changed')
+
+        await passenger_comm.disconnect()
+        await driver_comm.disconnect()
+
+    async def test_sos_triggered_broadcast(self):
+        """Test that SOS alerts are broadcast to all participants."""
+        passenger_comm = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{self.ride.id}/'
+        )
+        passenger_comm.scope['url_route'] = {'kwargs': {'ride_id': str(self.ride.id)}}
+        passenger_comm.scope['user'] = self.passenger_user
+        await passenger_comm.connect()
+        await passenger_comm.receive_json_from()  # connection_established
+
+        driver_comm = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{self.ride.id}/'
+        )
+        driver_comm.scope['url_route'] = {'kwargs': {'ride_id': str(self.ride.id)}}
+        driver_comm.scope['user'] = self.driver_user
+        await driver_comm.connect()
+        await driver_comm.receive_json_from()  # connection_established
+
+        await driver_comm.send_json_to({
+            'type': 'sos_triggered',
+            'alert_id': str(uuid.uuid4()),
+            'lat': 14.5995,
+            'lng': 120.9842,
+        })
+
+        passenger_response = await passenger_comm.receive_json_from()
+        self.assertEqual(passenger_response['type'], 'sos_triggered')
+
+        driver_response = await driver_comm.receive_json_from()
+        self.assertEqual(driver_response['type'], 'sos_triggered')
+
+        await passenger_comm.disconnect()
+        await driver_comm.disconnect()

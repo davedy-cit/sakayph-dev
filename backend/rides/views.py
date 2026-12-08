@@ -9,6 +9,8 @@ from rest_framework import viewsets, status, generics
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from channels.layers import get_channel_layer
+from asgiref.sync import async_to_sync
 
 from .models import Ride, RideLeg, RideMode, Location, PakyawanGroup
 from .serializers import (
@@ -221,10 +223,13 @@ class PassengerRideViewSet(viewsets.GenericViewSet):
     def retrieve(self, request, ride_id=None):
         """Get ride details."""
         try:
-            ride = Ride.objects.get(id=ride_id, passenger=request.user)
+            ride = Ride.objects.select_related('passenger', 'mode', 'pickup_location', 'dropoff_location').get(
+                id=ride_id, passenger=request.user
+            )
         except Ride.DoesNotExist:
             raise RideNotFoundError()
-        return Response({'ride': {}})  # TODO: serialize
+        serializer = RideSerializer(ride)
+        return Response({'ride': serializer.data})
 
     def cancel(self, request, ride_id=None):
         """Cancel a ride (passenger cancels)."""
@@ -253,6 +258,18 @@ class PassengerRideViewSet(viewsets.GenericViewSet):
                 ride.cancellation_reason = data.get('reason', 'passenger_cancelled')
                 ride.passenger_notes = data.get('notes', '')
                 ride.save(update_fields=['status', 'cancellation_reason', 'passenger_notes', 'updated_at'])
+
+                # Broadcast status change to all ride participants via WebSocket
+                channel_layer = get_channel_layer()
+                async_to_sync(channel_layer.group_send)(
+                    f'ride_{ride.id}',
+                    {
+                        'type': 'ride.status_changed',
+                        'ride_id': str(ride.id),
+                        'status': ride.status,
+                        'timestamp': timezone.now().isoformat(),
+                    }
+                )
 
                 return Response({
                     'message': 'Ride cancelled.',
@@ -427,6 +444,19 @@ class DriverRideViewSet(viewsets.GenericViewSet):
                 else:
                     vehicle = Vehicle.objects.filter(driver=driver, status='active', is_primary=True).first()
 
+                # Validate vehicle type matches ride mode
+                if vehicle and vehicle.vehicle_type != ride.mode.mode_code:
+                    return Response(
+                        {
+                            'error': (
+                                f'Vehicle type ({vehicle.get_vehicle_type_display()}) does not match '
+                                f'ride mode ({ride.mode.mode_name}). '
+                                f'Please select a {ride.mode.mode_name} vehicle.'
+                            )
+                        },
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
                 ride.driver = driver
                 ride.vehicle = vehicle
                 ride.status = Ride.RideStatus.MATCHED
@@ -440,6 +470,18 @@ class DriverRideViewSet(viewsets.GenericViewSet):
                 )
 
                 self.log_driver_action('accept_ride', str(driver.pk), str(ride.id))
+
+                # Broadcast status change to all ride participants via WebSocket
+                channel_layer = get_channel_layer()
+                async_to_sync(channel_layer.group_send)(
+                    f'ride_{ride.id}',
+                    {
+                        'type': 'ride.status_changed',
+                        'ride_id': str(ride.id),
+                        'status': ride.status,
+                        'timestamp': timezone.now().isoformat(),
+                    }
+                )
 
                 ride_serializer = RideSerializer(ride)
                 return Response({
@@ -541,6 +583,18 @@ class DriverRideViewSet(viewsets.GenericViewSet):
 
                 self.log_driver_action('start_ride', str(driver.pk), str(ride.id))
 
+                # Broadcast status change to all ride participants via WebSocket
+                channel_layer = get_channel_layer()
+                async_to_sync(channel_layer.group_send)(
+                    f'ride_{ride.id}',
+                    {
+                        'type': 'ride.status_changed',
+                        'ride_id': str(ride.id),
+                        'status': ride.status,
+                        'timestamp': timezone.now().isoformat(),
+                    }
+                )
+
                 ride_serializer = RideSerializer(ride)
                 return Response({
                     'message': 'Ride started.',
@@ -590,6 +644,18 @@ class DriverRideViewSet(viewsets.GenericViewSet):
 
                 self.log_driver_action('end_ride', str(driver.pk), str(ride.id))
 
+                # Broadcast status change to all ride participants via WebSocket
+                channel_layer = get_channel_layer()
+                async_to_sync(channel_layer.group_send)(
+                    f'ride_{ride.id}',
+                    {
+                        'type': 'ride.status_changed',
+                        'ride_id': str(ride.id),
+                        'status': ride.status,
+                        'timestamp': timezone.now().isoformat(),
+                    }
+                )
+
                 ride_serializer = RideSerializer(ride)
                 return Response({
                     'message': 'Ride completed.',
@@ -634,9 +700,26 @@ class DriverRideViewSet(viewsets.GenericViewSet):
                 ride.status = Ride.RideStatus.CANCELLED
                 ride.cancellation_reason = data.get('reason', 'driver_cancelled')
                 ride.driver_notes = data.get('notes', '')
-                ride.save(update_fields=['status', 'cancellation_reason', 'driver_notes', 'updated_at'])
+                ride.cancelled_by = driver
+                ride.cancelled_at = timezone.now()
+                ride.save(update_fields=['status', 'cancellation_reason', 'driver_notes', 'cancelled_by', 'cancelled_at', 'updated_at'])
 
                 self.log_driver_action('cancel_ride', str(driver.pk), str(ride.id))
+
+                # Broadcast status change to all ride participants via WebSocket
+                channel_layer = get_channel_layer()
+                async_to_sync(channel_layer.group_send)(
+                    f'ride_{ride.id}',
+                    {
+                        'type': 'ride.status_changed',
+                        'ride_id': str(ride.id),
+                        'status': ride.status,
+                        'cancelled_by': str(ride.cancelled_by.id) if ride.cancelled_by else None,
+                        'cancelled_by_name': ride.cancelled_by.full_name if ride.cancelled_by else None,
+                        'cancellation_reason': ride.cancellation_reason,
+                        'timestamp': timezone.now().isoformat(),
+                    }
+                )
 
                 return Response({
                     'message': 'Ride cancelled.',

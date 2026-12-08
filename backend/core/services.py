@@ -475,6 +475,16 @@ class OSRMDriverMatchingService(BaseService, IDriverMatchingService):
             if preferred_modes and ride_mode not in preferred_modes:
                 continue
 
+            # Check if driver has an active vehicle whose type matches the ride mode
+            from drivers.models import Vehicle
+            matching_vehicle = Vehicle.objects.filter(
+                driver=driver.id,
+                status='active',
+                vehicle_type=ride_mode,
+            ).first()
+            if not matching_vehicle:
+                continue
+
             nearby.append({
                 'driver_id': str(driver.pk),
                 'vehicle_id': None,
