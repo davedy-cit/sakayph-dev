@@ -1,0 +1,84 @@
+// Pakyawan Share-Ride API Service - Feature #5: Pakyawan Group Management
+//
+// Follows the same patterns as rideApi, safetyApi in api.ts.
+// All endpoints are under /api/v1/ (baseURL configured in api.ts).
+
+import type {
+  PakyawanGroup,
+  FareShare,
+  CreatePakyawanGroupRequest,
+  JoinPakyawanGroupRequest,
+} from '../types';
+import api from './api';
+
+// ==================== PAKYAWAN SHARE-RIDE API ====================
+
+export const pakyawanApi = {
+  // ----- Passenger: Group Management -----
+
+  // List available pakyawan groups (forming status with available seats)
+  listGroups: async (): Promise<PakyawanGroup[]> => {
+    const response = await api.get('/passenger/pakyawan/groups/');
+    return response.data;
+  },
+
+  // Create a new pakyawan group from a ride
+  createGroup: async (data: CreatePakyawanGroupRequest): Promise<PakyawanGroup> => {
+    const response = await api.post('/passenger/pakyawan/groups/', data);
+    return response.data;
+  },
+
+  // Get pakyawan group details with fare shares
+  getGroup: async (groupId: string): Promise<PakyawanGroup> => {
+    const response = await api.get(`/passenger/pakyawan/groups/${groupId}/`);
+    return response.data;
+  },
+
+  // Join an existing pakyawan group as a passenger
+  joinGroup: async (data: JoinPakyawanGroupRequest): Promise<{
+    message: string;
+    group: PakyawanGroup;
+    share_amount: string;
+  }> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${data.group_id}/join/`,
+      { group_id: data.group_id, ride_id: data.ride_id }
+    );
+    return response.data;
+  },
+
+  // Driver matches to a pakyawan group (accepts all rides in group)
+  matchDriver: async (groupId: string): Promise<{
+    message: string;
+    group: PakyawanGroup;
+  }> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/match-driver/`
+    );
+    return response.data;
+  },
+
+  // Start the pakyawan group ride (all legs ongoing)
+  startGroup: async (groupId: string): Promise<{
+    message: string;
+    group: PakyawanGroup;
+  }> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/start/`
+    );
+    return response.data;
+  },
+
+  // Complete the pakyawan group ride
+  completeGroup: async (groupId: string): Promise<{
+    message: string;
+    group: PakyawanGroup;
+  }> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/complete/`
+    );
+    return response.data;
+  },
+};
+
+export default pakyawanApi;

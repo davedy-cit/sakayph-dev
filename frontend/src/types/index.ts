@@ -703,6 +703,44 @@ export interface SOSAlertResolveResponse {
   status: string;
 }
 
+// ==================== PAKYAWAN SHARE-RIDE TYPES ====================
+
+export type PakyawanGroupStatus = 'forming' | 'matched' | 'ongoing' | 'completed' | 'cancelled';
+
+export interface PakyawanGroup {
+  id: string;
+  ride: string;
+  direction: string;
+  max_seats: number;
+  matched_seats: number;
+  group_status: PakyawanGroupStatus;
+  group_status_display: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FareShare {
+  id: string;
+  passenger: string;
+  passenger_name: string;
+  group: string;
+  passenger_count: number;
+  share_amount: string;
+  is_paid: boolean;
+  paid_at: string | null;
+}
+
+export interface CreatePakyawanGroupRequest {
+  ride_id: string;
+  direction: string;
+  max_seats?: number;
+}
+
+export interface JoinPakyawanGroupRequest {
+  group_id: string;
+  ride_id: string;
+}
+
 // ==================== UI STATE ====================
 
 export interface Toast {

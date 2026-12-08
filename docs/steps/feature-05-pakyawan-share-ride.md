@@ -18,11 +18,12 @@
 | `match_pakyawan_group()` | ❌ Not started | `backend/core/services.py` — TODO stub, returns None |
 | Pakyawan Group Views | ✅ Complete | `backend/rides/views.py` — PakyawanGroupViewSet with list, retrieve, join, create_group, match_driver, start, complete |
 | Pakyawan Group URLs | ✅ Complete | `backend/rides/urls/passenger.py` and `backend/rides/urls/driver.py` — routes registered |
+| Pakyawan Frontend Service | ✅ Complete | `frontend/src/services/pakyawanApi.ts` — listGroups, createGroup, getGroup, joinGroup, matchDriver, startGroup, completeGroup |
 | Pakyawan Frontend UI | ❌ Not started | No React components/pages |
 | Pakyawan Group Tests | ✅ Complete | `backend/rides/tests.py` — PakyawanGroupViewSetTests (9 tests) + PakyawanGroupMatchingTest (6 tests) |
 | Pakyawan Frontend Tests | ❌ Not started | No Vitest/Playwright tests |
 
-**Commits**: `a95aad9` (step 5.1), `04fa170` (step 5.2)
+**Commits**: `a95aad9` (step 5.1), `04fa170` (step 5.2), `798e45a` (docs steps 5.3-5.4 update)
 
 **Dependencies**:
 - Feature #1 (Authentication) — required for passenger/driver identity
@@ -38,6 +39,7 @@
 
 - **2026-12-08**: Implemented Step 5.1 `match_pakyawan_group()` in `backend/core/services.py` (OSRMDriverMatchingService). Added `PakyawanGroupMatchingTest` class to `backend/rides/tests.py` with 6 test cases covering: compatible rides matching, different modes rejection, insufficient rides rejection, no available drivers rejection, max group size cap, and geographic proximity rejection. All 48 rides tests pass (42 pre-existing + 6 new). No errors encountered during implementation.
 - **2026-12-08**: Implemented Step 5.2 `PakyawanGroupViewSet` in `backend/rides/views.py` with list, retrieve, join, create_group, match_driver, start, and complete actions. Added routes to `backend/rides/urls/passenger.py` and `backend/rides/urls/driver.py`. Added `PakyawanGroupViewSetTests` class to `backend/rides/tests.py` with 9 test cases covering: list, retrieve, create group, non-shared mode rejection, join group, join full group, match driver, start group, and complete group. All 57 rides tests pass (48 pre-existing + 9 new). Fixed bug: `join` action was `detail=False` but URL included `<uuid:pk>/` — changed to `detail=True` and use `pk` from URL kwargs.
+- **2026-12-08**: Implemented Step 5.5 `pakyawanApi` frontend service in `frontend/src/services/pakyawanApi.ts`. Added PakyawanGroup, FareShare, CreatePakyawanGroupRequest, and JoinPakyawanGroupRequest types to `frontend/src/types/index.ts`. Wrote `frontend/src/services/pakyawanApi.test.ts` with 19 test cases covering all 7 service methods (listGroups, createGroup, getGroup, joinGroup, matchDriver, startGroup, completeGroup) including success, error, and edge cases. All 19 new tests pass; all 46 existing frontend tests continue to pass. TypeScript type check passes with no errors. No errors encountered during implementation.
 
 ---
 
@@ -606,7 +608,7 @@ curl -X POST http://localhost:8000/api/v1/passenger/pakyawan/groups/{group_id}/m
 | 5.2 | Pakyawan Group Views (ViewSet) | ✅ Completed |
 | 5.3 | Pakyawan Group URLs | ✅ Completed |
 | 5.4 | Database Migrations | ✅ Complete |
-| 5.5 | Pakyawan Group Service (frontend) | ⏳ Ready to implement |
+| 5.5 | Pakyawan Group Service (frontend) | ✅ Complete |
 | 5.6 | Pakyawan Group Frontend UI | ⏳ Ready to implement |
 | 5.7 | Fare Splitting UI | ⏳ Ready to implement |
 | 5.8 | Pakyawan Group Matching Tests | ✅ Complete |
