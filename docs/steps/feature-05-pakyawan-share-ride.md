@@ -19,11 +19,11 @@
 | Pakyawan Group Views | ✅ Complete | `backend/rides/views.py` — PakyawanGroupViewSet with list, retrieve, join, create_group, match_driver, start, complete |
 | Pakyawan Group URLs | ✅ Complete | `backend/rides/urls/passenger.py` and `backend/rides/urls/driver.py` — routes registered |
 | Pakyawan Frontend Service | ✅ Complete | `frontend/src/services/pakyawanApi.ts` — listGroups, createGroup, getGroup, joinGroup, matchDriver, startGroup, completeGroup |
-| Pakyawan Frontend UI | ❌ Not started | No React components/pages |
+| Pakyawan Frontend UI | ✅ Complete | `frontend/src/components/pakyawan/PakyawanGroupCard.tsx`, `PakyawanGroupList.tsx`, `frontend/src/pages/passenger/PakyawanPage.tsx`, `frontend/src/pages/driver/PakyawanDashboardPage.tsx`, routes in `frontend/src/App.tsx` |
 | Pakyawan Group Tests | ✅ Complete | `backend/rides/tests.py` — PakyawanGroupViewSetTests (9 tests) + PakyawanGroupMatchingTest (6 tests) |
-| Pakyawan Frontend Tests | ❌ Not started | No Vitest/Playwright tests |
+| Pakyawan Frontend Tests | ✅ Complete | `PakyawanGroupCard.test.tsx` (9 tests), `PakyawanGroupList.test.tsx` (5 tests), `PakyawanPage.test.tsx` (6 tests), `PakyawanDashboardPage.test.tsx` (6 tests), `pakyawanApi.test.ts` (19 tests) |
 
-**Commits**: `a95aad9` (step 5.1), `04fa170` (step 5.2), `798e45a` (docs steps 5.3-5.4 update)
+**Commits**: `a95aad9` (step 5.1), `04fa170` (step 5.2), `798e45a` (docs steps 5.3-5.4 update), `395e31b` (step 5.5 frontend service), `56afd52` (step 5.6 frontend UI)
 
 **Dependencies**:
 - Feature #1 (Authentication) — required for passenger/driver identity
@@ -40,6 +40,15 @@
 - **2026-12-08**: Implemented Step 5.1 `match_pakyawan_group()` in `backend/core/services.py` (OSRMDriverMatchingService). Added `PakyawanGroupMatchingTest` class to `backend/rides/tests.py` with 6 test cases covering: compatible rides matching, different modes rejection, insufficient rides rejection, no available drivers rejection, max group size cap, and geographic proximity rejection. All 48 rides tests pass (42 pre-existing + 6 new). No errors encountered during implementation.
 - **2026-12-08**: Implemented Step 5.2 `PakyawanGroupViewSet` in `backend/rides/views.py` with list, retrieve, join, create_group, match_driver, start, and complete actions. Added routes to `backend/rides/urls/passenger.py` and `backend/rides/urls/driver.py`. Added `PakyawanGroupViewSetTests` class to `backend/rides/tests.py` with 9 test cases covering: list, retrieve, create group, non-shared mode rejection, join group, join full group, match driver, start group, and complete group. All 57 rides tests pass (48 pre-existing + 9 new). Fixed bug: `join` action was `detail=False` but URL included `<uuid:pk>/` — changed to `detail=True` and use `pk` from URL kwargs.
 - **2026-12-08**: Implemented Step 5.5 `pakyawanApi` frontend service in `frontend/src/services/pakyawanApi.ts`. Added PakyawanGroup, FareShare, CreatePakyawanGroupRequest, and JoinPakyawanGroupRequest types to `frontend/src/types/index.ts`. Wrote `frontend/src/services/pakyawanApi.test.ts` with 19 test cases covering all 7 service methods (listGroups, createGroup, getGroup, joinGroup, matchDriver, startGroup, completeGroup) including success, error, and edge cases. All 19 new tests pass; all 46 existing frontend tests continue to pass. TypeScript type check passes with no errors. No errors encountered during implementation.
+- **2026-12-08**: Implemented Step 5.6 Pakyawan Group Frontend UI. Created `PakyawanGroupCard.tsx` (group info card with join button), `PakyawanGroupList.tsx` (list with loading/empty states), `PakyawanPage.tsx` (passenger create group form + groups list), `PakyawanDashboardPage.tsx` (driver match driver view). Added routes `/passenger/pakyawan` and `/driver/pakyawan` in `frontend/src/App.tsx`. Wrote Vitest tests: `PakyawanGroupCard.test.tsx` (9 tests), `PakyawanGroupList.test.tsx` (5 tests), `PakyawanPage.test.tsx` (6 tests), `PakyawanDashboardPage.test.tsx` (6 tests). All 73 frontend tests pass; TypeScript type check passes with no errors.
+
+**Errors & Fixes during Step 5.6**:
+- `PakyawanGroupCard.tsx`: `interface PakyawanGroupCardProps` needed to be `export interface PakyawanGroupCardProps` so the test could import the type.
+- `PakyawanDashboardPage.tsx`: `showToast('error', 'message')` and `showToast('success', 'message')` used two-arg signature. Correct signature is `showToast({ type: 'error', title: 'message' })` (single object argument). Fixed all 3 occurrences (2 error + 1 success).
+- `PakyawanGroupCard.test.tsx`: Test "disables join button when group is not forming" expected button text "Join Group" but when group_status='matched', button renders "Group Full". Fixed to expect "Group Full". Test "shows creating state when disabled and seats available" expected button text "Join Group" but when disabled=true, button renders "Joining...". Fixed to expect "Joining...".
+- `PakyawanPage.test.tsx`: `screen.getByLabelText(/Ride ID/i)` failed because plain `<label>` elements without `htmlFor` aren't associated with inputs by `getByLabelText`. Changed to `screen.getByPlaceholderText(/Enter ride ID/i)` and `screen.getByPlaceholderText(/e\.g\./i)`. Added `await waitFor` for async state updates after `renderPage()`.
+- `PakyawanDashboardPage.test.tsx`: Same async timing issue - added `await waitFor` before checking for group content that loads after `listGroups` resolves.
+
 
 ---
 
@@ -609,10 +618,10 @@ curl -X POST http://localhost:8000/api/v1/passenger/pakyawan/groups/{group_id}/m
 | 5.3 | Pakyawan Group URLs | ✅ Completed |
 | 5.4 | Database Migrations | ✅ Complete |
 | 5.5 | Pakyawan Group Service (frontend) | ✅ Complete |
-| 5.6 | Pakyawan Group Frontend UI | ⏳ Ready to implement |
+| 5.6 | Pakyawan Group Frontend UI | ✅ Completed |
 | 5.7 | Fare Splitting UI | ⏳ Ready to implement |
 | 5.8 | Pakyawan Group Matching Tests | ✅ Complete |
-| 5.9 | Pakyawan Frontend Component Tests | ⏳ Ready to implement |
+| 5.9 | Pakyawan Frontend Component Tests | ✅ Completed |
 | 5.10 | Pakyawan E2E Tests | ⏳ Ready to implement |
 
 ### Next: Feature #6 — Payment & Wallet
