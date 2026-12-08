@@ -25,7 +25,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from channels.testing import WebsocketCommunicator
 
 from accounts.models import User, Passenger, Driver
-from rides.models import RideMode, Location, Ride, RideLeg
+from rides.models import RideMode, Location, Ride, RideLeg, PakyawanGroup
 from rides.consumers import RideTrackingConsumer
 from core.services import FareCalculatorService, OSRMDriverMatchingService
 from core.services import ServiceRegistry
@@ -483,6 +483,175 @@ class OSRMDriverMatchingServiceTests(TestCase):
         result = self.service.match_driver(ride_id=str(ride.id), search_radius_km=5.0)
         self.assertIsNotNone(result)
         self.assertEqual(result.driver_id, str(self.driver_user.pk))
+
+
+class PakyawanGroupMatchingTest(TestCase):
+    """Tests for OSRMDriverMatchingService.match_pakyawan_group share-ride matching."""
+
+    def setUp(self):
+        self.service = OSRMDriverMatchingService()
+        self.driver_user = create_driver_user(
+            phone='+639123456780',
+            full_name='Test Driver',
+        )
+        self.driver_user.driver_profile.is_online = True
+        self.driver_user.driver_profile.accreditation_status = Driver.AccreditationStatus.VERIFIED
+        self.driver_user.driver_profile.current_latitude = Decimal('14.5995')
+        self.driver_user.driver_profile.current_longitude = Decimal('120.9842')
+        self.driver_user.driver_profile.preferred_modes = ['tricycle', 'jeepney']
+        self.driver_user.driver_profile.accepts_pakyawan = True
+        self.driver_user.driver_profile.save()
+
+        self.shared_mode = RideMode.objects.create(
+            mode_code='jeepney', mode_name='Jeepney',
+            base_fare=Decimal('40.00'), per_km_rate=Decimal('15.00'),
+            seat_capacity=12, is_shared=True, booking_fee=Decimal('10.00'),
+            is_active=True, display_order=2,
+        )
+
+        self.pickup_location = Location.objects.create(
+            street='Pickup St', barangay='Brgy 1', city='Manila', province='Metro Manila',
+            latitude=Decimal('14.5995'), longitude=Decimal('120.9842'),
+            formatted_address='Pickup St, Brgy 1, Manila, Metro Manila',
+        )
+        self.dropoff_location = Location.objects.create(
+            street='Dropoff St', barangay='Brgy 2', city='Quezon City', province='Metro Manila',
+            latitude=Decimal('14.6200'), longitude=Decimal('121.0100'),
+            formatted_address='Dropoff St, Brgy 2, Quezon City, Metro Manila',
+        )
+
+    def _create_requested_ride(self, passenger_user, mode, pickup_location, dropoff_location, fare=Decimal('100.00')):
+        return Ride.objects.create(
+            passenger=passenger_user,
+            mode=mode,
+            pickup_location=pickup_location,
+            dropoff_location=dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=fare,
+        )
+
+    def test_match_pakyawan_group_compatible_rides(self):
+        """Test matching two compatible ride requests into a Pakyawan group."""
+        p1 = create_user(phone='+639123456781', full_name='Passenger 1', role='passenger')
+        p2 = create_user(phone='+639123456782', full_name='Passenger 2', role='passenger')
+
+        ride1 = self._create_requested_ride(p1, self.shared_mode, self.pickup_location, self.dropoff_location)
+        ride2 = self._create_requested_ride(p2, self.shared_mode, self.pickup_location, self.dropoff_location)
+
+        result = self.service.match_pakyawan_group(
+            ride_requests=[str(ride1.id), str(ride2.id)],
+            max_group_size=4,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertIn('group_id', result)
+        self.assertEqual(result['matched_seats'], 1)
+        self.assertEqual(result['max_seats'], 2)
+        self.assertEqual(result['group_status'], PakyawanGroup.GroupStatus.FORMING)
+        self.assertEqual(len(result['ride_ids']), 2)
+        self.assertIn(str(ride1.id), result['ride_ids'])
+        self.assertIn(str(ride2.id), result['ride_ids'])
+        self.assertIsNotNone(result['estimated_share_fare'])
+
+        # Verify PakyawanGroup record was created
+        group = PakyawanGroup.objects.get(id=result['group_id'])
+        self.assertEqual(group.direction, 'Manila → Quezon City')
+        self.assertEqual(group.max_seats, 2)
+        self.assertEqual(group.matched_seats, 1)
+        self.assertEqual(group.group_status, PakyawanGroup.GroupStatus.FORMING)
+
+    def test_match_pakyawan_group_different_modes_rejected(self):
+        """Test that rides with different modes are rejected."""
+        shared_mode2 = RideMode.objects.create(
+            mode_code='uv_express', mode_name='UV Express',
+            base_fare=Decimal('100.00'), per_km_rate=Decimal('25.00'),
+            seat_capacity=18, is_shared=True, booking_fee=Decimal('20.00'),
+            is_active=True, display_order=3,
+        )
+        p1 = create_user(phone='+639123456781', full_name='Passenger 1', role='passenger')
+        p2 = create_user(phone='+639123456782', full_name='Passenger 2', role='passenger')
+
+        ride1 = self._create_requested_ride(p1, self.shared_mode, self.pickup_location, self.dropoff_location)
+        ride2 = self._create_requested_ride(p2, shared_mode2, self.pickup_location, self.dropoff_location)
+
+        result = self.service.match_pakyawan_group(
+            ride_requests=[str(ride1.id), str(ride2.id)],
+        )
+
+        self.assertIsNone(result)
+
+    def test_match_pakyawan_group_insufficient_rides(self):
+        """Test that fewer than 2 ride requests returns None."""
+        result = self.service.match_pakyawan_group(ride_requests=[])
+        self.assertIsNone(result)
+
+        result = self.service.match_pakyawan_group(ride_requests=['00000000-0000-0000-0000-000000000000'])
+        self.assertIsNone(result)
+
+    def test_match_pakyawan_group_no_available_drivers(self):
+        """Test that no available pakyawan driver returns None."""
+        p1 = create_user(phone='+639123456781', full_name='Passenger 1', role='passenger')
+        p2 = create_user(phone='+639123456782', full_name='Passenger 2', role='passenger')
+
+        ride1 = self._create_requested_ride(p1, self.shared_mode, self.pickup_location, self.dropoff_location)
+        ride2 = self._create_requested_ride(p2, self.shared_mode, self.pickup_location, self.dropoff_location)
+
+        # Driver does not accept pakyawan
+        self.driver_user.driver_profile.accepts_pakyawan = False
+        self.driver_user.driver_profile.save()
+
+        result = self.service.match_pakyawan_group(
+            ride_requests=[str(ride1.id), str(ride2.id)],
+        )
+
+        self.assertIsNone(result)
+
+    def test_match_pakyawan_group_max_size_cap(self):
+        """Test that group size is capped at max_group_size."""
+        passengers = []
+        for i in range(5):
+            p = create_user(phone=f'+63912345679{i}', full_name=f'Passenger {i}', role='passenger')
+            passengers.append(p)
+
+        rides = []
+        for p in passengers:
+            ride = self._create_requested_ride(p, self.shared_mode, self.pickup_location, self.dropoff_location)
+            rides.append(ride)
+
+        result = self.service.match_pakyawan_group(
+            ride_requests=[str(r.id) for r in rides],
+            max_group_size=3,
+        )
+
+        self.assertIsNotNone(result)
+        self.assertEqual(result['max_seats'], 3)
+        self.assertEqual(len(result['ride_ids']), 3)
+
+    def test_match_pakyawan_group_geographic_proximity(self):
+        """Test that rides too far apart are excluded (beyond 3km radius)."""
+        p1 = create_user(phone='+639123456781', full_name='Passenger 1', role='passenger')
+        p2 = create_user(phone='+639123456782', full_name='Passenger 2', role='passenger')
+
+        ride1 = self._create_requested_ride(p1, self.shared_mode, self.pickup_location, self.dropoff_location)
+
+        # Far away pickup (~6km from base)
+        far_pickup = Location.objects.create(
+            street='Far St', barangay='Brgy X', city='Makati', province='Metro Manila',
+            latitude=Decimal('14.5547'), longitude=Decimal('121.0244'),
+            formatted_address='Far St, Brgy X, Makati, Metro Manila',
+        )
+        far_dropoff = Location.objects.create(
+            street='Far Drop', barangay='Brgy Y', city='Taguig', province='Metro Manila',
+            latitude=Decimal('14.5173'), longitude=Decimal('121.0520'),
+            formatted_address='Far Drop, Brgy Y, Taguig, Metro Manila',
+        )
+        ride2 = self._create_requested_ride(p2, self.shared_mode, far_pickup, far_dropoff)
+
+        result = self.service.match_pakyawan_group(
+            ride_requests=[str(ride1.id), str(ride2.id)],
+        )
+
+        self.assertIsNone(result)
 
 
 class RideBookingApiTests(TestCase):

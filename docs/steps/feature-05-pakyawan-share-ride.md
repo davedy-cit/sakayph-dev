@@ -36,7 +36,7 @@
 
 ### Feature #5 Development Errors & Fixes
 
-_(No errors yet — Feature #5 not started)_
+- **2026-12-08**: Implemented Step 5.1 `match_pakyawan_group()` in `backend/core/services.py` (OSRMDriverMatchingService). Added `PakyawanGroupMatchingTest` class to `backend/rides/tests.py` with 6 test cases covering: compatible rides matching, different modes rejection, insufficient rides rejection, no available drivers rejection, max group size cap, and geographic proximity rejection. All 48 rides tests pass (42 pre-existing + 6 new). No errors encountered during implementation.
 
 ---
 
@@ -597,7 +597,7 @@ curl -X POST http://localhost:8000/api/v1/passenger/pakyawan/groups/{group_id}/m
 
 | Step | Description | Status |
 |------|-------------|--------|
-| 5.1 | Pakyawan Group Matching Service | ⏳ Ready to implement |
+| 5.1 | Pakyawan Group Matching Service | ✅ Completed |
 | 5.2 | Pakyawan Group Views (ViewSet) | ⏳ Ready to implement |
 | 5.3 | Pakyawan Group URLs | ⏳ Ready to implement |
 | 5.4 | Database Migrations | ✅ Complete (models exist) |

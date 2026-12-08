@@ -565,9 +565,108 @@ class OSRMDriverMatchingService(BaseService, IDriverMatchingService):
         ride_requests: List[str],
         max_group_size: int = 4
     ) -> Optional[Dict[str, Any]]:
-        """Match multiple ride requests into a Pakyawan group."""
-        # TODO: Implement Pakyawan group matching (Feature #5)
-        return None
+        """Match multiple ride requests into a Pakyawan group.
+
+        Algorithm:
+        1. Filter rides that are REQUESTED status, is_shared mode, same ride mode
+        2. Filter by geographic proximity (pickup within 3km radius of first ride)
+        3. Find available drivers (accepts_pakyawan=True, preferred_modes match)
+        4. Create PakyawanGroup record for the primary ride
+        5. Return group info with estimated fare share per passenger
+        """
+        # Lazy import to avoid circular import
+        from rides.models import Ride, PakyawanGroup
+        from accounts.models import Driver
+
+        if len(ride_requests) < 2:
+            return None
+
+        # Fetch candidate rides
+        rides = Ride.objects.filter(
+            id__in=ride_requests,
+            status=Ride.RideStatus.REQUESTED,
+            mode__is_shared=True,
+        ).select_related('passenger', 'mode', 'pickup_location', 'dropoff_location')
+
+        if len(rides) < 2:
+            return None
+
+        # Check all rides use the same mode
+        mode_codes = {str(r.mode.mode_code) for r in rides}
+        if len(mode_codes) > 1:
+            return None
+
+        mode_code = mode_codes.pop()
+
+        # Check geographic proximity — all pickups within radius of first ride
+        base_ride = rides[0]
+        base_pickup = base_ride.pickup_location
+        if not base_pickup:
+            return None
+
+        compatible_rides = [base_ride]
+        for ride in rides[1:]:
+            if not ride.pickup_location:
+                continue
+            dist = base_pickup.distance_to(ride.pickup_location)
+            if dist <= 3.0:  # 3km radius for pakyawan grouping
+                compatible_rides.append(ride)
+
+        if len(compatible_rides) < 2:
+            return None
+
+        # Cap at max_group_size
+        grouped_rides = compatible_rides[:max_group_size]
+
+        # Find available drivers who accept pakyawan and match the mode
+        available_drivers = Driver.objects.filter(
+            is_online=True,
+            accreditation_status='verified',
+            accepts_pakyawan=True,
+        ).filter(
+            preferred_modes__contains=[mode_code]
+        )
+
+        if not available_drivers.exists():
+            return None
+
+        # Create PakyawanGroup
+        dropoff_city = base_ride.dropoff_location.city if base_ride.dropoff_location else ''
+        direction = f"{base_pickup.city} → {dropoff_city}".strip(' →') if dropoff_city else base_pickup.city
+        group = PakyawanGroup.objects.create(
+            ride=base_ride,
+            direction=direction,
+            max_seats=min(len(grouped_rides), 4),
+            matched_seats=1,  # Primary passenger
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+
+        # Calculate estimated fare share
+        total_fare = sum(float(r.fare_estimate) for r in grouped_rides)
+        estimated_share = FareCalculatorService().calculate_pakyawan_share(
+            Decimal(str(total_fare)),
+            len(grouped_rides)
+        )
+
+        self.log_action(
+            'match_pakyawan_group',
+            details={
+                'group_id': str(group.id),
+                'ride_ids': [str(r.id) for r in grouped_rides],
+                'matched_seats': group.matched_seats,
+                'max_seats': group.max_seats,
+            }
+        )
+
+        return {
+            'group_id': str(group.id),
+            'direction': direction,
+            'max_seats': group.max_seats,
+            'matched_seats': group.matched_seats,
+            'group_status': group.group_status,
+            'ride_ids': [str(r.id) for r in grouped_rides],
+            'estimated_share_fare': str(estimated_share),
+        }
 
 
 # ==================== Service Registry (for Dependency Injection) ====================
