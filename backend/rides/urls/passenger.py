@@ -4,7 +4,8 @@ Passenger ride endpoints.
 from django.urls import path
 from rides.views import (
     PassengerRideViewSet, PassengerBookingViewSet,
-    PassengerTrackingViewSet, PassengerHistoryViewSet
+    PassengerTrackingViewSet, PassengerHistoryViewSet,
+    PakyawanGroupViewSet
 )
 
 urlpatterns = [
@@ -24,6 +25,14 @@ urlpatterns = [
     path('rides/<uuid:ride_id>/track/', PassengerTrackingViewSet.as_view({'get': 'track'}), name='passenger-track-ride'),
     path('rides/<uuid:ride_id>/share/', PassengerTrackingViewSet.as_view({'post': 'share_trip'}), name='passenger-share-trip'),
     path('rides/<uuid:ride_id>/sos/', PassengerTrackingViewSet.as_view({'post': 'trigger_sos'}), name='passenger-trigger-sos'),
+
+    # Pakyawan share-ride
+    path('pakyawan/groups/', PakyawanGroupViewSet.as_view({'get': 'list', 'post': 'create_group'}), name='passenger-pakyawan-groups'),
+    path('pakyawan/groups/<uuid:pk>/', PakyawanGroupViewSet.as_view({'get': 'retrieve'}), name='passenger-pakyawan-group-detail'),
+    path('pakyawan/groups/<uuid:pk>/join/', PakyawanGroupViewSet.as_view({'post': 'join'}), name='passenger-pakyawan-join'),
+    path('pakyawan/groups/<uuid:pk>/match-driver/', PakyawanGroupViewSet.as_view({'post': 'match_driver'}), name='passenger-pakyawan-match-driver'),
+    path('pakyawan/groups/<uuid:pk>/start/', PakyawanGroupViewSet.as_view({'post': 'start'}), name='passenger-pakyawan-start'),
+    path('pakyawan/groups/<uuid:pk>/complete/', PakyawanGroupViewSet.as_view({'post': 'complete'}), name='passenger-pakyawan-complete'),
 
     # History
     path('history/', PassengerHistoryViewSet.as_view({'get': 'list'}), name='passenger-history'),

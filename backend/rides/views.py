@@ -4,7 +4,8 @@ Views for rides app - split into passenger, driver, and general modules.
 import uuid
 from decimal import Decimal
 from django.utils import timezone
-from django.db import transaction
+from django.db import models, transaction
+from django.shortcuts import get_object_or_404
 from rest_framework import viewsets, status, generics
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
@@ -12,11 +13,12 @@ from rest_framework.response import Response
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 
-from .models import Ride, RideLeg, RideMode, Location, PakyawanGroup
+from .models import Ride, RideLeg, RideMode, Location, PakyawanGroup, FareShare
 from .serializers import (
     RideCreateSerializer, RideSerializer, RideListSerializer,
     FareEstimateSerializer, RideModeSerializer, LocationSerializer,
     RideCancelSerializer, RideRateSerializer, RideAcceptSerializer,
+    PakyawanGroupSerializer, FareShareSerializer,
 )
 from accounts.models import User, Passenger, Driver
 from core.permissions import IsPassenger, IsDriver, IsAccreditedDriver, IsRideParticipant, IsRidePassenger, IsRideDriver
@@ -803,3 +805,180 @@ class RideLegViewSet(viewsets.GenericViewSet):
     def retrieve(self, request, ride_id=None, leg_no=None):
         """Get leg details."""
         return Response({'leg': {}})
+
+
+# ==================== Pakyawan Group Views ====================
+
+class PakyawanGroupViewSet(viewsets.GenericViewSet):
+    """ViewSet for Pakyawan share-ride group management."""
+    queryset = PakyawanGroup.objects.all()
+    serializer_class = PakyawanGroupSerializer
+    permission_classes = [IsAuthenticated]
+
+    def list(self, request):
+        """List available pakyawan groups (forming status with open seats)."""
+        groups = PakyawanGroup.objects.filter(
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+            matched_seats__lt=models.F('max_seats'),
+        )
+        serializer = self.get_serializer(groups, many=True)
+        return Response(serializer.data)
+
+    def retrieve(self, request, pk=None):
+        """Get pakyawan group details."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        serializer = self.get_serializer(group)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'])
+    def join(self, request, pk=None):
+        """Join an existing pakyawan group as a passenger."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        ride_id = request.data.get('ride_id')
+
+        ride = get_object_or_404(Ride, id=ride_id, passenger=request.user)
+
+        if group.group_status != PakyawanGroup.GroupStatus.FORMING:
+            return Response(
+                {'error': 'Group is not accepting new members.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not group.add_passenger(request.user):
+            return Response(
+                {'error': 'Group is full.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Calculate fare share
+        total_fare = ride.fare_estimate
+        share_amount = group.split_fare(total_fare)
+
+        FareShare.objects.create(
+            passenger=request.user,
+            group=group,
+            passenger_count=1,
+            share_amount=share_amount,
+            is_paid=False,
+        )
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Joined pakyawan group.',
+            'group': serializer.data,
+            'share_amount': str(share_amount),
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['post'])
+    def create_group(self, request):
+        """Create a new pakyawan group from a ride."""
+        ride_id = request.data.get('ride_id')
+        direction = request.data.get('direction')
+        max_seats = int(request.data.get('max_seats', 4))
+
+        ride = get_object_or_404(Ride, id=ride_id, passenger=request.user)
+
+        if not ride.mode.is_shared:
+            return Response(
+                {'error': 'Ride mode does not support shared rides.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Check if ride already has a pakyawan group
+        try:
+            if ride.pakyawan_group:
+                return Response(
+                    {'error': 'Ride already belongs to a pakyawan group.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+        except PakyawanGroup.DoesNotExist:
+            pass
+
+        group = PakyawanGroup.objects.create(
+            ride=ride,
+            direction=direction,
+            max_seats=max_seats,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+
+        FareShare.objects.create(
+            passenger=request.user,
+            group=group,
+            passenger_count=1,
+            share_amount=ride.fare_estimate,
+            is_paid=False,
+        )
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Pakyawan group created.',
+            'group': serializer.data,
+        }, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def match_driver(self, request, pk=None):
+        """Driver matches to a pakyawan group (accepts all rides in group)."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+
+        try:
+            driver = request.user.driver_profile
+        except Driver.DoesNotExist:
+            return Response(
+                {'error': 'Driver profile not found.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not driver.accepts_pakyawan:
+            return Response(
+                {'error': 'Driver does not accept pakyawan rides.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if group.group_status != PakyawanGroup.GroupStatus.FORMING:
+            return Response(
+                {'error': 'Group is not available for matching.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Assign driver to group's primary ride
+        ride = group.ride
+        ride.driver = request.user
+        ride.status = Ride.RideStatus.MATCHED
+        ride.matched_at = timezone.now()
+        ride.save(update_fields=['driver', 'status', 'matched_at'])
+
+        group.group_status = PakyawanGroup.GroupStatus.MATCHED
+        group.save(update_fields=['group_status'])
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Driver matched to pakyawan group.',
+            'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def start(self, request, pk=None):
+        """Start the pakyawan group ride (all legs ongoing)."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        group.group_status = PakyawanGroup.GroupStatus.ONGOING
+        group.save(update_fields=['group_status'])
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Pakyawan group ride started.',
+            'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def complete(self, request, pk=None):
+        """Complete the pakyawan group ride."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        group.group_status = PakyawanGroup.GroupStatus.COMPLETED
+        group.save(update_fields=['group_status'])
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Pakyawan group ride completed.',
+            'group': serializer.data,
+        }, status=status.HTTP_200_OK)

@@ -37,6 +37,7 @@
 ### Feature #5 Development Errors & Fixes
 
 - **2026-12-08**: Implemented Step 5.1 `match_pakyawan_group()` in `backend/core/services.py` (OSRMDriverMatchingService). Added `PakyawanGroupMatchingTest` class to `backend/rides/tests.py` with 6 test cases covering: compatible rides matching, different modes rejection, insufficient rides rejection, no available drivers rejection, max group size cap, and geographic proximity rejection. All 48 rides tests pass (42 pre-existing + 6 new). No errors encountered during implementation.
+- **2026-12-08**: Implemented Step 5.2 `PakyawanGroupViewSet` in `backend/rides/views.py` with list, retrieve, join, create_group, match_driver, start, and complete actions. Added routes to `backend/rides/urls/passenger.py` and `backend/rides/urls/driver.py`. Added `PakyawanGroupViewSetTests` class to `backend/rides/tests.py` with 9 test cases covering: list, retrieve, create group, non-shared mode rejection, join group, join full group, match driver, start group, and complete group. All 57 rides tests pass (48 pre-existing + 9 new). Fixed bug: `join` action was `detail=False` but URL included `<uuid:pk>/` — changed to `detail=True` and use `pk` from URL kwargs.
 
 ---
 
@@ -598,7 +599,7 @@ curl -X POST http://localhost:8000/api/v1/passenger/pakyawan/groups/{group_id}/m
 | Step | Description | Status |
 |------|-------------|--------|
 | 5.1 | Pakyawan Group Matching Service | ✅ Completed |
-| 5.2 | Pakyawan Group Views (ViewSet) | ⏳ Ready to implement |
+| 5.2 | Pakyawan Group Views (ViewSet) | ✅ Completed |
 | 5.3 | Pakyawan Group URLs | ⏳ Ready to implement |
 | 5.4 | Database Migrations | ✅ Complete (models exist) |
 | 5.5 | Pakyawan Group Service (frontend) | ⏳ Ready to implement |

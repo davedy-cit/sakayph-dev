@@ -654,6 +654,248 @@ class PakyawanGroupMatchingTest(TestCase):
         self.assertIsNone(result)
 
 
+class PakyawanGroupViewSetTests(TestCase):
+    """Tests for PakyawanGroupViewSet API endpoints."""
+
+    def setUp(self):
+        self.client = APIClient()
+
+        # Create shared ride mode
+        self.shared_mode = RideMode.objects.create(
+            mode_code='jeepney', mode_name='Jeepney',
+            base_fare=Decimal('40.00'), per_km_rate=Decimal('15.00'),
+            seat_capacity=12, is_shared=True, booking_fee=Decimal('10.00'),
+            is_active=True, display_order=2,
+        )
+
+        # Create locations
+        self.pickup_location = Location.objects.create(
+            street='Pickup St', barangay='Brgy 1', city='Manila', province='Metro Manila',
+            latitude=Decimal('14.5995'), longitude=Decimal('120.9842'),
+            formatted_address='Pickup St, Brgy 1, Manila, Metro Manila',
+        )
+        self.dropoff_location = Location.objects.create(
+            street='Dropoff St', barangay='Brgy 2', city='Quezon City', province='Metro Manila',
+            latitude=Decimal('14.6200'), longitude=Decimal('121.0100'),
+            formatted_address='Dropoff St, Brgy 2, Quezon City, Metro Manila',
+        )
+
+        # Create passengers
+        self.passenger1 = create_user(phone='+639123456781', full_name='Passenger 1', role='passenger')
+        self.passenger2 = create_user(phone='+639123456782', full_name='Passenger 2', role='passenger')
+
+        # Create driver
+        self.driver_user = create_driver_user(
+            phone='+639123456780',
+            full_name='Test Driver',
+        )
+
+        # Create rides
+        self.ride1 = Ride.objects.create(
+            passenger=self.passenger1,
+            mode=self.shared_mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        self.ride2 = Ride.objects.create(
+            passenger=self.passenger2,
+            mode=self.shared_mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+
+    def authenticate(self, user):
+        refresh = RefreshToken.for_user(user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+
+    def test_list_available_groups(self):
+        """Test listing available pakyawan groups."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+
+        self.authenticate(self.passenger1)
+        url = reverse('passenger-pakyawan-groups')
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]['id'], str(group.id))
+
+    def test_retrieve_group(self):
+        """Test retrieving a pakyawan group."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+
+        self.authenticate(self.passenger1)
+        url = reverse('passenger-pakyawan-group-detail', kwargs={'pk': group.id})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['id'], str(group.id))
+        self.assertEqual(response.data['direction'], 'Manila → Quezon City')
+
+    def test_create_group(self):
+        """Test creating a new pakyawan group."""
+        self.authenticate(self.passenger1)
+        url = reverse('passenger-pakyawan-groups')
+        data = {
+            'ride_id': str(self.ride1.id),
+            'direction': 'Manila → Quezon City',
+            'max_seats': 4,
+        }
+        response = self.client.post(url, data, format='json')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['message'], 'Pakyawan group created.')
+        self.assertIn('group', response.data)
+
+        group = PakyawanGroup.objects.get(ride=self.ride1)
+        self.assertEqual(group.direction, 'Manila → Quezon City')
+        self.assertEqual(group.max_seats, 4)
+        self.assertEqual(group.group_status, PakyawanGroup.GroupStatus.FORMING)
+
+    def test_create_group_non_shared_mode(self):
+        """Test creating a group with a non-shared ride mode."""
+        non_shared_mode = RideMode.objects.create(
+            mode_code='tricycle', mode_name='Tricycle',
+            base_fare=Decimal('40.00'), per_km_rate=Decimal('15.00'),
+            seat_capacity=3, is_shared=False, booking_fee=Decimal('10.00'),
+            is_active=True, display_order=1,
+        )
+        ride_non_shared = Ride.objects.create(
+            passenger=self.passenger1,
+            mode=non_shared_mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+
+        self.authenticate(self.passenger1)
+        url = reverse('passenger-pakyawan-groups')
+        data = {
+            'ride_id': str(ride_non_shared.id),
+            'direction': 'Manila → Quezon City',
+        }
+        response = self.client.post(url, data, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('error', response.data)
+
+    def test_join_group(self):
+        """Test joining an existing pakyawan group."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+
+        self.authenticate(self.passenger2)
+        url = reverse('passenger-pakyawan-join', kwargs={'pk': group.id})
+        data = {
+            'ride_id': str(self.ride2.id),
+        }
+        response = self.client.post(url, data, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['message'], 'Joined pakyawan group.')
+        self.assertIn('share_amount', response.data)
+
+        group.refresh_from_db()
+        self.assertEqual(group.matched_seats, 2)
+
+    def test_join_full_group(self):
+        """Test joining a full pakyawan group."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            direction='Manila → Quezon City',
+            max_seats=1,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+
+        self.authenticate(self.passenger2)
+        url = reverse('passenger-pakyawan-join', kwargs={'pk': group.id})
+        data = {
+            'ride_id': str(self.ride2.id),
+        }
+        response = self.client.post(url, data, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('error', response.data)
+
+    def test_match_driver(self):
+        """Test driver matching to a pakyawan group."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-match-driver', kwargs={'pk': group.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['message'], 'Driver matched to pakyawan group.')
+
+        group.refresh_from_db()
+        self.assertEqual(group.group_status, PakyawanGroup.GroupStatus.MATCHED)
+
+        self.ride1.refresh_from_db()
+        self.assertEqual(self.ride1.status, Ride.RideStatus.MATCHED)
+        self.assertEqual(self.ride1.driver, self.driver_user)
+
+    def test_start_group(self):
+        """Test starting a pakyawan group ride."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.MATCHED,
+        )
+
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-start', kwargs={'pk': group.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['message'], 'Pakyawan group ride started.')
+
+        group.refresh_from_db()
+        self.assertEqual(group.group_status, PakyawanGroup.GroupStatus.ONGOING)
+
+    def test_complete_group(self):
+        """Test completing a pakyawan group ride."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.ONGOING,
+        )
+
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-complete', kwargs={'pk': group.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['message'], 'Pakyawan group ride completed.')
+
+        group.refresh_from_db()
+        self.assertEqual(group.group_status, PakyawanGroup.GroupStatus.COMPLETED)
+
+
 class RideBookingApiTests(TestCase):
     """Tests for ride booking API endpoints."""
 

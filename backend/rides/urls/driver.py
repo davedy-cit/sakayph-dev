@@ -2,7 +2,7 @@
 Driver ride endpoints.
 """
 from django.urls import path
-from rides.views import DriverRideViewSet, DriverEarningsViewSet
+from rides.views import DriverRideViewSet, DriverEarningsViewSet, PakyawanGroupViewSet
 
 urlpatterns = [
     # Ride requests
@@ -17,6 +17,10 @@ urlpatterns = [
     path('<uuid:ride_id>/start/', DriverRideViewSet.as_view({'post': 'start'}), name='driver-start-ride'),
     path('<uuid:ride_id>/end/', DriverRideViewSet.as_view({'post': 'end'}), name='driver-end-ride'),
     path('<uuid:ride_id>/cancel/', DriverRideViewSet.as_view({'post': 'cancel'}), name='driver-cancel-ride'),
+
+    # Pakyawan share-ride (driver)
+    path('pakyawan/groups/', PakyawanGroupViewSet.as_view({'get': 'list'}), name='driver-pakyawan-groups'),
+    path('pakyawan/groups/<uuid:pk>/match/', PakyawanGroupViewSet.as_view({'post': 'match_driver'}), name='driver-pakyawan-match'),
 
     # Earnings
     path('earnings/', DriverEarningsViewSet.as_view({'get': 'summary'}), name='driver-earnings-summary'),
