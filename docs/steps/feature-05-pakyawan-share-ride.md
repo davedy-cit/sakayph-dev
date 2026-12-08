@@ -16,13 +16,13 @@
 | FareShareSerializer | ✅ Complete | `backend/rides/serializers.py` — full serializer with passenger name |
 | `calculate_pakyawan_share()` | ✅ Complete | `backend/core/services.py` — FareCalculatorService method |
 | `match_pakyawan_group()` | ❌ Not started | `backend/core/services.py` — TODO stub, returns None |
-| Pakyawan Group Views | ❌ Not started | No ViewSet exists yet |
-| Pakyawan Group URLs | ❌ Not started | No routes registered |
+| Pakyawan Group Views | ✅ Complete | `backend/rides/views.py` — PakyawanGroupViewSet with list, retrieve, join, create_group, match_driver, start, complete |
+| Pakyawan Group URLs | ✅ Complete | `backend/rides/urls/passenger.py` and `backend/rides/urls/driver.py` — routes registered |
 | Pakyawan Frontend UI | ❌ Not started | No React components/pages |
-| Pakyawan Group Tests | ❌ Not started | No tests written |
+| Pakyawan Group Tests | ✅ Complete | `backend/rides/tests.py` — PakyawanGroupViewSetTests (9 tests) + PakyawanGroupMatchingTest (6 tests) |
 | Pakyawan Frontend Tests | ❌ Not started | No Vitest/Playwright tests |
 
-**Commits**: None yet (Feature #5 not started)
+**Commits**: `a95aad9` (step 5.1), `04fa170` (step 5.2)
 
 **Dependencies**:
 - Feature #1 (Authentication) — required for passenger/driver identity
@@ -323,7 +323,11 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
 
 ---
 
-### Step 5.3: Pakyawan Group URLs
+### Step 5.3: Pakyawan Group URLs ✅ Completed
+
+**Files**: `backend/rides/urls/passenger.py` and `backend/rides/urls/driver.py`
+
+Routes already registered in commit `04fa170` (step 5.2):
 
 **File**: `backend/rides/urls/passenger.py` — Add pakyawan routes
 
@@ -341,13 +345,13 @@ path('pakyawan/groups/<uuid:pk>/complete/', PakyawanGroupViewSet.as_view({'post'
 
 ```python
 # Driver pakyawan endpoints
-path('pakyawan/groups/', DriverPakyawanViewSet.as_view({'get': 'list'}), name='driver-pakyawan-groups'),
-path('pakyawan/groups/<uuid:pk>/match/', DriverPakyawanViewSet.as_view({'post': 'match'}), name='driver-pakyawan-match'),
+path('pakyawan/groups/', PakyawanGroupViewSet.as_view({'get': 'list'}), name='driver-pakyawan-groups'),
+path('pakyawan/groups/<uuid:pk>/match/', PakyawanGroupViewSet.as_view({'post': 'match_driver'}), name='driver-pakyawan-match'),
 ```
 
 ---
 
-### Step 5.4: Database Migrations
+### Step 5.4: Database Migrations ✅ Complete
 
 **Note**: PakyawanGroup and FareShare models and migrations already exist (0001_initial). No new migrations needed for Feature #5 unless new fields are added.
 
@@ -600,12 +604,12 @@ curl -X POST http://localhost:8000/api/v1/passenger/pakyawan/groups/{group_id}/m
 |------|-------------|--------|
 | 5.1 | Pakyawan Group Matching Service | ✅ Completed |
 | 5.2 | Pakyawan Group Views (ViewSet) | ✅ Completed |
-| 5.3 | Pakyawan Group URLs | ⏳ Ready to implement |
-| 5.4 | Database Migrations | ✅ Complete (models exist) |
+| 5.3 | Pakyawan Group URLs | ✅ Completed |
+| 5.4 | Database Migrations | ✅ Complete |
 | 5.5 | Pakyawan Group Service (frontend) | ⏳ Ready to implement |
 | 5.6 | Pakyawan Group Frontend UI | ⏳ Ready to implement |
 | 5.7 | Fare Splitting UI | ⏳ Ready to implement |
-| 5.8 | Pakyawan Group Matching Tests | ⏳ Ready to implement |
+| 5.8 | Pakyawan Group Matching Tests | ✅ Complete |
 | 5.9 | Pakyawan Frontend Component Tests | ⏳ Ready to implement |
 | 5.10 | Pakyawan E2E Tests | ⏳ Ready to implement |
 
