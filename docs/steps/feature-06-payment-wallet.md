@@ -13,17 +13,18 @@
 | Wallet model | ✅ Complete | `backend/payments/models.py` — PASSENGER/DRIVER/SYSTEM wallet types |
 | Payment model | ✅ Complete | `backend/payments/models.py` — ride_fare, wallet_topup, driver_payout, refund, cancellation_fee |
 | Payout model | ✅ Complete | `backend/payments/models.py` — Driver payout records |
-| Receipt model | ❌ Not started | Needs to be created (linked to Payment) |
-| Payment Serializers | ❌ Not started | `backend/payments/serializers.py` needs to be created |
-| Payment Views | ❌ Not started | `backend/payments/views.py` needs to be created |
-| Payment URLs | ❌ Not started | `backend/payments/urls.py` is empty placeholder |
-| Payment Tests | ❌ Not started | `backend/payments/tests.py` needs to be created |
-| Frontend Wallet Types | ❌ Not started | Need Wallet, Payment, Payout, Receipt types in frontend/src/types/index.ts |
-| Frontend Payment Service | ❌ Not started | Need `frontend/src/services/paymentApi.ts` |
-| Frontend Wallet UI | ❌ Not started | Need passenger/driver wallet pages |
-| Frontend Payment UI | ❌ Not started | Need payment processing page |
-| Frontend Receipt UI | ❌ Not Started | Need receipt generation/view page |
-| Frontend Payment Tests | ❌ Not started | Need Vitest + Playwright E2E tests |
+| Receipt model | ✅ Complete | `backend/payments/models.py` — Receipt model linked to Payment |
+| Payment Serializers | ✅ Complete | `backend/payments/serializers.py` — Wallet, Payment, Payout, Receipt serializers |
+| Payment Views | ✅ Complete | `backend/payments/views.py` — WalletViewSet, PaymentViewSet, ReceiptViewSet, PayoutViewSet |
+| Payment URLs | ✅ Complete | `backend/payments/urls.py` — Routes for wallet, payment, receipt, payout |
+| Payment Tests | ✅ Complete | `backend/payments/tests.py` — 18 unit tests, all passing |
+| Frontend Wallet Types | ✅ Complete | `frontend/src/types/index.ts` — Wallet, Payment, Payout, Receipt types |
+| Frontend Payment Service | ✅ Complete | `frontend/src/services/paymentApi.ts` — wallet/payment/receipt/payout endpoints |
+| Frontend Wallet UI | ✅ Complete | PassengerWalletPage, DriverWalletPage with top-up/payout/receipts |
+| Frontend Payment UI | ✅ Complete | PaymentPage for payment processing |
+| Frontend Receipt UI | ✅ Complete | ReceiptPage for receipt generation/viewing |
+| Frontend Component Tests | ✅ Complete | WalletCard, PaymentMethodSelector, ReceiptCard, PaymentPage, ReceiptPage tests |
+| E2E Tests | ✅ Complete | `frontend/e2e/payment-wallet.spec.ts` — 10 tests, all passing |
 
 **Dependencies**:
 - Feature #1 (Authentication) — required for user identity
@@ -36,7 +37,50 @@
 
 ### Feature #6 Development Errors & Fixes
 
-*Errors and fixes will be logged here as each step is implemented.*
+**Error 1: Duplicate Playwright selectors for Payment History heading**
+- **Symptom**: `getByText(/Payment History/i)` matched both the section heading and the "No payment history yet" div, causing "matches multiple elements" error.
+- **Fix**: Changed to `getByRole('heading', { name: 'Payment History' })` in `payment-wallet.spec.ts`.
+- **Files**: `frontend/e2e/payment-wallet.spec.ts`
+
+**Error 2: Duplicate Playwright selectors for Request Payout**
+- **Symptom**: `getByText(/Request Payout/i)` matched the header button, modal heading, and modal submit button.
+- **Fix**: Changed to `getByRole('heading', { name: 'Request Payout' })` in `payment-wallet.spec.ts`.
+- **Files**: `frontend/e2e/payment-wallet.spec.ts`
+
+**Error 3: Driver not accredited for endRide in E2E test**
+- **Symptom**: `IsAccreditedDriver` permission requires `driver_profile.accreditation_status == 'verified'`, but `DriverRegistrationSerializer` defaults to `PENDING`. Driver could not end rides in E2E tests.
+- **Fix**: Added test-only `accredit` action to `DriverProfileViewSet` (DEBUG-guarded) and `accreditDriver` helper called before `endRide` in E2E test. Added URL route `driver/accredit/` at `/api/v1/auth/profile/driver/accredit/`.
+- **Files**: `backend/accounts/views.py`, `backend/accounts/urls.py`, `frontend/e2e/payment-wallet.spec.ts`
+
+**Error 4: Ride not in ONGOING status for endRide in E2E test**
+- **Symptom**: Ride lifecycle requires create → accept → start → end. E2E test was missing accept/start steps before endRide.
+- **Fix**: Added `acceptRide` helper (URL: `.../requests/{id}/accept/`) and `startRide` helper (URL: `.../{id}/start/`), called before `endRide` in test.
+- **Files**: `frontend/e2e/payment-wallet.spec.ts`
+
+**Error 5: `receiptsData.count` undefined in ReceiptViewSet.list()**
+- **Symptom**: `ReceiptViewSet.list()` returns a plain array (`Response(serializer.data)`), not a paginated object, so `.count` is undefined.
+- **Fix**: Changed assertions from `receiptsData.count` to `receiptsData.length` (2 occurrences).
+- **Files**: `frontend/e2e/payment-wallet.spec.ts`
+
+**Error 6: Driver payout insufficient balance in E2E test**
+- **Symptom**: Driver wallet had 0 balance; payout request of 5000.00 PHP failed with insufficient funds.
+- **Fix**: Added wallet top-up of 6000.00 PHP before payout request in E2E test.
+- **Files**: `frontend/e2e/payment-wallet.spec.ts`
+
+**Error 7: Loading state not set to false after parallel data fetch**
+- **Symptom**: `setLoading(false)` was called inside `Promise.allSettled` callbacks individually, causing race condition where loading could remain true if one promise settled before others.
+- **Fix**: Moved `setLoading(false)` to after `Promise.allSettled` completes, wrapped in mounted check.
+- **Files**: `frontend/src/pages/passenger/PassengerWalletPage.tsx`, `frontend/src/pages/driver/DriverWalletPage.tsx`
+
+**Error 8: `register_driver` returns 200 when driver profile already exists**
+- **Symptom**: `DriverProfileViewSet.register_driver` returned 201_CREATED even when driver profile already existed (created by post_save signal).
+- **Fix**: Check if driver profile exists before serializer save; return 200_OK if exists, 201_CREATED if new.
+- **Files**: `backend/accounts/views.py`
+
+**Error 9: `payments` app not registered as AppConfig in INSTALLED_APPS**
+- **Symptom**: `ready()` method (importing signals) was never called because `'payments'` was in INSTALLED_APPS instead of `'payments.apps.PaymentsConfig'`. Wallet auto-creation signal not registered.
+- **Fix**: Changed INSTALLED_APPS entry from `'payments'` to `'payments.apps.PaymentsConfig'`.
+- **Files**: `backend/sakayph/settings.py`
 
 ---
 
@@ -229,18 +273,22 @@ curl -X GET http://localhost:8000/api/v1/payments/receipt/{receipt_id}/ \
 
 | Step | Description | Status |
 |------|-------------|--------|
-| 6.1 | Receipt Model + Database Migration | ⏳ Ready to implement |
-| 6.2 | Payment Serializers | ⏳ Ready to implement |
-| 6.3 | Payment Views | ⏳ Ready to implement |
-| 6.4 | Payment URLs | ⏳ Ready to implement |
-| 6.5 | Backend Tests | ⏳ Ready to implement |
-| 6.6 | Frontend Types | ⏳ Ready to implement |
-| 6.7 | Frontend Payment Service | ⏳ Ready to implement |
-| 6.8 | Frontend Wallet UI | ⏳ Ready to implement |
-| 6.9 | Frontend Payment UI | ⏳ Ready to implement |
-| 6.10 | Frontend Receipt UI | ⏳ Ready to implement |
-| 6.11 | Frontend Component Tests | ⏳ Ready to implement |
-| 6.12 | E2E Tests | ⏳ Ready to implement |
+| 6.1 | Receipt Model + Database Migration | ✅ Complete |
+| 6.2 | Payment Serializers | ✅ Complete |
+| 6.3 | Payment Views | ✅ Complete |
+| 6.4 | Payment URLs | ✅ Complete |
+| 6.5 | Backend Tests | ✅ Complete |
+| 6.6 | Frontend Types | ✅ Complete |
+| 6.7 | Frontend Payment Service | ✅ Complete |
+| 6.8 | Frontend Wallet UI | ✅ Complete |
+| 6.9 | Frontend Payment UI | ✅ Complete |
+| 6.10 | Frontend Receipt UI | ✅ Complete |
+| 6.11 | Frontend Component Tests | ✅ Complete |
+| 6.12 | E2E Tests | ✅ Complete |
+
+**All Feature #6 steps are complete. Committed as `5864dc7`.**
+
+---
 
 ---
 
