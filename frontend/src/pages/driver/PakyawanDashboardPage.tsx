@@ -2,6 +2,7 @@
 // Driver view of available pakyawan groups to match with
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { pakyawanApi } from '../../services/pakyawanApi';
 import type { PakyawanGroup } from '../../types';
@@ -13,6 +14,7 @@ import { CardContent } from '../../components/ui/Card';
 import { useToast } from '../../contexts/ToastContext';
 
 export const PakyawanDashboardPage: React.FC = () => {
+  const navigate = useNavigate();
   const { showToast } = useToast();
   const [groups, setGroups] = useState<PakyawanGroup[]>([]);
   const [loading, setLoading] = useState(false);
