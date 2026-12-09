@@ -134,6 +134,24 @@ This report documents all files created and modified as part of the passenger da
 
 4. **Driver Accreditation Access Control**: `DriverRoute` now checks driver accreditation status via `driverApi.getAccreditation()`. Distinguishes between two non-accredited states: drivers WITH an accreditation record but not yet verified → redirected to `/driver/accreditation/status`; drivers WITHOUT any accreditation record → redirected to `/driver/registration` (accreditation application form). Both are blocked from accessing dashboard, rides, vehicles, and other driver features until an LGU officer approves their application. Exempts `/driver/accreditation/status`, `/driver/registration`, and `/driver/register` so drivers can still apply. Accredited drivers skip re-check on subsequent navigations.
 
+### Recent Fixes (2026-12-09) — Go Online 500 INTERNAL_SERVER_ERROR Fix
+
+| File | Change |
+|------|--------|
+| `backend/accounts/views.py` | `go_online`, `go_offline`, `update_profile`, `update_location` — moved `driver = request.user.driver_profile` inside try/except; catch `Driver.DoesNotExist` and return HTTP 400 instead of 500 INTERNAL_SERVER_ERROR |
+| `backend/accounts/models.py` | Made `Driver.license_number` nullable (`blank=True, null=True`) so auto-created profiles can exist without a license number |
+| `backend/accounts/signals.py` | Changed `post_save` signal to auto-create Driver profiles for DRIVER users via `Driver.objects.get_or_create(id=instance)` instead of skipping with `pass` |
+| `backend/accounts/migrations/0004_alter_driver_license_number.py` | New migration: Alter field license_number on driver (nullable) |
+| `backend/accounts/tests.py` | Updated `test_driver_created_automatically` — now passes since signal creates Driver profiles |
+| `backend/drivers/tests.py` | Changed `Driver.objects.create()` → `Driver.objects.update_or_create()` in 3 test setUp methods (signal now creates profiles automatically) |
+| `backend/rides/tests.py` | Changed `create_driver_user` helper to use `update_or_create` instead of `create` |
+| `backend/safety/tests.py` | Changed `create_driver_user` helper to use `update_or_create` instead of `create` |
+| `frontend/src/pages/driver/DriverDashboardPage.tsx` | `handleGoOnline` — redirects to `/driver/registration` when goOnline fails with 400 error indicating missing profile or not accredited, instead of just showing error toast |
+
+#### Fix Summary
+
+5. **Go Online 500 Error Fix**: Driver accounts without a `Driver` profile (e.g., created without going through `register_driver`) now get a proper HTTP 400 error with message "Driver profile not found." instead of 500 INTERNAL_SERVER_ERROR. Frontend redirects to `/driver/registration` (accreditation application form) on this error. Root cause (signal not creating Driver profiles for DRIVER users) fixed by making `license_number` nullable and updating `post_save` signal to auto-create profiles.
+
 ## TypeScript Verification
 
 `npx tsc --noEmit` completed with **no errors** after all changes.

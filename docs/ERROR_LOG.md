@@ -1535,3 +1535,27 @@ if (primaryVehicleType) {
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Backend Complete, Frontend Complete, API Tests Complete (69 passing, 1 skipped)*
 *Fixed: Issues #65-75 (Upload limits, route redirect, document types, base64 encoding, verification link generation, vehicle delete/set-primary, QR code thumbnail, ride request filtering, driver accreditation access control)*
+
+---
+
+### 77. Go Online 500 INTERNAL_SERVER_ERROR for Driver Without Profile
+
+**Error**: `POST /api/v1/auth/driver/go-online/` returns 500 `{"success": false, "error": {"code": "INTERNAL_SERVER_ERROR", "message": "An unexpected error occurred", "details": {}}}` for driver accounts where `Driver` profile doesn't exist on the User.
+
+**Root Cause**: `go_online`, `go_offline`, `update_profile`, and `update_location` views in `backend/accounts/views.py` accessed `request.user.driver_profile` outside try/except blocks. When `Driver.DoesNotExist` was raised (profile not created), it propagated as an unhandled exception → 500 INTERNAL_SERVER_ERROR via `custom_exception_handler`.
+
+Two contributing factors:
+1. `post_save` signal in `backend/accounts/signals.py` explicitly skipped creating Driver profiles (comment: "Don't create Driver profile here - license_number is required"), so Users with role=DRIVER created outside the registration flow had no Driver profile
+2. `Driver.license_number` was `NOT NULL`, preventing auto-creation of Driver profiles
+
+**Fix Applied**:
+1. **`backend/accounts/views.py`**: Moved `driver = request.user.driver_profile` inside try/except in `go_online`, `go_offline`, `update_profile`, and `update_location`. Catches `Driver.DoesNotExist` and returns `HTTP 400_BAD_REQUEST` with message "Driver profile not found." instead of 500.
+2. **`backend/accounts/models.py`**: Made `Driver.license_number` nullable (`blank=True, null=True`) so auto-created profiles can exist without a license number.
+3. **`backend/accounts/signals.py`**: Changed signal to auto-create Driver profiles for DRIVER users via `Driver.objects.get_or_create(id=instance)` instead of `pass`.
+4. **`backend/accounts/migrations/0004_alter_driver_license_number.py`**: New migration for nullable license_number.
+5. **Test files**: Updated `Driver.objects.create()` → `Driver.objects.update_or_create()` in `drivers/tests.py` (3 occurrences), `rides/tests.py` (1), `safety/tests.py` (1) since signal now creates profiles automatically.
+6. **`frontend/src/pages/driver/DriverDashboardPage.tsx`**: Updated `handleGoOnline` to redirect to `/driver/registration` when goOnline fails with a 400 error indicating missing profile or not accredited, instead of just showing an error toast.
+
+**Files**: `backend/accounts/views.py`, `backend/accounts/models.py`, `backend/accounts/signals.py`, `backend/accounts/migrations/0004_alter_driver_license_number.py`, `backend/accounts/tests.py`, `backend/drivers/tests.py`, `backend/rides/tests.py`, `backend/safety/tests.py`, `frontend/src/pages/driver/DriverDashboardPage.tsx`
+
+**Test Results**: All 152 Django backend tests pass (accounts: 30, drivers: 29, rides: 57, payments: 18, safety: 18). TypeScript compiles cleanly (0 errors).

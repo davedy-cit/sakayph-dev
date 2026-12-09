@@ -305,7 +305,7 @@ class Driver(TimeStampedModel, SoftDeleteModel):
         verbose_name=_('driver')
     )
 
-    license_number = models.CharField(_('license number'), max_length=30, unique=True)
+    license_number = models.CharField(_('license number'), max_length=30, unique=True, blank=True, null=True)
     accreditation_status = models.CharField(
         _('accreditation status'),
         max_length=12,

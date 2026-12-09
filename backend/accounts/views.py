@@ -433,7 +433,13 @@ class DriverProfileViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=['put', 'patch'])
     def update_profile(self, request):
         """Update driver profile."""
-        driver = request.user.driver_profile
+        try:
+            driver = request.user.driver_profile
+        except Driver.DoesNotExist:
+            return Response(
+                {'success': False, 'error': 'Driver profile not found.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         serializer = DriverProfileSerializer(driver, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
@@ -442,7 +448,13 @@ class DriverProfileViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=['post'])
     def go_online(self, request):
         """Set driver as online."""
-        driver = request.user.driver_profile
+        try:
+            driver = request.user.driver_profile
+        except Driver.DoesNotExist:
+            return Response(
+                {'success': False, 'error': 'Driver profile not found. Please complete your driver registration.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         try:
             driver.go_online()
             return Response({'success': True, 'message': 'You are now online'})
@@ -455,7 +467,13 @@ class DriverProfileViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=['post'])
     def go_offline(self, request):
         """Set driver as offline."""
-        driver = request.user.driver_profile
+        try:
+            driver = request.user.driver_profile
+        except Driver.DoesNotExist:
+            return Response(
+                {'success': False, 'error': 'Driver profile not found.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         driver.go_offline()
         return Response({'success': True, 'message': 'You are now offline'})
 
@@ -480,7 +498,13 @@ class DriverProfileViewSet(viewsets.GenericViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        driver = request.user.driver_profile
+        try:
+            driver = request.user.driver_profile
+        except Driver.DoesNotExist:
+            return Response(
+                {'success': False, 'error': 'Driver profile not found.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         driver.update_location(latitude, longitude)
 
         return Response({

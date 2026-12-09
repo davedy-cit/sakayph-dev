@@ -16,10 +16,7 @@ def create_user_profile(sender, instance, created, **kwargs):
         if instance.user_role == User.UserRole.PASSENGER:
             Passenger.objects.get_or_create(id=instance)
         elif instance.user_role == User.UserRole.DRIVER:
-            # Don't create Driver profile here - license_number is required
-            # Driver profile will be created when driver completes registration
-            # via DriverProfileViewSet.register_driver()
-            pass
+            Driver.objects.get_or_create(id=instance)
 
 
 @receiver(pre_save, sender=User)

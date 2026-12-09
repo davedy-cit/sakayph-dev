@@ -48,17 +48,19 @@ def create_driver_user(phone='+639123456780', full_name='Test Driver', password=
     """Helper to create a test driver user."""
     from drivers.models import Vehicle
     user = create_user(phone=phone, full_name=full_name, role='driver', password=password)
-    Driver.objects.create(
+    Driver.objects.update_or_create(
         id=user,
-        license_number=f'LIC-{uuid.uuid4().hex[:8].upper()}',
-        accreditation_status=Driver.AccreditationStatus.VERIFIED,
-        is_online=True,
-        current_latitude=Decimal('14.5995'),
-        current_longitude=Decimal('120.9842'),
-        rating=Decimal('4.5'),
-        total_trips=10,
-        preferred_modes=['tricycle', 'jeepney'],
-        accepts_pakyawan=True,
+        defaults={
+            'license_number': f'LIC-{uuid.uuid4().hex[:8].upper()}',
+            'accreditation_status': Driver.AccreditationStatus.VERIFIED,
+            'is_online': True,
+            'current_latitude': Decimal('14.5995'),
+            'current_longitude': Decimal('120.9842'),
+            'rating': Decimal('4.5'),
+            'total_trips': 10,
+            'preferred_modes': ['tricycle', 'jeepney'],
+            'accepts_pakyawan': True,
+        }
     )
     Vehicle.objects.create(
         driver=user,

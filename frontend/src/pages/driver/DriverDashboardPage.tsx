@@ -170,7 +170,18 @@ export const DriverDashboardPage: React.FC = () => {
         || error.response?.data?.error
         || error.message
         || 'Please try again';
-      showToast({ type: 'error', title: 'Cannot go online', message: errorMessage });
+
+      // Redirect to accreditation application if driver profile is missing or not accredited
+      if (error.response?.status === 400 && (
+        errorMessage.includes('not found') ||
+        errorMessage.includes('accredited') ||
+        errorMessage.includes('registration')
+      )) {
+        showToast({ type: 'info', title: 'Complete your driver registration', message: 'Please complete your driver profile and accreditation application to go online.' });
+        navigate('/driver/registration');
+      } else {
+        showToast({ type: 'error', title: 'Cannot go online', message: errorMessage });
+      }
     }
   };
 

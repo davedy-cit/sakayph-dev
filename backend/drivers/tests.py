@@ -361,11 +361,11 @@ class DriverAPITest(TestCase):
         self.user.account_status = User.AccountStatus.ACTIVE
         self.user.save()
 
-        # Create Driver profile with license_number (required)
+        # Create Driver profile with license_number (may already exist from post_save signal)
         from accounts.models import Driver
-        Driver.objects.create(
+        Driver.objects.update_or_create(
             id=self.user,
-            license_number='N12-34-567890'
+            defaults={'license_number': 'N12-34-567890'}
         )
 
         from rest_framework_simplejwt.tokens import RefreshToken
@@ -478,11 +478,11 @@ class LGUOfficerAPITest(TestCase):
         self.driver.account_status = User.AccountStatus.ACTIVE
         self.driver.save()
 
-        # Create Driver profile with license_number (required)
+        # Create Driver profile with license_number (may already exist from post_save signal)
         from accounts.models import Driver
-        Driver.objects.create(
+        Driver.objects.update_or_create(
             id=self.driver,
-            license_number='N12-34-567891'
+            defaults={'license_number': 'N12-34-567891'}
         )
 
         self.lgu = LGUUnit.objects.create(
@@ -557,11 +557,11 @@ class AccreditationServiceTest(TestCase):
         self.user.account_status = User.AccountStatus.ACTIVE
         self.user.save()
 
-        # Create Driver profile with license_number (required)
+        # Create Driver profile with license_number (may already exist from post_save signal)
         from accounts.models import Driver
-        Driver.objects.create(
+        Driver.objects.update_or_create(
             id=self.user,
-            license_number='N12-34-567892'
+            defaults={'license_number': 'N12-34-567892'}
         )
 
         self.lgu = LGUUnit.objects.create(
