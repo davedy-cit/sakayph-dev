@@ -1,6 +1,7 @@
 // Accreditation Status Page
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import QRCode from 'qrcode';
 import {
   CheckCircle, QrCode, Download, Clock, Copy, ArrowLeft, RefreshCw, ExternalLink
 } from 'lucide-react';
@@ -20,6 +21,7 @@ export const AccreditationStatusPage: React.FC = () => {
   const [badgeData, setBadgeData] = useState<BadgeData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showQRModal, setShowQRModal] = useState(false);
+  const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
 
   const loadAccreditation = useCallback(async () => {
     try {
@@ -45,6 +47,22 @@ export const AccreditationStatusPage: React.FC = () => {
   useEffect(() => {
     loadAccreditation();
   }, [loadAccreditation]);
+
+  // Generate QR code on the frontend from the verification URL when backend
+  // does not provide a qr_code_url
+  useEffect(() => {
+    const generateQR = async () => {
+      if (badgeData?.verification_url) {
+        try {
+          const dataUrl = await QRCode.toDataURL(badgeData.verification_url);
+          setQrCodeDataUrl(dataUrl);
+        } catch (error) {
+          console.warn('Failed to generate QR code:', error);
+        }
+      }
+    };
+    generateQR();
+  }, [badgeData?.verification_url]);
 
   const handleDownload = async () => {
     if (!badgeData) return;
@@ -148,10 +166,10 @@ export const AccreditationStatusPage: React.FC = () => {
                 <div className="pt-4 border-t border-gray-100">
                   <p className="text-sm text-gray-600 mb-2">Or scan the QR code:</p>
                   <div className="flex items-center justify-center gap-4">
-                    {badgeData.qr_code_url && (
+                    {badgeData && (qrCodeDataUrl || badgeData.qr_code_url) && (
                       <div className="w-40 h-40 bg-white rounded-lg p-2 border border-gray-200">
                         <img
-                          src={badgeData.qr_code_url}
+                          src={qrCodeDataUrl || badgeData.qr_code_url!}
                           alt="QR Code for verification"
                           className="w-full h-full object-contain"
                         />
@@ -295,9 +313,9 @@ export const AccreditationStatusPage: React.FC = () => {
         size="sm"
       >
         <div className="text-center">
-          {badgeData?.qr_code_url && (
+          {(qrCodeDataUrl || badgeData?.qr_code_url) && (
             <img
-              src={badgeData.qr_code_url}
+              src={qrCodeDataUrl || badgeData?.qr_code_url!}
               alt="QR Code for verification"
               className="w-64 h-64 mx-auto mb-4 bg-white p-4 rounded-lg border"
             />

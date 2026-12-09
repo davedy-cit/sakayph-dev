@@ -340,7 +340,7 @@ export interface BadgeData {
   lgu_unit: string;
   issued_at: string;
   expires_at: string;
-  qr_code_url: string;
+  qr_code_url?: string;
   verification_url: string;
 }
 
