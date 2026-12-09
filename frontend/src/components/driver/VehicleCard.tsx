@@ -13,6 +13,7 @@ interface VehicleCardProps {
   onEdit?: (vehicle: Vehicle) => void;
   onDelete?: (id: string) => void;
   showActions?: boolean;
+  isLoading?: boolean;
 }
 
 const vehicleTypeIcons: Record<VehicleType, React.ComponentType<{ className?: string }>> = {
@@ -40,8 +41,10 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({
   onEdit,
   onDelete,
   showActions = true,
+  isLoading = false,
 }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
+  const [isDeleting, setIsDeleting] = React.useState(false);
 
   const Icon = vehicleTypeIcons[vehicle.vehicle_type] || Car;
 
@@ -51,9 +54,14 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({
     }
   };
 
-  const confirmDelete = () => {
-    onDelete?.(vehicle.id);
-    setShowDeleteConfirm(false);
+  const confirmDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await onDelete?.(vehicle.id);
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteConfirm(false);
+    }
   };
 
   return (
@@ -66,6 +74,7 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({
         message={`Are you sure you want to delete ${vehicle.plate_number}? This action cannot be undone.`}
         confirmText="Delete"
         variant="danger"
+        isLoading={isDeleting}
       />
 
       <div className="p-4 sm:p-6">
@@ -156,6 +165,7 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({
                 <Button
                   variant="outline"
                   size="sm"
+                  isLoading={isLoading}
                   leftIcon={<Star className="w-4 h-4" />}
                   onClick={() => onSetPrimary?.(vehicle.id)}
                 >
@@ -176,6 +186,7 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({
                 <Button
                   variant="danger"
                   size="sm"
+                  isLoading={isDeleting}
                   leftIcon={<Trash2 className="w-4 h-4" />}
                   onClick={handleDelete}
                 >
@@ -199,6 +210,7 @@ export const VehicleList: React.FC<{
   onDelete?: (id: string) => void;
   emptyMessage?: string;
   showActions?: boolean;
+  isLoading?: boolean;
 }> = ({
   vehicles,
   primaryVehicleId,
@@ -207,6 +219,7 @@ export const VehicleList: React.FC<{
   onDelete,
   emptyMessage = 'No vehicles registered yet',
   showActions = true,
+  isLoading = false,
 }) => {
   if (vehicles.length === 0) {
     return (
@@ -229,6 +242,7 @@ export const VehicleList: React.FC<{
           onEdit={onEdit}
           onDelete={onDelete}
           showActions={showActions}
+          isLoading={isLoading}
         />
       ))}
     </div>

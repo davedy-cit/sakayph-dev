@@ -34,6 +34,8 @@ export const DriverDashboardPage: React.FC = () => {
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [badgeData, setBadgeData] = useState<BadgeData | null>(null);
+  const [deletingVehicleId, setDeletingVehicleId] = useState<string | null>(null);
+  const [settingPrimaryVehicleId, setSettingPrimaryVehicleId] = useState<string | null>(null);
 
   // Ride Request State
   const [rideRequests, setRideRequests] = useState<Ride[]>([]);
@@ -178,22 +180,28 @@ export const DriverDashboardPage: React.FC = () => {
   };
 
   const handleSetPrimaryVehicle = async (vehicleId: string) => {
+    setSettingPrimaryVehicleId(vehicleId);
     try {
       await driverApi.setPrimaryVehicle(vehicleId);
       showToast({ type: 'success', title: 'Primary vehicle updated' });
       loadProfile();
     } catch (error) {
       showToast({ type: 'error', title: 'Failed to set primary vehicle' });
+    } finally {
+      setSettingPrimaryVehicleId(null);
     }
   };
 
   const handleDeleteVehicle = async (vehicleId: string) => {
+    setDeletingVehicleId(vehicleId);
     try {
       await driverApi.deleteVehicle(vehicleId);
       showToast({ type: 'success', title: 'Vehicle deleted' });
       loadProfile();
     } catch (error) {
       showToast({ type: 'error', title: 'Failed to delete vehicle' });
+    } finally {
+      setDeletingVehicleId(null);
     }
   };
 
@@ -430,6 +438,7 @@ export const DriverDashboardPage: React.FC = () => {
                   primaryVehicleId={primaryVehicle?.id}
                   onSetPrimary={handleSetPrimaryVehicle}
                   onDelete={handleDeleteVehicle}
+                  isLoading={deletingVehicleId !== null || settingPrimaryVehicleId !== null}
                 />
               </CardContent>
             </Card>
@@ -849,7 +858,8 @@ const VehicleList: React.FC<{
   primaryVehicleId?: string;
   onSetPrimary: (id: string) => void;
   onDelete: (id: string) => void;
-}> = ({ vehicles, primaryVehicleId, onSetPrimary, onDelete }) => {
+  isLoading?: boolean;
+}> = ({ vehicles, primaryVehicleId, onSetPrimary, onDelete, isLoading = false }) => {
   if (vehicles.length === 0) {
     return (
       <div className="text-center py-8">
@@ -870,6 +880,7 @@ const VehicleList: React.FC<{
           onSetPrimary={onSetPrimary}
           onDelete={onDelete}
           showActions={true}
+          isLoading={isLoading}
         />
       ))}
     </div>
