@@ -10,7 +10,8 @@ This report documents all files created and modified as part of the passenger da
 1. Added "Back to Dashboard" navigation buttons to all passenger pages missing them
 2. Added "Back to Dashboard" navigation buttons to all driver pages missing them
 3. Added passenger name to the dashboard welcome section
-4. Fixed RideBookingPage missing Pakyawan/Share-Ride option — added Pakyawan toggle, `is_shared` field, Pakyawan-specific inputs, and route to Pakyawan page after shared booking
+4. Fixed RideBookingPage missing Pakyawan/Share-Ride option — added Pakyawan toggle, auto-computed Direction/Max Seats, `is_shared` field, auto-create Pakyawan group during ride booking, route to Pakyawan page for shared rides
+5. Removed Create Pakyawan Group form from PakyawanPage (group creation now happens during ride booking)
 
 ## Files Modified
 
@@ -61,8 +62,9 @@ This report documents all files created and modified as part of the passenger da
 | File | Change |
 |------|--------|
 | `frontend/src/types/index.ts` | Added `is_shared?: boolean` to RideCreateRequest interface |
-| `frontend/src/pages/passenger/RideBookingPage.tsx` | Added Pakyawan toggle button group (Private Ride / Share Ride (Pakyawan)), Direction and Max Seats inputs when sharing is enabled, `is_shared` in booking request, route to `/passenger/pakyawan?ride_id=<id>` for shared rides |
-| `frontend/src/pages/passenger/PakyawanPage.tsx` | Read `ride_id` from URL query params via `useSearchParams` and pre-fill Ride ID field in create group form |
+| `frontend/src/pages/passenger/RideBookingPage.tsx` | Added Pakyawan toggle button group (Private Ride / Share Ride (Pakyawan)), auto-computed Direction (from pickup → dropoff addresses) and Max Seats (from selected ride mode seat_capacity), `is_shared` in booking request, auto-create Pakyawan group via `pakyawanApi.createGroup()` after ride booking, route to `/passenger/pakyawan?ride_id=<id>` for shared rides |
+| `frontend/src/pages/passenger/PakyawanPage.tsx` | Removed Create Group form (Ride ID, Direction, Max Seats inputs), removed `useSearchParams` and ride_id pre-fill; page now shows Available Groups list and Join flow only |
+| `frontend/src/pages/passenger/PakyawanPage.test.tsx` | Removed tests for removed Create Group form (tests for Ride ID input, Direction input, Create Group button, and createGroup API calls); 4 tests remain, all passing |
 
 
 ### Previously Modified (from earlier session, included in this commit)

@@ -81,10 +81,20 @@
 - Pass `is_shared` from validated data in `PassengerBookingViewSet.create()` (`backend/rides/views.py`)
 - Added `is_shared?: boolean` to `RideCreateRequest` interface (`frontend/src/types/index.ts`)
 - Added Pakyawan toggle button group (Private Ride / Share Ride (Pakyawan)) in RideBookingPage after RideModeSelector
-- When Pakyawan is selected, show Direction and Max Seats input fields
+- When Pakyawan is selected, Direction and Max Seats are auto-computed (no manual input):
+  - Direction = `${pickupAddress} → ${dropoffAddress}` from trip details
+  - Max Seats = `selectedMode.seat_capacity || 4` from selected ride mode
 - Set `is_shared: true` in the booking request when Pakyawan mode is active
-- After booking a shared ride, navigate to `/passenger/pakyawan?ride_id=<rideId>` to create a Pakyawan group; private rides still go to `/passenger/rides/:id`
-- Updated `PakyawanPage.tsx` to read `ride_id` from URL query params and pre-fill the Ride ID field in the create group form
+- After booking a shared ride, automatically call `pakyawanApi.createGroup()` with auto-computed direction and max seats, then navigate to `/passenger/pakyawan?ride_id=<rideId>`
+- Private rides still navigate to `/passenger/rides/:id`
+- Updated `PakyawanPage.tsx` to remove the Create Group form (group creation now happens during ride booking); page now shows Available Groups list and Join flow only
+- Updated `PakyawanPage.test.tsx` to remove tests for the removed Create Group form (tests for Ride ID input, Direction input, Create Group button, and createGroup API calls)
+
+**Test Results**:
+- `PakyawanPage.test.tsx`: 4/4 tests PASS (removed 3 tests for removed Create Group form)
+- `pakyawanApi.test.ts`: 19/19 tests PASS
+- All other Pakyawan component tests: PASS
+- Pre-existing failures (unrelated to changes): `PakyawanDashboardPage.test.tsx` and `PassengerDashboardPage.test.tsx` fail with `useAuth must be used within an AuthProvider` — test infrastructure issue, not caused by these changes
 
 **Files changed**:
 - `backend/rides/models.py` — Added `is_shared` field to Ride model
@@ -92,8 +102,9 @@
 - `backend/rides/serializers.py` — Added `is_shared` to RideCreateSerializer
 - `backend/rides/views.py` — Pass `is_shared` in ride creation
 - `frontend/src/types/index.ts` — Added `is_shared?: boolean` to RideCreateRequest
-- `frontend/src/pages/passenger/RideBookingPage.tsx` — Added Pakyawan toggle, Pakyawan-specific inputs, `is_shared` in booking request, route to Pakyawan page for shared rides
-- `frontend/src/pages/passenger/PakyawanPage.tsx` — Read `ride_id` from query params and pre-fill create group form
+- `frontend/src/pages/passenger/RideBookingPage.tsx` — Added Pakyawan toggle, auto-computed Direction/Max Seats, `is_shared` in booking request, auto-create Pakyawan group after booking, route to Pakyawan page for shared rides
+- `frontend/src/pages/passenger/PakyawanPage.tsx` — Removed Create Group form (Ride ID, Direction, Max Seats inputs); page now shows Available Groups list and Join flow only
+- `frontend/src/pages/passenger/PakyawanPage.test.tsx` — Removed tests for removed Create Group form
 
 
 ---

@@ -15,6 +15,7 @@ import { usePlacesAutocomplete, useGeolocation } from '../../hooks';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { rideApi } from '../../services/rideApi';
+import { pakyawanApi } from '../../services/pakyawanApi';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
@@ -49,8 +50,6 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
 
   // Pakyawan (share-ride) state
   const [isShared, setIsShared] = useState(false);
-  const [pakyawanDirection, setPakyawanDirection] = useState('');
-  const [pakyawanMaxSeats, setPakyawanMaxSeats] = useState(4);
 
   // Autocomplete state
   const { predictions: pickupPredictions, search: searchPickup, clear: clearPickup } = usePlacesAutocomplete();
@@ -159,8 +158,29 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
         message: `Your ${newRide.mode.mode_name} ride has been requested.`,
       });
 
-      // Navigate to Pakyawan group creation for shared rides, otherwise to ride tracking
+      // Navigate to Pakyawan group page for shared rides, otherwise to ride tracking
       if (isShared) {
+        // Auto-create Pakyawan group with derived direction and max seats
+        const direction = `${pickupAddress} → ${dropoffAddress}`;
+        const maxSeats = selectedMode?.seat_capacity || 4;
+        try {
+          await pakyawanApi.createGroup({
+            ride_id: newRide.id,
+            direction,
+            max_seats: maxSeats,
+          });
+          showToast({
+            type: 'success',
+            title: 'Pakyawan group created',
+            message: `Share-ride group created with ${maxSeats} max seats.`,
+          });
+        } catch (groupError: any) {
+          showToast({
+            type: 'error',
+            title: 'Ride booked but group creation failed',
+            message: groupError.response?.data?.error || 'You can create a Pakyawan group from the Pakyawan page.',
+          });
+        }
         navigate(`/passenger/pakyawan?ride_id=${newRide.id}`);
       } else {
         navigate(`/passenger/rides/${newRide.id}`);
@@ -492,27 +512,18 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
                   </Button>
                 </div>
                 {isShared && (
-                  <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 gap-4">
-                    <div className="flex flex-col gap-1">
-                      <label className="text-sm font-medium text-gray-700">Direction</label>
-                      <Input
-                        value={pakyawanDirection}
-                        onChange={(e) => setPakyawanDirection(e.target.value)}
-                        placeholder="e.g., Manila → Quezon City"
-                        disabled={isBooking}
-                      />
+                  <div className="mt-4 pt-4 border-t border-gray-100 bg-gray-50 p-4 rounded-lg">
+                    <div className="flex items-center gap-4 text-sm text-gray-600">
+                      <span>
+                        <strong>Direction:</strong> {pickupAddress} → {dropoffAddress}
+                      </span>
+                      <span>
+                        <strong>Max Seats:</strong> {selectedMode?.seat_capacity || 4}
+                      </span>
                     </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-sm font-medium text-gray-700">Max Seats</label>
-                      <Input
-                        type="number"
-                        value={pakyawanMaxSeats}
-                        onChange={(e) => setPakyawanMaxSeats(Math.max(1, Math.min(8, parseInt(e.target.value) || 1)))}
-                        min="1"
-                        max="8"
-                        disabled={isBooking}
-                      />
-                    </div>
+                    <p className="text-xs text-gray-500 mt-2">
+                      Direction and max seats are automatically set from your trip details and selected ride mode.
+                    </p>
                   </div>
                 )}
               </CardContent>
