@@ -32,9 +32,11 @@ import { Card, CardHeader, CardContent, CardFooter } from '../../components/ui/C
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { useToast } from '../../contexts/ToastContext';
+import { useAuth } from '../../contexts/AuthContext';
 
 export const PassengerDashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { showToast } = useToast();
 
   // State
@@ -200,7 +202,9 @@ export const PassengerDashboardPage: React.FC = () => {
           <div className="bg-gradient-to-r from-sakay-green to-green-700 rounded-2xl p-6 sm:p-8 text-white">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <h2 className="text-2xl sm:text-3xl font-bold">Welcome back!</h2>
+                <h2 className="text-2xl sm:text-3xl font-bold">
+          Welcome back, {user?.full_name || 'there'}!
+        </h2>
                 <p className="text-green-100 mt-1">
                   Manage your rides, wallet, and payments in one place.
                 </p>

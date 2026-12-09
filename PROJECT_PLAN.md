@@ -128,16 +128,32 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [ ] Receipt generation
 - [ ] Driver payout system
 
-### Feature #7: Ratings, History & Admin
-- [ ] Bidirectional ratings
-- [ ] Ride history
-- [ ] Cancellation policies
-- [ ] Admin dashboard
+### Feature #7: Passenger Dashboard
+- [x] Centralized passenger dashboard (`frontend/src/pages/passenger/PassengerDashboardPage.tsx`)
+- [x] Route `/passenger/dashboard` added under PassengerRoute in `frontend/src/App.tsx`
+- [x] Wallet overview, recent rides, pending payments, pakyawan groups
+- [x] Quick actions linking to all passenger features (book, top up, payment, receipts, pakyawan, SOS)
+- [x] Ride statistics and reporting section
+- [x] Navigation buttons ("Back to Dashboard") added to all passenger pages: RideBookingPage, PakyawanPage, PassengerWalletPage, PaymentPage, ReceiptPage, PassengerRideTrackingPage
+- [x] Navigation buttons ("Back to Dashboard") added to all driver pages: DriverWalletPage, PakyawanDashboardPage (DriverRideTrackingPage, AccreditationStatusPage, DriverRegistrationPage already had navigation)
+- [x] Passenger name displayed in dashboard welcome section via `useAuth` (`user.full_name`)
+- [x] Vitest unit tests — `frontend/src/pages/passenger/PassengerDashboardPage.test.tsx` (20 tests, all passing)
+- [x] Playwright E2E tests — `frontend/e2e/passenger-dashboard.spec.ts` (4 tests, all passing)
+- [x] Documentation — `docs/steps/feature-07-passenger-dashboard.md`
+- [x] Errors & fixes: Wallet/Receipt type naming conflicts resolved via type aliases (commits `d23bd0b`, `6c54fbd`)
+- [x] Errors & fixes: Missing navigation buttons on passenger and driver pages resolved (navigation buttons commit)
+- [x] Errors & fixes: Welcome section missing user name resolved (welcome name commit)
 
 ### Feature #8: Bagyo Mode & Surge Pricing
 - [ ] Surge period management
 - [ ] LGU advisory integration
 - [ ] Dynamic fare multipliers
+
+### Feature #9: Ratings, History & Admin
+- [ ] Bidirectional ratings
+- [ ] Ride history
+- [ ] Cancellation policies
+- [ ] Admin dashboard
 
 ---
 
@@ -323,27 +339,18 @@ git push origin feature/1-auth
 
 ## Next Steps
 
-**Features #1–#4 are complete and verified:**
+**Features #1–#7 are complete and verified:**
 
 - [x] Feature #1: Core Infrastructure & Authentication
 - [x] Feature #2: Driver Onboarding & Accreditation
 - [x] Feature #3: Ride Booking & Matching
 - [x] Feature #4: Trip Execution & Tracking (WebSocket, SOS Bantay, RideTrackingMap)
+- [x] Feature #5: Pakyawan Share-Ride
+- [x] Feature #6: Payment & Wallet
+- [x] Feature #7: Passenger Dashboard
 
-**Next: Feature #5 — Pakyawan Share-Ride**
+**Next: Feature #8 — Bagyo Mode & Surge Pricing**
 
-1. Group matching algorithm (`match_pakyawan_group` in `backend/core/services.py`)
-2. Fare splitting (FareShare model + FareShareSerializer already exist)
-3. Group status management (FORMING → MATCHED → ONGOING → COMPLETED → CANCELLED)
-
-See `docs/steps/feature-05-pakyawan-share-ride.md` for the detailed step-by-step implementation plan.
-
-### Future: Feature #6 — Payment & Wallet
-- Digital wallet (GCash/Maya integration)
-- Payment processing for completed rides
-- FareShare payment linking
-
-### Future: Feature #7 — Bagyo Mode & Surge Pricing
-- Surge period management
-- LGU advisory integration
-- Dynamic fare multipliers
+1. Surge period management
+2. LGU advisory integration
+3. Dynamic fare multipliers

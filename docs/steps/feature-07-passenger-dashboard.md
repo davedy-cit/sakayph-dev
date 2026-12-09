@@ -33,7 +33,44 @@
 
 ### Feature #7 Development Errors & Fixes
 
-No errors encountered during development. All APIs used already exist from Features #3-#6.
+**Error 1: `Identifier 'Wallet' has already been declared` (TypeScript naming conflict)**
+- **Symptom**: `TS2451: Cannot redeclare block-scoped variable 'Wallet'.` at `PassengerDashboardPage.tsx:21:14`. The page imported `Wallet` as a value (icon component) from `lucide-react` and `Wallet` as a type from `../../types`, causing a duplicate identifier error.
+- **Fix**: Changed the type import to use an alias: `import type { Wallet as WalletType, ... } from '../../types'`, and updated `useState<Wallet | null>` to `useState<WalletType | null>`.
+- **Files**: `frontend/src/pages/passenger/PassengerDashboardPage.tsx`
+- **Commit**: `d23bd0b` (fix: resolve Wallet type naming conflict in PassengerDashboardPage)
+
+**Error 2: `Identifier 'Receipt' has already been declared` (TypeScript naming conflict)**
+- **Symptom**: `TS2451: Cannot redeclare block-scoped variable 'Receipt'.` at `PassengerDashboardPage.tsx:21:45`. The page imported `Receipt` as a value (icon component) from `lucide-react` and `Receipt` as a type from `../../types`, causing a duplicate identifier error.
+- **Fix**: Changed the type import to use an alias: `import type { ..., Receipt as ReceiptType, ... } from '../../types'`, and updated `useState<Receipt[]>` to `useState<ReceiptType[]>`.
+- **Files**: `frontend/src/pages/passenger/PassengerDashboardPage.tsx`
+- **Commit**: `6c54fbd` (fix: resolve Receipt type naming conflict in PassengerDashboardPage)
+
+**Resolution pattern**: When a lucide-react icon component shares a name with a TypeScript type import from `../../types`, alias the type import (e.g., `Wallet as WalletType`, `Receipt as ReceiptType`) and update all usages of the type accordingly. This avoids shadowing the icon value import.
+
+**Error 3: Passenger pages missing navigation back to dashboard**
+- **Symptom**: `RideBookingPage.tsx`, `PakyawanPage.tsx`, and `PassengerWalletPage.tsx` had no navigation buttons at all — users could not return to the dashboard or navigate to other passenger pages. `PaymentPage.tsx` and `ReceiptPage.tsx` only had fragile `navigate(-1)` back buttons without an explicit dashboard link.
+- **Fix**: Added a "Back to Dashboard" button to each affected page header, navigating to `/passenger/dashboard`. Imported `ArrowLeft` from `lucide-react` where needed.
+- **Files**:
+  - `frontend/src/pages/passenger/RideBookingPage.tsx` — Added `ArrowLeft` import + Back to Dashboard button in header
+  - `frontend/src/pages/passenger/PakyawanPage.tsx` — Added `ArrowLeft` import + Back to Dashboard button in header area
+  - `frontend/src/pages/passenger/PassengerWalletPage.tsx` — Added `ArrowLeft` import + Back to Dashboard button in header area
+  - `frontend/src/pages/passenger/PaymentPage.tsx` — Added `ArrowLeft` import + Back to Dashboard button alongside existing Back to Ride Details
+  - `frontend/src/pages/passenger/ReceiptPage.tsx` — Added `ArrowLeft` import + Back to Dashboard button alongside existing Back
+- **Commit**: `feat: add back-to-dashboard navigation to passenger pages`
+
+**Error 4: Driver pages missing navigation to other driver features**
+- **Symptom**: `DriverWalletPage.tsx` and `PakyawanDashboardPage.tsx` had no navigation buttons — drivers could not return to the dashboard or access other driver features.
+- **Fix**: Added a "Back to Dashboard" button to each affected page header, navigating to `/driver/dashboard`. Imported `ArrowLeft` from `lucide-react` where needed.
+- **Files**:
+  - `frontend/src/pages/driver/DriverWalletPage.tsx` — Added `ArrowLeft` import + Back to Dashboard button in header area
+  - `frontend/src/pages/driver/PakyawanDashboardPage.tsx` — Added `ArrowLeft` import + Back to Dashboard button in header area
+- **Commit**: `feat: add back-to-dashboard navigation to driver pages`
+
+**Error 5: Passenger dashboard welcome section missing user name**
+- **Symptom**: The welcome section displayed a generic "Welcome back!" without personalizing with the logged-in passenger's name.
+- **Fix**: Imported `useAuth` from `../../contexts/AuthContext`, destructured `user`, and updated the welcome heading to show `Welcome back, {user?.full_name || 'there'}!`.
+- **Files**: `frontend/src/pages/passenger/PassengerDashboardPage.tsx`
+- **Commit**: `feat: show passenger name in dashboard welcome section`
 
 ---
 

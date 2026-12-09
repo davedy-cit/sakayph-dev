@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { paymentApi } from '../../services/paymentApi';
 import type { Receipt } from '../../types';
 import { ReceiptCard } from '../../components/common/ReceiptCard';
@@ -63,6 +64,9 @@ export const ReceiptPage: React.FC = () => {
             View and download your payment receipts.
           </p>
         </div>
+        <Button variant="ghost" size="sm" onClick={() => navigate('/passenger/dashboard')} leftIcon={<ArrowLeft className="w-4 h-4" />}>
+          Back to Dashboard
+        </Button>
         <Button onClick={() => navigate(-1)} variant="outline">
           Back
         </Button>

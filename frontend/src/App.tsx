@@ -22,7 +22,7 @@ import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage'
 import { LGUOfficerDashboardPage } from './pages/driver/LGUOfficerDashboardPage';
 import { BadgeVerificationPage } from './pages/public/BadgeVerificationPage';
 import { SOSAlertPage } from './pages/safety/SOSAlertPage';
-import { PrivateRoute, DriverRoute, LGUOfficerRoute, PassengerRoute } from './components/auth/ProtectedRoute';
+import { PrivateRoute, DriverRoute, LGUOfficerRoute, PassengerRoute, RoleRedirect } from './components/auth/ProtectedRoute';
 import './index.css';
 
 // Create QueryClient
@@ -91,7 +91,7 @@ const AppRoutes: React.FC = () => {
       </Route>
 
       {/* Default redirect */}
-      <Route path="/" element={<Navigate to="/driver/dashboard" replace />} />
+      <Route path="/" element={<RoleRedirect />} />
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );

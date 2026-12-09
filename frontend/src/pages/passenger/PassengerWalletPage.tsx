@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { paymentApi } from '../../services/paymentApi';
 import type { Wallet, Payment, PaymentMethod, PaymentType, Receipt } from '../../types';
 import { WalletCard } from '../../components/common/WalletCard';
@@ -120,11 +121,16 @@ export const PassengerWalletPage: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Passenger Wallet</h1>
-          <p className="text-gray-600 mt-1">
-            Manage your wallet balance, top up funds, and view payment receipts.
-          </p>
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/passenger/dashboard')} leftIcon={<ArrowLeft className="w-4 h-4" />}>
+            Back to Dashboard
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Passenger Wallet</h1>
+            <p className="text-gray-600 mt-1">
+              Manage your wallet balance, top up funds, and view payment receipts.
+            </p>
+          </div>
         </div>
         <Button
           onClick={() => setShowTopupModal(true)}

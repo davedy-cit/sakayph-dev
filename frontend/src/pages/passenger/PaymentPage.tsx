@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { paymentApi } from '../../services/paymentApi';
 import type { PaymentMethod } from '../../types';
 import { PaymentMethodSelector } from '../../components/common/PaymentMethodSelector';
@@ -69,6 +70,9 @@ export const PaymentPage: React.FC = () => {
             Select a payment method to pay for your completed ride.
           </p>
         </div>
+        <Button variant="ghost" size="sm" onClick={() => navigate('/passenger/dashboard')} leftIcon={<ArrowLeft className="w-4 h-4" />}>
+          Back to Dashboard
+        </Button>
         <Button onClick={() => navigate(-1)} variant="outline">
           Back to Ride Details
         </Button>

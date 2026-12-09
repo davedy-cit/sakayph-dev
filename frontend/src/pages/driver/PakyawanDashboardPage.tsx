@@ -2,6 +2,7 @@
 // Driver view of available pakyawan groups to match with
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { pakyawanApi } from '../../services/pakyawanApi';
 import type { PakyawanGroup } from '../../types';
 import { PakyawanGroupList } from '../../components/pakyawan/PakyawanGroupList';
@@ -53,11 +54,16 @@ export const PakyawanDashboardPage: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Pakyawan Groups</h1>
-          <p className="text-gray-600 mt-1">
-            Available share-ride groups you can match with as a driver.
-          </p>
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/driver/dashboard')} leftIcon={<ArrowLeft className="w-4 h-4" />}>
+            Back to Dashboard
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Pakyawan Groups</h1>
+            <p className="text-gray-600 mt-1">
+              Available share-ride groups you can match with as a driver.
+            </p>
+          </div>
         </div>
         <Button onClick={fetchGroups} variant="outline" size="sm" disabled={loading}>
           Refresh

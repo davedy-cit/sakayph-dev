@@ -8,7 +8,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, MapPin, ChevronRight, Clock, Phone, AlertCircle, CheckCircle, Car } from 'lucide-react';
+import { Search, MapPin, ChevronRight, Clock, Phone, AlertCircle, CheckCircle, Car, ArrowLeft } from 'lucide-react';
 import type { RideMode, Ride, RideCreateRequest } from '../../types';
 import { OSMMap, DEFAULT_CENTER, MAP_ICONS } from '../../components/maps/OSMMap';
 import { usePlacesAutocomplete, useGeolocation } from '../../hooks';
@@ -302,6 +302,9 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-4">
+              <Button variant="ghost" size="sm" onClick={() => navigate('/passenger/dashboard')} leftIcon={<ArrowLeft className="w-4 h-4" />}>
+                Back to Dashboard
+              </Button>
               <h1 className="text-xl font-bold text-gray-900">Book a Ride</h1>
             </div>
             {user && (

@@ -114,10 +114,18 @@ export const RegisterPage: React.FC = () => {
       setCountdown(300); // 5 minutes
       showToast({ type: 'success', title: 'Account created', message: 'Enter the 6-digit code to activate your account.' });
     } catch (error: any) {
+      // Backend returns errors as { error: { code, message, details } }
+      // DRF default errors may have .detail at top level
+      const backendMessage = error.response?.data?.error?.message;
+      const drfDetail = error.response?.data?.detail;
+      const fieldErrors = error.response?.data?.error?.details;
+      const fieldMessage = fieldErrors
+        ? Object.values(fieldErrors).flat().join(' ')
+        : null;
       showToast({
         type: 'error',
         title: 'Registration failed',
-        message: error.response?.data?.detail || 'Please try again'
+        message: backendMessage || fieldMessage || drfDetail || 'Please try again',
       });
     } finally {
       setIsSending(false);
