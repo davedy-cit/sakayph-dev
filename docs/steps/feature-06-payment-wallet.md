@@ -292,10 +292,9 @@ curl -X GET http://localhost:8000/api/v1/payments/receipt/{receipt_id}/ \
 
 ---
 
-## Next: Feature #7 — Bagyo Mode & Surge Pricing
-- Surge period management
-- LGU advisory integration
-- Dynamic fare multipliers
+## Next: Feature #7 — Passenger Dashboard
+- Centralized passenger hub with wallet overview, recent rides, pending payments, pakyawan groups, quick actions, safety/SOS, and ride statistics/reporting
+- See `docs/steps/feature-07-passenger-dashboard.md` for full implementation details
 
 ---
 

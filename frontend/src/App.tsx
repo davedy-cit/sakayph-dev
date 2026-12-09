@@ -12,6 +12,7 @@ import { PakyawanPage } from './pages/passenger/PakyawanPage';
 import { PassengerWalletPage } from './pages/passenger/PassengerWalletPage';
 import { PaymentPage } from './pages/passenger/PaymentPage';
 import { ReceiptPage } from './pages/passenger/ReceiptPage';
+import { PassengerDashboardPage } from './pages/passenger/PassengerDashboardPage';
 import { DriverRegistrationPage } from './pages/driver/DriverRegistrationPage';
 import { DriverWalletPage } from './pages/driver/DriverWalletPage';
 import { DriverDashboardPage } from './pages/driver/DriverDashboardPage';
@@ -46,6 +47,7 @@ const AppRoutes: React.FC = () => {
       <Route element={<PrivateRoute />}>
         <Route element={<PassengerRoute />}>
           <Route path="/passenger/book" element={<RideBookingPage />} />
+          <Route path="/passenger/dashboard" element={<PassengerDashboardPage />} />
           <Route path="/passenger/rides/:rideId" element={<PassengerRideTrackingPage />} />
           <Route path="/passenger/pakyawan" element={<PakyawanPage />} />
           <Route path="/passenger/wallet" element={<PassengerWalletPage />} />
