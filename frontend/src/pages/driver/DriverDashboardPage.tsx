@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Car, Shield, Wallet, Clock,
+  Car, Shield, Wallet, Clock, CreditCard, Users,
   LogOut, Settings, ChevronRight,
   TrendingUp,
   FileText, AlertTriangle, MapPin, Phone, CheckCircle, X
@@ -506,9 +506,17 @@ export const DriverDashboardPage: React.FC = () => {
                     <TrendingUp className="w-5 h-5" />
                     <span>Trainings & Certificates</span>
                   </Button>
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/pakyawan')}>
+                    <Users className="w-5 h-5" />
+                    <span>Pakyawan Groups</span>
+                  </Button>
                   <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/earnings')}>
                     <Wallet className="w-5 h-5" />
                     <span>Earnings & Payouts</span>
+                  </Button>
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/wallet')}>
+                    <CreditCard className="w-5 h-5" />
+                    <span>Driver Wallet</span>
                   </Button>
                   <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/profile')}>
                     <Settings className="w-5 h-5" />

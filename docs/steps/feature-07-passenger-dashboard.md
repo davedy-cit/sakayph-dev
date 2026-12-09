@@ -72,6 +72,14 @@
 - **Files**: `frontend/src/pages/passenger/PassengerDashboardPage.tsx`
 - **Commit**: `feat: show passenger name in dashboard welcome section`
 
+**Error 6: Driver dashboard missing navigation to PakyawanGroups and DriverWallet**
+- **Symptom**: `DriverDashboardPage.tsx` had no forward navigation buttons to `PakyawanDashboardPage` (`/driver/pakyawan`) or `DriverWalletPage` (`/driver/wallet`). Drivers could not access pakyawan groups or their wallet from the dashboard, even though both pages already had "Back to Dashboard" buttons.
+- **Fix**: Added two buttons to the Quick Actions section in `DriverDashboardPage.tsx`:
+  - "Pakyawan Groups" → navigates to `/driver/pakyawan` with `Users` icon
+  - "Driver Wallet" → navigates to `/driver/wallet` with `CreditCard` icon
+- **Files**: `frontend/src/pages/driver/DriverDashboardPage.tsx`
+- **Commit**: `feat: add nav to pakyawan and wallet from driver dashboard`
+
 ---
 
 ## Frontend Implementation Steps

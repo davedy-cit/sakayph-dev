@@ -31,6 +31,12 @@ This report documents all files created and modified as part of the passenger da
 | `frontend/src/pages/driver/DriverWalletPage.tsx` | Added `ArrowLeft` import from lucide-react; added "Back to Dashboard" button (`/driver/dashboard`) in header area |
 | `frontend/src/pages/driver/PakyawanDashboardPage.tsx` | Added `ArrowLeft` import from lucide-react; added "Back to Dashboard" button in header area |
 
+### Driver Dashboard — Forward Navigation Added
+
+| File | Change |
+|------|--------|
+| `frontend/src/pages/driver/DriverDashboardPage.tsx` | Added `Users` and `CreditCard` icons to lucide-react import; added "Pakyawan Groups" button (`/driver/pakyawan`) and "Driver Wallet" button (`/driver/wallet`) in Quick Actions section |
+
 ### Documentation
 
 | File | Change |

@@ -136,6 +136,7 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [x] Ride statistics and reporting section
 - [x] Navigation buttons ("Back to Dashboard") added to all passenger pages: RideBookingPage, PakyawanPage, PassengerWalletPage, PaymentPage, ReceiptPage, PassengerRideTrackingPage
 - [x] Navigation buttons ("Back to Dashboard") added to all driver pages: DriverWalletPage, PakyawanDashboardPage (DriverRideTrackingPage, AccreditationStatusPage, DriverRegistrationPage already had navigation)
+- [x] Navigation buttons ("Pakyawan Groups" → `/driver/pakyawan`, "Driver Wallet" → `/driver/wallet`) added to DriverDashboardPage Quick Actions
 - [x] Passenger name displayed in dashboard welcome section via `useAuth` (`user.full_name`)
 - [x] Vitest unit tests — `frontend/src/pages/passenger/PassengerDashboardPage.test.tsx` (20 tests, all passing)
 - [x] Playwright E2E tests — `frontend/e2e/passenger-dashboard.spec.ts` (4 tests, all passing)
