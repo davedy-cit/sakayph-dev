@@ -758,3 +758,92 @@ export interface ModalProps {
   children: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
 }
+
+// ==================== PAYMENT & WALLET TYPES ====================
+
+export type WalletType = 'passenger' | 'driver' | 'system';
+export type PaymentStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'refunded' | 'cancelled';
+export type PaymentType = 'ride_fare' | 'wallet_topup' | 'driver_payout' | 'refund' | 'cancellation_fee';
+export type PaymentMethod = 'gcash' | 'maya' | 'cash' | 'card' | 'bank_transfer' | 'wallet';
+export type PayoutStatus = 'pending' | 'processing' | 'completed' | 'failed';
+export type ReceiptType = 'ride_fare' | 'wallet_topup' | 'driver_payout';
+
+export interface Wallet {
+  id: string;
+  user: string;
+  user_name?: string;
+  user_phone?: string;
+  wallet_type: WalletType;
+  balance: string;
+  currency: string;
+  is_active: boolean;
+  last_transaction_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Payment {
+  id: string;
+  user: string;
+  user_name?: string;
+  ride?: string;
+  ride_id?: string;
+  payment_type: PaymentType;
+  payment_method: PaymentMethod;
+  amount: string;
+  currency: string;
+  status: PaymentStatus;
+  external_reference?: string;
+  processed_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaymentProcessRequest {
+  ride_id: string;
+  payment_method: PaymentMethod;
+}
+
+export interface WalletTopUpRequest {
+  amount: string;
+  payment_method: PaymentMethod;
+}
+
+export interface Payout {
+  id: string;
+  driver: string;
+  driver_name?: string;
+  amount: string;
+  currency: string;
+  status: PayoutStatus;
+  period_start: string;
+  period_end: string;
+  payout_method: string;
+  payout_account: string;
+  payout_name: string;
+  external_reference?: string;
+  processed_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PayoutCreateRequest {
+  amount: string;
+  payout_method: string;
+  payout_account: string;
+  payout_name: string;
+  period_start: string;
+  period_end: string;
+}
+
+export interface Receipt {
+  id: string;
+  payment?: string;
+  receipt_number: string;
+  receipt_type: ReceiptType;
+  payment_amount?: string;
+  payment_type?: string;
+  user_name?: string;
+  issued_at: string;
+  download_url?: string;
+}

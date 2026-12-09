@@ -9,7 +9,11 @@ import { RegisterPage } from './pages/auth/RegisterPage';
 import { RideBookingPage } from './pages/passenger/RideBookingPage';
 import { PassengerRideTrackingPage } from './pages/passenger/PassengerRideTrackingPage';
 import { PakyawanPage } from './pages/passenger/PakyawanPage';
+import { PassengerWalletPage } from './pages/passenger/PassengerWalletPage';
+import { PaymentPage } from './pages/passenger/PaymentPage';
+import { ReceiptPage } from './pages/passenger/ReceiptPage';
 import { DriverRegistrationPage } from './pages/driver/DriverRegistrationPage';
+import { DriverWalletPage } from './pages/driver/DriverWalletPage';
 import { DriverDashboardPage } from './pages/driver/DriverDashboardPage';
 import { DriverRideTrackingPage } from './pages/driver/DriverRideTrackingPage';
 import { PakyawanDashboardPage } from './pages/driver/PakyawanDashboardPage';
@@ -44,6 +48,9 @@ const AppRoutes: React.FC = () => {
           <Route path="/passenger/book" element={<RideBookingPage />} />
           <Route path="/passenger/rides/:rideId" element={<PassengerRideTrackingPage />} />
           <Route path="/passenger/pakyawan" element={<PakyawanPage />} />
+          <Route path="/passenger/wallet" element={<PassengerWalletPage />} />
+          <Route path="/passenger/payment/:rideId" element={<PaymentPage />} />
+          <Route path="/passenger/receipts" element={<ReceiptPage />} />
         </Route>
       </Route>
 
@@ -61,6 +68,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/driver/trainings" element={<div className="p-8 text-center">Trainings Page - Coming Soon</div>} />
           <Route path="/driver/earnings" element={<div className="p-8 text-center">Earnings Page - Coming Soon</div>} />
           <Route path="/driver/pakyawan" element={<PakyawanDashboardPage />} />
+          <Route path="/driver/wallet" element={<DriverWalletPage />} />
         </Route>
       </Route>
 

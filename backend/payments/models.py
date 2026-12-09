@@ -184,3 +184,46 @@ class Payout(TimeStampedUUIDModel, SoftDeleteModel):
 
     def __str__(self):
         return f"Payout {self.id} - {self.driver.full_name} - {self.amount} {self.currency}"
+
+
+class Receipt(TimeStampedUUIDModel, SoftDeleteModel):
+    """Receipt for completed payments."""
+
+    class ReceiptType(models.TextChoices):
+        RIDE_FARE = 'ride_fare', _('Ride Fare Receipt')
+        WALLET_TOPUP = 'wallet_topup', _('Wallet Top-up Receipt')
+        DRIVER_PAYOUT = 'driver_payout', _('Driver Payout Receipt')
+
+    payment = models.OneToOneField(
+        'payments.Payment',
+        on_delete=models.CASCADE,
+        related_name='receipt',
+        verbose_name=_('payment'),
+        null=True,
+        blank=True,
+    )
+    receipt_number = models.CharField(_('receipt number'), max_length=50, unique=True, blank=True)
+    receipt_type = models.CharField(_('receipt type'), max_length=20, choices=ReceiptType.choices)
+    issued_at = models.DateTimeField(_('issued at'), auto_now_add=True)
+    download_url = models.URLField(_('download URL'), blank=True)
+
+    class Meta:
+        db_table = 'receipts'
+        verbose_name = _('receipt')
+        verbose_name_plural = _('receipts')
+        ordering = ['-issued_at']
+        indexes = [
+            models.Index(fields=['receipt_number']),
+            models.Index(fields=['receipt_type']),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.receipt_number:
+            prefix = self.receipt_type.upper().replace('_', '-')
+            self.receipt_number = f"{prefix}-{uuid.uuid4().hex[:8].upper()}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        amount = self.payment.amount if self.payment else 'N/A'
+        currency = self.payment.currency if self.payment else 'PHP'
+        return f"Receipt {self.receipt_number} - {amount} {currency}"

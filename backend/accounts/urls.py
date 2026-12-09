@@ -48,4 +48,5 @@ urlpatterns = [
     path('driver/go-online/', DriverProfileViewSet.as_view({'post': 'go_online'}), name='driver-go-online'),
     path('driver/go-offline/', DriverProfileViewSet.as_view({'post': 'go_offline'}), name='driver-go-offline'),
     path('driver/location/', DriverProfileViewSet.as_view({'post': 'update_location'}), name='driver-update-location'),
+    path('driver/accredit/', DriverProfileViewSet.as_view({'post': 'accredit'}), name='driver-accredit'),
 ]

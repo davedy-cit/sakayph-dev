@@ -407,6 +407,29 @@ class DriverProfileViewSet(viewsets.GenericViewSet):
             status=status_code
         )
 
+    @action(detail=False, methods=['post'])
+    def accredit(self, request):
+        """Test-only: accredit the driver (sets accreditation_status to verified).
+
+        Only available in DEBUG mode. Used by E2E tests to accredit drivers
+        so they can access endpoints requiring IsAccreditedDriver permission.
+        """
+        if not settings.DEBUG:
+            return Response(
+                {'error': 'Endpoint only available in debug mode.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        driver = request.user.driver_profile
+        driver.accreditation_status = Driver.AccreditationStatus.VERIFIED
+        driver.save(update_fields=['accreditation_status', 'updated_at'])
+
+        return Response({
+            'success': True,
+            'message': 'Driver accredited successfully.',
+            'accreditation_status': driver.accreditation_status,
+        }, status=status.HTTP_200_OK)
+
     @action(detail=False, methods=['put', 'patch'])
     def update_profile(self, request):
         """Update driver profile."""

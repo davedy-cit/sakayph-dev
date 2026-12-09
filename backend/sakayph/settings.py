@@ -61,7 +61,7 @@ INSTALLED_APPS = [
     'rides',
     'drivers',
     'maps',
-    'payments',
+    'payments.apps.PaymentsConfig',
     'safety',
     'analytics',
 ]
