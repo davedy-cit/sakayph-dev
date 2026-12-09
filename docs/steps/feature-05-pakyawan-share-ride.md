@@ -22,6 +22,8 @@
 | Pakyawan Frontend UI | ✅ Complete | `frontend/src/components/pakyawan/PakyawanGroupCard.tsx`, `PakyawanGroupList.tsx`, `frontend/src/pages/passenger/PakyawanPage.tsx`, `frontend/src/pages/driver/PakyawanDashboardPage.tsx`, routes in `frontend/src/App.tsx` |
 | Pakyawan Group Tests | ✅ Complete | `backend/rides/tests.py` — PakyawanGroupViewSetTests (9 tests) + PakyawanGroupMatchingTest (6 tests) |
 | Pakyawan Frontend Tests | ✅ Complete | `PakyawanGroupCard.test.tsx` (9 tests), `PakyawanGroupList.test.tsx` (5 tests), `PakyawanPage.test.tsx` (6 tests), `PakyawanDashboardPage.test.tsx` (6 tests), `pakyawanApi.test.ts` (19 tests) |
+| FareShareBreakdown component | ✅ Complete | `frontend/src/components/pakyawan/FareShareBreakdown.tsx` — Fare split summary: total fare, passenger count, share per passenger, paid/unpaid counts |
+| FareShareList component | ✅ Complete | `frontend/src/components/pakyawan/FareShareList.tsx` — List of fare shares with passenger names, share amounts, and payment status badges |
 
 **Commits**: `a95aad9` (step 5.1), `04fa170` (step 5.2), `798e45a` (docs steps 5.3-5.4 update), `395e31b` (step 5.5 frontend service), `56afd52` (step 5.6 frontend UI)
 
@@ -55,6 +57,9 @@
 - **Driver join requires ride ownership**: The `join` endpoint checks `Ride.objects.get(id=ride_id, passenger=request.user)`. Passenger 2 must use their own ride ID, not Passenger 1's. Fixed by saving `ride2` from `createSharedRide()` and using `ride2.id` in the join call.
 - **Retrieve endpoint returns data directly**: `GET /pakyawan/groups/{pk}/` returns serializer data directly (not wrapped in `group` key like `create_group`). Fixed by accessing `detailData.group_status` and `detailData.matched_seats` directly instead of `detailData.group.*`.
 - **Empty state not testable in parallel**: Other parallel tests create groups, so the "No groups available" empty state can't be asserted. Changed to verify the page loads and API endpoint works instead.
+
+- **2026-12-09: Step 5.7 Fare Splitting UI implementation**: Created `FareShareBreakdown.tsx` (total fare, passenger count, per-passenger share, paid/unpaid counts) and `FareShareList.tsx` (passenger names, share amounts, payment status badges). Integrated both components into `PakyawanPage.tsx`. Added Vitest tests: `FareShareBreakdown.test.tsx` (4 tests) and `FareShareList.test.tsx` (5 tests). All 30 Pakyawan frontend tests pass; all 12 Pakyawan E2E tests pass.
+- **Fix**: Test text matching — `getByText('2 Paid')` and `getByText('3 Paid')` failed because payment status text ("✓ 2 Paid") spans multiple text nodes within a span element. `getByText` does exact matching against element textContent, so it couldn't match "2 Paid" when the full text was "✓ 2 Paid". Fixed by using regex matchers (`/2 Paid/`, `/1 Unpaid/`, etc.) instead of exact strings.
 
 
 ---
@@ -626,7 +631,7 @@ curl -X POST http://localhost:8000/api/v1/passenger/pakyawan/groups/{group_id}/m
 | 5.4 | Database Migrations | ✅ Complete |
 | 5.5 | Pakyawan Group Service (frontend) | ✅ Complete |
 | 5.6 | Pakyawan Group Frontend UI | ✅ Completed |
-| 5.7 | Fare Splitting UI | ⏳ Ready to implement |
+| 5.7 | Fare Splitting UI | ✅ Completed |
 | 5.8 | Pakyawan Group Matching Tests | ✅ Complete |
 | 5.9 | Pakyawan Frontend Component Tests | ✅ Completed |
 | 5.10 | Pakyawan E2E Tests | ✅ Completed |

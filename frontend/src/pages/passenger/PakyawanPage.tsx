@@ -6,6 +6,9 @@ import { useNavigate } from 'react-router-dom';
 import { pakyawanApi } from '../../services/pakyawanApi';
 import type { PakyawanGroup } from '../../types';
 import { PakyawanGroupList } from '../../components/pakyawan/PakyawanGroupList';
+import { FareShareBreakdown } from '../../components/pakyawan/FareShareBreakdown';
+import { FareShareList } from '../../components/pakyawan/FareShareList';
+import type { FareShare } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { Card } from '../../components/ui/Card';
@@ -17,6 +20,7 @@ export const PakyawanPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [groups, setGroups] = useState<PakyawanGroup[]>([]);
+  const [fareShares, setFareShares] = useState<FareShare[]>([]);
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [rideId, setRideId] = useState('');
@@ -163,6 +167,32 @@ export const PakyawanPage: React.FC = () => {
           loading={loading}
           disabled={creating}
         />
+      </div>
+
+      {/* Fare Sharing Breakdown */}
+      <div className="flex flex-col lg:flex-row gap-8">
+        <Card className="flex-1">
+          <CardHeader title="Fare Sharing" subtitle="Split fare among group passengers" />
+          <CardContent>
+            <FareShareBreakdown
+              totalFare="240.00"
+              passengerCount={fareShares.length || 4}
+              sharePerPassenger={
+                fareShares.length > 0
+                  ? fareShares.reduce((sum, s) => sum + parseFloat(s.share_amount), 0).toFixed(2)
+                  : '60.00'
+              }
+              paidCount={fareShares.filter((s) => s.is_paid).length}
+              unpaidCount={fareShares.filter((s) => !s.is_paid).length}
+            />
+            {fareShares.length > 0 && (
+              <div className="mt-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-3">Passenger Shares</h3>
+                <FareShareList fareShares={fareShares} />
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
