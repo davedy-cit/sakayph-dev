@@ -8,7 +8,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, MapPin, ChevronRight, Clock, Phone, AlertCircle, CheckCircle, Car, ArrowLeft } from 'lucide-react';
+import { Search, MapPin, ChevronRight, Clock, Phone, AlertCircle, CheckCircle, Car, ArrowLeft, Share2 } from 'lucide-react';
 import type { RideMode, Ride, RideCreateRequest } from '../../types';
 import { OSMMap, DEFAULT_CENTER, MAP_ICONS } from '../../components/maps/OSMMap';
 import { usePlacesAutocomplete, useGeolocation } from '../../hooks';
@@ -46,6 +46,11 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
   const [isBooking, setIsBooking] = useState(false);
   const [ride, setRide] = useState<Ride | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
+
+  // Pakyawan (share-ride) state
+  const [isShared, setIsShared] = useState(false);
+  const [pakyawanDirection, setPakyawanDirection] = useState('');
+  const [pakyawanMaxSeats, setPakyawanMaxSeats] = useState(4);
 
   // Autocomplete state
   const { predictions: pickupPredictions, search: searchPickup, clear: clearPickup } = usePlacesAutocomplete();
@@ -142,6 +147,7 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
         dropoff_lng: dropoffCoords.lng,
         mode_code: selectedMode.mode_code,
         is_trip_chain: false,
+        is_shared: isShared,
       };
 
       const newRide = await rideApi.createRide(rideData);
@@ -153,8 +159,12 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
         message: `Your ${newRide.mode.mode_name} ride has been requested.`,
       });
 
-      // Navigate to ride details/tracking
-      navigate(`/passenger/rides/${newRide.id}`);
+      // Navigate to Pakyawan group creation for shared rides, otherwise to ride tracking
+      if (isShared) {
+        navigate(`/passenger/pakyawan?ride_id=${newRide.id}`);
+      } else {
+        navigate(`/passenger/rides/${newRide.id}`);
+      }
     } catch (error: any) {
       const errorMessage = error.response?.data?.error?.message
         || error.response?.data?.error
@@ -454,6 +464,57 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
                   selectedMode={selectedMode}
                   onModeSelect={setSelectedMode}
                 />
+              </CardContent>
+            </Card>
+
+            {/* Pakyawan Share-Ride Toggle */}
+            <Card>
+              <CardHeader title="Ride Type" subtitle="Choose how you want to travel" />
+              <CardContent className="p-4">
+                <div className="flex items-center gap-4">
+                  <Button
+                    variant={isShared ? 'outline' : 'primary'}
+                    size="sm"
+                    onClick={() => setIsShared(false)}
+                    leftIcon={<Car className="w-4 h-4" />}
+                    className="flex-1"
+                  >
+                    Private Ride
+                  </Button>
+                  <Button
+                    variant={isShared ? 'primary' : 'outline'}
+                    size="sm"
+                    onClick={() => setIsShared(true)}
+                    leftIcon={<Share2 className="w-4 h-4" />}
+                    className="flex-1"
+                  >
+                    Share Ride (Pakyawan)
+                  </Button>
+                </div>
+                {isShared && (
+                  <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 gap-4">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">Direction</label>
+                      <Input
+                        value={pakyawanDirection}
+                        onChange={(e) => setPakyawanDirection(e.target.value)}
+                        placeholder="e.g., Manila → Quezon City"
+                        disabled={isBooking}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-sm font-medium text-gray-700">Max Seats</label>
+                      <Input
+                        type="number"
+                        value={pakyawanMaxSeats}
+                        onChange={(e) => setPakyawanMaxSeats(Math.max(1, Math.min(8, parseInt(e.target.value) || 1)))}
+                        min="1"
+                        max="8"
+                        disabled={isBooking}
+                      />
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
 

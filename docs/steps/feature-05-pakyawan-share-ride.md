@@ -62,6 +62,40 @@
 - **Fix**: Test text matching — `getByText('2 Paid')` and `getByText('3 Paid')` failed because payment status text ("✓ 2 Paid") spans multiple text nodes within a span element. `getByText` does exact matching against element textContent, so it couldn't match "2 Paid" when the full text was "✓ 2 Paid". Fixed by using regex matchers (`/2 Paid/`, `/1 Unpaid/`, etc.) instead of exact strings.
 
 
+### RideBookingPage Pakyawan Option Fix (2026-12-09)
+
+**Bug**: `frontend/src/pages/passenger/RideBookingPage.tsx` had no Pakyawan/Share-Ride option. Passengers could not indicate they wanted to share a ride, and after booking there was no flow to create a Pakyawan group.
+
+**Root causes**:
+1. `RideCreateRequest` type in `frontend/src/types/index.ts` had no `is_shared` field
+2. `Ride` model in `backend/rides/models.py` had no `is_shared` field
+3. `RideCreateSerializer` in `backend/rides/serializers.py` had no `is_shared` field
+4. `PassengerBookingViewSet.create()` in `backend/rides/views.py` did not pass `is_shared` when creating a ride
+5. RideBookingPage UI had no Pakyawan toggle — no way to select share-ride mode
+6. After booking, ride always navigated to `/passenger/rides/:id` with no option to create a Pakyawan group
+
+**Fixes applied**:
+- Added `is_shared = models.BooleanField(default=False)` to `Ride` model (`backend/rides/models.py`)
+- Created migration `rides\migrations\0003_add_is_shared_to_ride.py` and applied it
+- Added `is_shared` field to `RideCreateSerializer` (`backend/rides/serializers.py`)
+- Pass `is_shared` from validated data in `PassengerBookingViewSet.create()` (`backend/rides/views.py`)
+- Added `is_shared?: boolean` to `RideCreateRequest` interface (`frontend/src/types/index.ts`)
+- Added Pakyawan toggle button group (Private Ride / Share Ride (Pakyawan)) in RideBookingPage after RideModeSelector
+- When Pakyawan is selected, show Direction and Max Seats input fields
+- Set `is_shared: true` in the booking request when Pakyawan mode is active
+- After booking a shared ride, navigate to `/passenger/pakyawan?ride_id=<rideId>` to create a Pakyawan group; private rides still go to `/passenger/rides/:id`
+- Updated `PakyawanPage.tsx` to read `ride_id` from URL query params and pre-fill the Ride ID field in the create group form
+
+**Files changed**:
+- `backend/rides/models.py` — Added `is_shared` field to Ride model
+- `backend/rides/migrations/0003_add_is_shared_to_ride.py` — New migration (auto-generated)
+- `backend/rides/serializers.py` — Added `is_shared` to RideCreateSerializer
+- `backend/rides/views.py` — Pass `is_shared` in ride creation
+- `frontend/src/types/index.ts` — Added `is_shared?: boolean` to RideCreateRequest
+- `frontend/src/pages/passenger/RideBookingPage.tsx` — Added Pakyawan toggle, Pakyawan-specific inputs, `is_shared` in booking request, route to Pakyawan page for shared rides
+- `frontend/src/pages/passenger/PakyawanPage.tsx` — Read `ride_id` from query params and pre-fill create group form
+
+
 ---
 
 ## Backend Implementation Steps

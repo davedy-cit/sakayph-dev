@@ -186,6 +186,8 @@ class Ride(TimeStampedUUIDModel, SoftDeleteModel, StatusModel):
 
     # Trip chain (Isang Biyahe)
     is_trip_chain = models.BooleanField(_('is trip chain'), default=False)
+    # Share-ride (Pakyawan) flag
+    is_shared = models.BooleanField(_('is shared ride'), default=False)
     leg_count = models.PositiveSmallIntegerField(_('leg count'), default=1)
 
     # Fare

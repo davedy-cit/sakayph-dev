@@ -113,6 +113,7 @@ class PassengerBookingViewSet(viewsets.GenericViewSet):
                     status=Ride.RideStatus.REQUESTED,
                     fare_estimate=breakdown.total,
                     is_trip_chain=data.get('is_trip_chain', False),
+                    is_shared=data.get('is_shared', False),
                     leg_count=1,
                     passenger_notes=data.get('passenger_notes', ''),
                 )

@@ -2,7 +2,7 @@
 // Main Pakyawan share-ride page for passengers with create group form and available groups list
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { pakyawanApi } from '../../services/pakyawanApi';
 import type { PakyawanGroup } from '../../types';
@@ -19,6 +19,7 @@ import { useToast } from '../../contexts/ToastContext';
 
 export const PakyawanPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { showToast } = useToast();
   const [groups, setGroups] = useState<PakyawanGroup[]>([]);
   const [fareShares, setFareShares] = useState<FareShare[]>([]);
@@ -28,6 +29,14 @@ export const PakyawanPage: React.FC = () => {
   const [direction, setDirection] = useState('');
   const [maxSeats, setMaxSeats] = useState(4);
   const [createError, setCreateError] = useState<string | null>(null);
+
+  // Pre-fill ride ID from query params when coming from RideBookingPage
+  useEffect(() => {
+    const rideIdFromParams = searchParams.get('ride_id');
+    if (rideIdFromParams) {
+      setRideId(rideIdFromParams);
+    }
+  }, [searchParams]);
 
   const fetchGroups = useCallback(async () => {
     setLoading(true);

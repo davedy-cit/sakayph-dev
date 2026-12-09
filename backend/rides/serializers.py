@@ -174,6 +174,7 @@ class RideCreateSerializer(serializers.Serializer):
     )
     passenger_notes = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
     is_trip_chain = serializers.BooleanField(required=False, default=False)
+    is_shared = serializers.BooleanField(required=False, default=False)
 
     def validate(self, data):
         """Validate booking request."""

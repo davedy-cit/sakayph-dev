@@ -626,6 +626,7 @@ export interface RideCreateRequest {
   mode_code: RideModeType;
   passenger_notes?: string;
   is_trip_chain?: boolean;
+  is_shared?: boolean;
 }
 
 export interface RideCancelRequest {

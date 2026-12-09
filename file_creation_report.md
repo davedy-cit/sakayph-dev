@@ -5,11 +5,12 @@
 
 ## Summary
 
-This report documents all files created and modified as part of the passenger dashboard navigation improvements. Changes include:
+This report documents all files created and modified as part of the passenger dashboard navigation improvements and the RideBookingPage Pakyawan option fix. Changes include:
 
 1. Added "Back to Dashboard" navigation buttons to all passenger pages missing them
 2. Added "Back to Dashboard" navigation buttons to all driver pages missing them
 3. Added passenger name to the dashboard welcome section
+4. Fixed RideBookingPage missing Pakyawan/Share-Ride option — added Pakyawan toggle, `is_shared` field, Pakyawan-specific inputs, and route to Pakyawan page after shared booking
 
 ## Files Modified
 
@@ -43,6 +44,26 @@ This report documents all files created and modified as part of the passenger da
 |------|--------|
 | `docs/steps/feature-07-passenger-dashboard.md` | Added Error 3 (passenger pages missing navigation), Error 4 (driver pages missing navigation), Error 5 (welcome section missing user name) to Errors & Fixes Log |
 | `PROJECT_PLAN.md` | Updated Feature #7 checklist to include navigation button additions and welcome personalization |
+| `docs/steps/feature-05-pakyawan-share-ride.md` | Added Errors & Fixes entry for RideBookingPage Pakyawan option fix (is_shared field, Pakyawan toggle, route to Pakyawan page) |
+| `PROJECT_PLAN.md` | Updated Feature #5 checklist with RideBookingPage Pakyawan option items |
+
+### RideBookingPage Pakyawan Fix — Backend
+
+| File | Change |
+|------|--------|
+| `backend/rides/models.py` | Added `is_shared = models.BooleanField(default=False)` field to Ride model |
+| `backend/rides/migrations/0003_add_is_shared_to_ride.py` | New migration: Add field is_shared to ride |
+| `backend/rides/serializers.py` | Added `is_shared` field to RideCreateSerializer |
+| `backend/rides/views.py` | Pass `is_shared` from validated data in `PassengerBookingViewSet.create()` |
+
+### RideBookingPage Pakyawan Fix — Frontend
+
+| File | Change |
+|------|--------|
+| `frontend/src/types/index.ts` | Added `is_shared?: boolean` to RideCreateRequest interface |
+| `frontend/src/pages/passenger/RideBookingPage.tsx` | Added Pakyawan toggle button group (Private Ride / Share Ride (Pakyawan)), Direction and Max Seats inputs when sharing is enabled, `is_shared` in booking request, route to `/passenger/pakyawan?ride_id=<id>` for shared rides |
+| `frontend/src/pages/passenger/PakyawanPage.tsx` | Read `ride_id` from URL query params via `useSearchParams` and pre-fill Ride ID field in create group form |
+
 
 ### Previously Modified (from earlier session, included in this commit)
 

@@ -121,6 +121,11 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [ ] Group matching algorithm
 - [ ] Fare splitting (FareShare)
 - [ ] Group status management
+- [x] RideBookingPage Pakyawan/Share-Ride option (toggle, direction, max seats inputs, `is_shared` field, route to Pakyawan page after shared booking)
+- [x] Ride model `is_shared` field + migration
+- [x] RideCreateSerializer `is_shared` field
+- [x] RideCreateRequest type `is_shared` field
+- [x] PakyawanPage pre-fills ride_id from query params
 
 ### Feature #6: Payment & Wallet
 - [ ] Digital wallet (GCash/Maya integration)
