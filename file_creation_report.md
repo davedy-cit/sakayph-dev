@@ -113,6 +113,24 @@ This report documents all files created and modified as part of the passenger da
 | AccreditationStatusPage | ✅ Already existed | "Re-apply" / "Apply for Renewal" → `/driver/registration` |
 | DriverRegistrationPage | — | "Back" → `/driver/dashboard` (step 1) or previous step |
 
+### Recent Fixes (2026-12-09) — Driver Vehicle Management, QR Code, Ride Request Filtering
+
+| File | Change |
+|------|--------|
+| `frontend/src/components/driver/VehicleCard.tsx` | Added `isLoading` prop, `isDeleting` state, made `confirmDelete` async with `await onDelete?.(vehicle.id)` before closing modal, pass `isLoading={isDeleting}` to `ConfirmModal` and Delete `Button` |
+| `frontend/src/pages/driver/DriverDashboardPage.tsx` | Added `deletingVehicleId`/`settingPrimaryVehicleId` state, try/finally in `handleSetPrimaryVehicle`/`handleDeleteVehicle` to clear loading state, added ride request filtering by primary vehicle type (`r.mode.mode_code === primaryVehicleType`) |
+| `frontend/src/components/driver/AccreditationBadge.tsx` | Import `QRCode` from `qrcode`, added `qrCodeDataUrl` state, `useEffect` generating QR from `badgeData.verification_url`, img src uses `qrCodeDataUrl \|\| badgeData.qr_code_url!` |
+| `frontend/src/pages/driver/AccreditationStatusPage.tsx` | Same QR code generation pattern as AccreditationBadge (client-side QR from verification_url) |
+| `frontend/src/types/index.ts` | Changed `qr_code_url: string` to `qr_code_url?: string` in `BadgeData` interface |
+
+#### Fix Summary
+
+1. **Driver Vehicle Delete/Set-Primary Buttons**: Delete modal no longer closes before delete completes; buttons show loading states; double-submission prevented via `isDeleting`/`settingPrimaryVehicleId` loading state tracking.
+
+2. **QR Code Thumbnail in Driver Badge**: Client-side QR code generation from `badgeData.verification_url` using `QRCode.toDataURL()` works regardless of backend `qr_code_url` availability. "View QR" button now displays the QR code in modal.
+
+3. **Driver Ride Request Pop-up Filtering**: Ride requests are now filtered to match the driver's primary vehicle type (`r.mode.mode_code === profile.primary_vehicle.vehicle_type`), so drivers only see requests for their vehicle type.
+
 ## TypeScript Verification
 
 `npx tsc --noEmit` completed with **no errors** after all changes.

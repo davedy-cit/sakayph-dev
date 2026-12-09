@@ -1448,7 +1448,60 @@ The 7 skipped tests are due to backend badge_number unique constraint preventing
 
 ---
 
-*Last updated: 2026-12-02*
+### 72. Driver Vehicle Delete/Set-Primary Buttons Not Working Properly
+
+**Error**: In the driver "Your Vehicles" section, the delete and set-primary buttons were not working properly - the delete modal would close before the delete operation completed, and there was no loading state to prevent double submission. The set-primary button also had no loading indicator.
+
+**Root Cause**: `VehicleCard.confirmDelete` was not async - it called `onDelete` but immediately closed the modal without awaiting completion. The `ConfirmModal` and Delete button had no loading state (`isLoading` prop not wired). In `DriverDashboardPage`, `handleSetPrimaryVehicle` and `handleDeleteVehicle` had no loading state tracking.
+
+**Fix Applied**:
+1. `frontend/src/components/driver/VehicleCard.tsx`: Added `isLoading` prop, `isDeleting` state, made `confirmDelete` async with `await onDelete?.(vehicle.id)` before `setShowDeleteConfirm(false)`, pass `isLoading={isDeleting}` to `ConfirmModal` and Delete `Button`.
+2. `frontend/src/pages/driver/DriverDashboardPage.tsx`: Added `deletingVehicleId`/`settingPrimaryVehicleId` state, try/finally in `handleSetPrimaryVehicle`/`handleDeleteVehicle` to clear loading state, pass `isLoading={deletingVehicleId !== null || settingPrimaryVehicleId !== null}` to `VehicleList`.
+
+**Files**: `frontend/src/components/driver/VehicleCard.tsx`, `frontend/src/pages/driver/DriverDashboardPage.tsx`
+
+**Test Results**: TypeScript compiles cleanly (0 errors). No unit tests exist for VehicleCard or DriverDashboardPage.
+
+---
+
+### 73. QR Code Thumbnail Not Displaying in Driver Badge / View QR Button Not Working
+
+**Error**: QR code thumbnail not displaying in driver badge card, and clicking the "View QR" button did not display a QR code. The frontend relied solely on the backend-provided `qr_code_url` which may be unavailable (e.g., QR image not saved by backend).
+
+**Root Cause**: No client-side QR generation fallback. Frontend `img src` used `badgeData.qr_code_url` directly, and the BadgeData interface declared `qr_code_url` as required (`string`), causing issues when backend doesn't provide it.
+
+**Fix Applied**:
+1. `frontend/src/components/driver/AccreditationBadge.tsx`: Import `QRCode` from `qrcode`, added `qrCodeDataUrl` state, `useEffect` generating QR from `badgeData.verification_url`, img src uses `qrCodeDataUrl || badgeData.qr_code_url!`.
+2. `frontend/src/pages/driver/AccreditationStatusPage.tsx`: Same QR code generation pattern as AccreditationBadge.
+3. `frontend/src/types/index.ts`: Changed `qr_code_url: string` to `qr_code_url?: string` in `BadgeData` interface.
+
+**Files**: `frontend/src/components/driver/AccreditationBadge.tsx`, `frontend/src/pages/driver/AccreditationStatusPage.tsx`, `frontend/src/types/index.ts`
+
+**Test Results**: TypeScript compiles cleanly (0 errors). No unit tests exist for AccreditationBadge or AccreditationStatusPage.
+
+---
+
+### 74. Driver Ride Request Pop-up Not Filtering by Primary Vehicle Type
+
+**Error**: Driver ride request pop-up showed all ride requests regardless of vehicle type, not filtering to show only requests matching the driver's primary vehicle type.
+
+**Root Cause**: No vehicle type filtering applied when fetching ride requests in the polling loop in `DriverDashboardPage`.
+
+**Fix Applied**: Added filter in `DriverDashboardPage.fetchRequests` to only show requests matching the driver's primary vehicle type:
+```typescript
+const primaryVehicleType = profile?.primary_vehicle?.vehicle_type;
+if (primaryVehicleType) {
+  requests = requests.filter(r => r.mode.mode_code === primaryVehicleType);
+}
+```
+
+**Files**: `frontend/src/pages/driver/DriverDashboardPage.tsx`
+
+**Test Results**: TypeScript compiles cleanly (0 errors). No unit tests exist for DriverDashboardPage.
+
+---
+
+*Last updated: 2026-12-09*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Backend Complete, Frontend Complete, API Tests Complete (69 passing, 1 skipped)*
-*Fixed: Issues #65-69 (Upload limits, route redirect, document types, base64 encoding, verification link generation)*
+*Fixed: Issues #65-74 (Upload limits, route redirect, document types, base64 encoding, verification link generation, vehicle delete/set-primary, QR code thumbnail, ride request filtering)*
