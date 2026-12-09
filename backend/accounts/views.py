@@ -391,6 +391,9 @@ class DriverProfileViewSet(viewsets.GenericViewSet):
             user.user_role = User.UserRole.DRIVER
             user.save(update_fields=['user_role'])
 
+        # Check if driver profile already exists (e.g. created by post_save signal)
+        driver_exists = Driver.objects.filter(id=user.id).exists()
+
         # Let serializer handle creation/update - don't pre-create Driver
         serializer = DriverRegistrationSerializer(
             data=request.data, context={'request': request}
@@ -398,9 +401,10 @@ class DriverProfileViewSet(viewsets.GenericViewSet):
         serializer.is_valid(raise_exception=True)
         driver = serializer.save()
 
+        status_code = status.HTTP_200_OK if driver_exists else status.HTTP_201_CREATED
         return Response(
             DriverProfileSerializer(driver).data,
-            status=status.HTTP_201_CREATED
+            status=status_code
         )
 
     @action(detail=False, methods=['put', 'patch'])

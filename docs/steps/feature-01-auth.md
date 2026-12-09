@@ -568,6 +568,27 @@ curl -X GET http://localhost:8000/api/v1/auth/profile/me/ \
 
 ---
 
+## Backend Test vs Production Comparison (2026-12-09)
+
+Compared `backend/accounts/tests.py` against production code in `backend/accounts/views.py`, `backend/rides/views.py`, `backend/safety/views.py`, and `backend/drivers/views.py`. All response formats, status codes, and URL names match except for **one fix**:
+
+### Fix: `register_driver` status code mismatch
+
+**File**: `backend/accounts/views.py` — `DriverProfileViewSet.register_driver`
+
+**Problem**: `register_driver` always returned `status.HTTP_201_CREATED`, but `test_register_driver_profile` in `backend/accounts/tests.py` expects `status.HTTP_200_OK` when the driver profile already exists (created by post_save signal on User creation).
+
+**Fix**: Check if `Driver.objects.filter(id=user.id).exists()` before saving. Return `HTTP_200_OK` if the profile already exists (update case), `HTTP_201_CREATED` if creating new.
+
+All other backend tests match production:
+- **accounts**: register (201), login (200), verify_otp (200), go_online (200/400), update_location (200) ✅
+- **rides**: PakyawanGroup CRUD (list/retrieve/create/join/match/start/complete), ride booking, accept/decline/start/end, rate ✅
+- **safety**: SOS trigger/list/resolve, trusted contacts list/create ✅
+- **drivers**: vehicle CRUD, accreditation, profile, LGU officer actions ✅
+- **URL names**: all `reverse()` names match urlpatterns ✅
+
+---
+
 ## Troubleshooting
 
 ### Common Issues
