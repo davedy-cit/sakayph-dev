@@ -122,6 +122,7 @@ This report documents all files created and modified as part of the passenger da
 | `frontend/src/components/driver/AccreditationBadge.tsx` | Import `QRCode` from `qrcode`, added `qrCodeDataUrl` state, `useEffect` generating QR from `badgeData.verification_url`, img src uses `qrCodeDataUrl \|\| badgeData.qr_code_url!` |
 | `frontend/src/pages/driver/AccreditationStatusPage.tsx` | Same QR code generation pattern as AccreditationBadge (client-side QR from verification_url) |
 | `frontend/src/types/index.ts` | Changed `qr_code_url: string` to `qr_code_url?: string` in `BadgeData` interface |
+| `frontend/src/components/auth/ProtectedRoute.tsx` | Added accreditation status check to `DriverRoute` — non-accredited drivers redirected to `/driver/accreditation/status` and blocked from all other driver features until LGU approval |
 
 #### Fix Summary
 
@@ -130,6 +131,8 @@ This report documents all files created and modified as part of the passenger da
 2. **QR Code Thumbnail in Driver Badge**: Client-side QR code generation from `badgeData.verification_url` using `QRCode.toDataURL()` works regardless of backend `qr_code_url` availability. "View QR" button now displays the QR code in modal.
 
 3. **Driver Ride Request Pop-up Filtering**: Ride requests are now filtered to match the driver's primary vehicle type (`r.mode.mode_code === profile.primary_vehicle.vehicle_type`), so drivers only see requests for their vehicle type.
+
+4. **Driver Accreditation Access Control**: `DriverRoute` now checks driver accreditation status via `driverApi.getAccreditation()`. Drivers whose accreditation is not `verified` are redirected to `/driver/accreditation/status` and blocked from accessing dashboard, rides, vehicles, and other driver features until an LGU officer approves their application. Exempts `/driver/accreditation/status`, `/driver/registration`, and `/driver/register` so drivers can still apply. Accredited drivers skip re-check on subsequent navigations.
 
 ## TypeScript Verification
 

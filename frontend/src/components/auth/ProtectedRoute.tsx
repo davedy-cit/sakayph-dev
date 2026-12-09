@@ -1,8 +1,9 @@
 // Protected Route Components for Authentication & Authorization
-import React from 'react';
-import { Navigate, useLocation, Outlet } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Navigate, useLocation, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { Spinner } from '../ui/Spinner';
+import { driverApi } from '../../services/api';
 
 export const PrivateRoute: React.FC = () => {
   const { isLoading, isAuthenticated } = useAuth();
@@ -25,6 +26,55 @@ export const PrivateRoute: React.FC = () => {
 
 export const DriverRoute: React.FC = () => {
   const { user, isLoading, isAuthenticated, userLoaded } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [accreditationChecked, setAccreditationChecked] = useState(false);
+  const [isAccredited, setIsAccredited] = useState(false);
+
+  useEffect(() => {
+    // Pages that do not require accreditation verification
+    const exemptPaths = [
+      '/driver/accreditation/status',
+      '/driver/registration',
+      '/driver/register',
+    ];
+
+    if (exemptPaths.includes(location.pathname)) {
+      setAccreditationChecked(true);
+      setIsAccredited(false);
+      return;
+    }
+
+    // If already verified as accredited, skip re-check on subsequent navigations
+    if (accreditationChecked && isAccredited) {
+      return;
+    }
+
+    const checkAccreditation = async () => {
+      if (!user || user.user_role !== 'driver') {
+        setAccreditationChecked(true);
+        return;
+      }
+
+      try {
+        const accreditation = await driverApi.getAccreditation();
+        const verified = accreditation.accreditation_status === 'verified';
+        setIsAccredited(verified);
+        setAccreditationChecked(true);
+
+        if (!verified) {
+          navigate('/driver/accreditation/status', { replace: true });
+        }
+      } catch (error) {
+        // Accreditation endpoint may return 500 for drivers without an application
+        // Redirect to accreditation status page so they can apply
+        setAccreditationChecked(true);
+        navigate('/driver/accreditation/status', { replace: true });
+      }
+    };
+
+    checkAccreditation();
+  }, [user, location.pathname, navigate, accreditationChecked, isAccredited]);
 
   if (isLoading || !userLoaded) {
     return (
@@ -36,6 +86,18 @@ export const DriverRoute: React.FC = () => {
 
   if (!isAuthenticated || !user || user.user_role !== 'driver') {
     return <Navigate to="/login" replace />;
+  }
+
+  if (!accreditationChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  if (!isAccredited) {
+    return <Navigate to="/driver/accreditation/status" replace />;
   }
 
   return <Outlet />;

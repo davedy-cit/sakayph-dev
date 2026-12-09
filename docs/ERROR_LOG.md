@@ -1501,7 +1501,22 @@ if (primaryVehicleType) {
 
 ---
 
+### 75. New Driver Registration Not Restricted Until LGU Approval
+
+**Error**: Newly registered drivers could access all driver features (dashboard, rides, vehicles, etc.) before their accreditation application was approved by an LGU officer. There was no accreditation status check on driver routes, so a driver with a pending or non-existent accreditation could still go online and accept rides.
+
+**Root Cause**: `DriverRoute` in `ProtectedRoute.tsx` only checked `user.user_role === 'driver'` without verifying accreditation status. `RoleRedirect` and `LoginPage.getRedirectPath` sent all drivers to `/driver/dashboard` regardless of accreditation status.
+
+**Fix Applied**:
+1. `frontend/src/components/auth/ProtectedRoute.tsx`: Modified `DriverRoute` to check driver accreditation status via `driverApi.getAccreditation()`. Non-accredited drivers (status not `verified`) are redirected to `/driver/accreditation/status` and blocked from all other driver features. Exempted `/driver/accreditation/status`, `/driver/registration`, and `/driver/register` from the check so drivers can still apply. Accredited drivers skip re-check on subsequent navigations. The accreditation endpoint returning 500 for drivers without an application is handled gracefully (redirects to accreditation status page).
+
+**Files**: `frontend/src/components/auth/ProtectedRoute.tsx`
+
+**Test Results**: TypeScript compiles cleanly (0 errors). Vitest: 98 passed, 26 failed (all pre-existing, unrelated to this change). No unit tests exist for ProtectedRoute.
+
+---
+
 *Last updated: 2026-12-09*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Backend Complete, Frontend Complete, API Tests Complete (69 passing, 1 skipped)*
-*Fixed: Issues #65-74 (Upload limits, route redirect, document types, base64 encoding, verification link generation, vehicle delete/set-primary, QR code thumbnail, ride request filtering)*
+*Fixed: Issues #65-75 (Upload limits, route redirect, document types, base64 encoding, verification link generation, vehicle delete/set-primary, QR code thumbnail, ride request filtering, driver accreditation access control)*
