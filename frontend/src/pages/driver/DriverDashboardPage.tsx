@@ -112,6 +112,12 @@ export const DriverDashboardPage: React.FC = () => {
 
         // Filter out rides the driver has already declined
         requests = requests.filter(r => !declinedRideIdsRef.current.has(r.id));
+
+        // Filter ride requests to match the driver's primary vehicle type
+        const primaryVehicleType = profile?.primary_vehicle?.vehicle_type;
+        if (primaryVehicleType) {
+          requests = requests.filter(r => r.mode.mode_code === primaryVehicleType);
+        }
         setRideRequests(requests);
 
         // Show the first unhandled request in modal
