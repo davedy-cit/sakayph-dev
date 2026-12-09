@@ -49,6 +49,13 @@
 - `PakyawanPage.test.tsx`: `screen.getByLabelText(/Ride ID/i)` failed because plain `<label>` elements without `htmlFor` aren't associated with inputs by `getByLabelText`. Changed to `screen.getByPlaceholderText(/Enter ride ID/i)` and `screen.getByPlaceholderText(/e\.g\./i)`. Added `await waitFor` for async state updates after `renderPage()`.
 - `PakyawanDashboardPage.test.tsx`: Same async timing issue - added `await waitFor` before checking for group content that loads after `listGroups` resolves.
 
+### E2E Test Implementation Errors & Fixes (2026-12-09)
+- **Location MultipleObjectsReturned**: Backend `Location.objects.get_or_create()` fails when duplicate Location records exist (seed data at (14.6757, 121.0441) and (14.5995, 120.9842)). Fixed by using random coordinate offsets per ride creation (`uniqueCoords()` with ±0.05 degree random offset).
+- **Parallel test database sharing**: Playwright runs 4 workers in parallel sharing the same database. Groups from one test are visible to another, causing `getByText` strict mode violations. Fixed by using unique direction strings per test (`uniqueDirection()` with counter) and `.first()` on text selectors.
+- **Driver join requires ride ownership**: The `join` endpoint checks `Ride.objects.get(id=ride_id, passenger=request.user)`. Passenger 2 must use their own ride ID, not Passenger 1's. Fixed by saving `ride2` from `createSharedRide()` and using `ride2.id` in the join call.
+- **Retrieve endpoint returns data directly**: `GET /pakyawan/groups/{pk}/` returns serializer data directly (not wrapped in `group` key like `create_group`). Fixed by accessing `detailData.group_status` and `detailData.matched_seats` directly instead of `detailData.group.*`.
+- **Empty state not testable in parallel**: Other parallel tests create groups, so the "No groups available" empty state can't be asserted. Changed to verify the page loads and API endpoint works instead.
+
 
 ---
 
@@ -622,7 +629,7 @@ curl -X POST http://localhost:8000/api/v1/passenger/pakyawan/groups/{group_id}/m
 | 5.7 | Fare Splitting UI | ⏳ Ready to implement |
 | 5.8 | Pakyawan Group Matching Tests | ✅ Complete |
 | 5.9 | Pakyawan Frontend Component Tests | ✅ Completed |
-| 5.10 | Pakyawan E2E Tests | ⏳ Ready to implement |
+| 5.10 | Pakyawan E2E Tests | ✅ Completed |
 
 ### Next: Feature #6 — Payment & Wallet
 - Digital wallet (GCash/Maya integration)
