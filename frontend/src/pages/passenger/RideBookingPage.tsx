@@ -572,14 +572,49 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
                       <div className="flex items-start gap-2">
                         <Share2 className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />
                         <div className="flex-1">
-                          <p className="text-sm text-green-700 font-medium">Per-Passenger Fare (Shared)</p>
-                          <p className="text-sm text-green-600">
-                            ₱{(parseFloat(estimate.total_fare) / (selectedMode.seat_capacity || 4)).toFixed(2)}
-                            per passenger
-                          </p>
-                          <p className="text-xs text-green-500 mt-1">
-                            Total fare ₱{parseFloat(estimate.total_fare).toFixed(2)} ÷ {selectedMode.seat_capacity} seats
-                          </p>
+                          <div className="space-y-3">
+                            <div className="flex items-start gap-2">
+                              <div className="flex-1">
+                                <p className="text-sm text-green-700 font-medium">Per-Passenger Fare (Shared)</p>
+                                <p className="text-lg font-bold text-green-600">
+                                  ₱{(parseFloat(estimate.total_fare) / (selectedMode.seat_capacity || 4)).toFixed(2)}
+                                  per passenger
+                                </p>
+                              </div>
+                              <div className="text-right">
+                                <p className="text-xs text-green-500 font-medium">{selectedMode.seat_capacity} seats</p>
+                                <p className="text-xs text-green-500">shared ride</p>
+                              </div>
+                            </div>
+                            <div className="pt-2 border-t border-green-200/50 space-y-2">
+                              <div className="flex justify-between text-xs text-green-600">
+                                <span>Base Fare per Passenger</span>
+                                <span>₱{(parseFloat(estimate.base_fare) / (selectedMode.seat_capacity || 4)).toFixed(2)}</span>
+                              </div>
+                              <div className="flex justify-between text-xs text-green-600">
+                                <span>Distance Fare per Passenger</span>
+                                <span>₱{(parseFloat(estimate.distance_fare) / (selectedMode.seat_capacity || 4)).toFixed(2)}</span>
+                              </div>
+                              <div className="flex justify-between text-xs text-green-600">
+                                <span>Booking Fee per Passenger</span>
+                                <span>₱{(parseFloat(estimate.booking_fee) / (selectedMode.seat_capacity || 4)).toFixed(2)}</span>
+                              </div>
+                              {parseFloat(estimate.surge_amount) > 0 && (
+                                <div className="flex justify-between text-xs text-green-600">
+                                  <span>Surge per Passenger</span>
+                                  <span>₱{(parseFloat(estimate.surge_amount) / (selectedMode.seat_capacity || 4)).toFixed(2)}</span>
+                                </div>
+                              )}
+                              <div className="flex justify-between text-xs font-semibold text-green-800 pt-1 border-t border-green-200/50">
+                                <span>Total per Passenger</span>
+                                <span>₱{(parseFloat(estimate.total_fare) / (selectedMode.seat_capacity || 4)).toFixed(2)}</span>
+                              </div>
+                            </div>
+                            <p className="text-xs text-green-500 mt-2">
+                              Total fare ₱{parseFloat(estimate.total_fare).toFixed(2)} ÷ {selectedMode.seat_capacity} seats =
+                              ₱{(parseFloat(estimate.total_fare) / (selectedMode.seat_capacity || 4)).toFixed(2)} per passenger
+                            </p>
+                          </div>
                         </div>
                       </div>
                     </div>
