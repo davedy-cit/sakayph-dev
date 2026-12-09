@@ -18,7 +18,7 @@ import {
   CheckCircle2,
   RefreshCw,
 } from 'lucide-react';
-import type { Wallet, Payment, Receipt, Ride, PakyawanGroup } from '../../types';
+import type { Wallet as WalletType, Payment, Receipt, Ride, PakyawanGroup } from '../../types';
 import { paymentApi } from '../../services/paymentApi';
 import { rideApi } from '../../services/rideApi';
 import { pakyawanApi } from '../../services/pakyawanApi';
@@ -32,7 +32,7 @@ export const PassengerDashboardPage: React.FC = () => {
   const { showToast } = useToast();
 
   // State
-  const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [wallet, setWallet] = useState<WalletType | null>(null);
   const [rides, setRides] = useState<Ride[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
