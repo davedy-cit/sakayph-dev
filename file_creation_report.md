@@ -46,6 +46,7 @@ This report documents all files created and modified as part of the passenger da
 | `docs/steps/feature-07-passenger-dashboard.md` | Added Error 3 (passenger pages missing navigation), Error 4 (driver pages missing navigation), Error 5 (welcome section missing user name) to Errors & Fixes Log |
 | `PROJECT_PLAN.md` | Updated Feature #7 checklist to include navigation button additions and welcome personalization |
 | `docs/steps/feature-05-pakyawan-share-ride.md` | Added Errors & Fixes entry for RideBookingPage Pakyawan option fix (is_shared field, Pakyawan toggle, route to Pakyawan page) |
+| `docs/steps/feature-05-pakyawan-share-ride.md` | Added Errors & Fixes entry for INTERNAL_SERVER_ERROR on Pakyawan group creation (try/except fix in create_group) |
 | `PROJECT_PLAN.md` | Updated Feature #5 checklist with RideBookingPage Pakyawan option items |
 
 ### RideBookingPage Pakyawan Fix — Backend
@@ -56,6 +57,13 @@ This report documents all files created and modified as part of the passenger da
 | `backend/rides/migrations/0003_add_is_shared_to_ride.py` | New migration: Add field is_shared to ride |
 | `backend/rides/serializers.py` | Added `is_shared` field to RideCreateSerializer |
 | `backend/rides/views.py` | Pass `is_shared` from validated data in `PassengerBookingViewSet.create()` |
+| `backend/rides/views.py` | Added `import logging` and try/except around `create_group()` method body to catch unhandled exceptions and prevent 500 INTERNAL_SERVER_ERROR |
+
+### Pakyawan Group Creation INTERNAL_SERVER_ERROR Fix
+
+| File | Change |
+|------|--------|
+| `backend/rides/views.py` | Wrapped `create_group()` method body in try/except to catch unhandled exceptions (TypeError, ValueError, IntegrityError, DataError) and return proper error response instead of generic INTERNAL_SERVER_ERROR |
 
 ### RideBookingPage Pakyawan Fix — Frontend
 

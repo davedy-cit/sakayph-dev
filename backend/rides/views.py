@@ -1,6 +1,7 @@
 """
 Views for rides app - split into passenger, driver, and general modules.
 """
+import logging
 import uuid
 from decimal import Decimal
 from django.utils import timezone
@@ -873,49 +874,57 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=['post'])
     def create_group(self, request):
         """Create a new pakyawan group from a ride."""
-        ride_id = request.data.get('ride_id')
-        direction = request.data.get('direction')
-        max_seats = int(request.data.get('max_seats', 4))
-
-        ride = get_object_or_404(Ride, id=ride_id, passenger=request.user)
-
-        if not ride.mode.is_shared:
-            return Response(
-                {'error': 'Ride mode does not support shared rides.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # Check if ride already has a pakyawan group
+        logger = logging.getLogger('rides.pakyawan')
         try:
-            if ride.pakyawan_group:
+            ride_id = request.data.get('ride_id')
+            direction = request.data.get('direction')
+            max_seats = int(request.data.get('max_seats', 4))
+
+            ride = get_object_or_404(Ride, id=ride_id, passenger=request.user)
+
+            if not ride.mode.is_shared:
                 return Response(
-                    {'error': 'Ride already belongs to a pakyawan group.'},
+                    {'error': 'Ride mode does not support shared rides.'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
-        except PakyawanGroup.DoesNotExist:
-            pass
 
-        group = PakyawanGroup.objects.create(
-            ride=ride,
-            direction=direction,
-            max_seats=max_seats,
-            matched_seats=1,
-            group_status=PakyawanGroup.GroupStatus.FORMING,
-        )
+            # Check if ride already has a pakyawan group
+            try:
+                if ride.pakyawan_group:
+                    return Response(
+                        {'error': 'Ride already belongs to a pakyawan group.'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+            except PakyawanGroup.DoesNotExist:
+                pass
 
-        FareShare.objects.create(
-            passenger=request.user,
-            group=group,
-            passenger_count=1,
-            share_amount=ride.fare_estimate,
-            is_paid=False,
-        )
+            group = PakyawanGroup.objects.create(
+                ride=ride,
+                direction=direction,
+                max_seats=max_seats,
+                matched_seats=1,
+                group_status=PakyawanGroup.GroupStatus.FORMING,
+            )
 
-        serializer = self.get_serializer(group)
-        return Response({
-            'message': 'Pakyawan group created.',
-            'group': serializer.data,
-        }, status=status.HTTP_201_CREATED)
+            FareShare.objects.create(
+                passenger=request.user,
+                group=group,
+                passenger_count=1,
+                share_amount=ride.fare_estimate,
+                is_paid=False,
+            )
+
+            serializer = self.get_serializer(group)
+            return Response({
+                'message': 'Pakyawan group created.',
+                'group': serializer.data,
+            }, status=status.HTTP_201_CREATED)
+        except Exception as e:
+            logger.exception('Pakyawan group creation failed: %s', str(e))
+            return Response(
+                {'error': 'Failed to create pakyawan group.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
 
     @action(detail=True, methods=['post'])
     def match_driver(self, request, pk=None):

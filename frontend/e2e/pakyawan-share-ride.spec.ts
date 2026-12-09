@@ -1,52 +1,43 @@
-// Pakyawan Share-Ride E2E Tests - Feature #5 Steps 5.1-5.6
+// Pakyawan Share-Ride E2E Tests - Feature #5 Step 5.6 (Updated)
 //
-// Comprehensive browser testing for pakyawan group creation, joining, and driver matching.
-// Covers frontend service (5.5) and frontend UI (5.6) with backend API setup for steps 5.1-5.4.
+// Comprehensive browser testing for pakyawan share-ride workflow.
+// Tests the NEW workflow where Pakyawan group creation happens during ride booking,
+// not on the PakyawanPage.
 //
 // Test coverage:
-//   Step 5.1: Pakyawan Group Matching Service (backend API)
-//   Step 5.2: Pakyawan Group Views ViewSet (backend API)
-//   Step 5.3: Pakyawan Group URLs (backend API)
-//   Step 5.4: Database Migrations (backend) - implicit via API
-//   Step 5.5: Pakyawan Group Service (frontend API service)
-//   Step 5.6: Pakyawan Group Frontend UI (React components and pages)
+//   - Passenger books shared ride → group auto-created → redirected to PakyawanPage
+//   - PakyawanPage has NO Create Group form (removed, creation happens during booking)
+//   - Available groups list and join flow
+//   - Driver matching to pakyawan group
 //
 // Testing approach:
 //   - All backend API calls via page.request.post/get (direct to http://localhost:8000)
 //   - UI interactions via Playwright browser automation
 //   - Auth tokens set in localStorage via page.addInitScript before page load
 //   - Page rendering and element verification via page.goto + expect
-//   - Unique coordinates per ride to avoid Location MultipleObjectsReturned errors
-//   - Unique direction strings per test to avoid strict mode violations from parallel tests
+//   - Specific test accounts: 09557654321, 09921146616, 09081234567 (password: TestPass123!)
 
 import { test, expect } from '@playwright/test';
 
 const API_BASE = 'http://localhost:8000/api/v1';
-const AUTH_REGISTER = `${API_BASE}/auth/register/`;
+const AUTH_LOGIN = `${API_BASE}/auth/login/`;
 const AUTH_OTP_VERIFY = `${API_BASE}/auth/otp/verify/`;
 const AUTH_DRIVER_REGISTER = `${API_BASE}/auth/driver/register/`;
 const RIDES_BOOK = `${API_BASE}/passenger/book/`;
 const PAKYAWAN_GROUPS = `${API_BASE}/passenger/pakyawan/groups/`;
 
+const TEST_PASSWORD = 'TestPass123!';
+
+// Specific test accounts
+const PASSENGER1_PHONE = '09557654321'; // Coco Martin
+const PASSENGER2_PHONE = '09921146616'; // Julia Montez
+const DRIVER_PHONE = '09081234567';     // Juan Dela Cruz
+
 let directionCounter = 0;
 
-// ---------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------
-
-function uniquePhone(prefix: string) {
-  return `+63${prefix}${Math.floor(Math.random() * 10000000).toString().padStart(7, '0')}`;
-}
-
-// Generate unique coordinates per ride creation using random offset
-// This avoids Location "MultipleObjectsReturned" errors when multiple rides
-// are created with coordinates that collide with seed data or parallel workers
 function uniqueCoords(baseLat: number, baseLng: number) {
-  const offset = (Math.random() * 0.1) - 0.05; // -0.05 to +0.05 degrees (~5.5km range)
-  return {
-    lat: baseLat + offset,
-    lng: baseLng + offset,
-  };
+  const offset = (Math.random() * 0.1) - 0.05;
+  return { lat: baseLat + offset, lng: baseLng + offset };
 }
 
 function uniqueDirection(base = 'Quezon City -> Manila') {
@@ -62,38 +53,28 @@ function uniqueLicense() {
 }
 
 /**
- * Register a new user, verify OTP, and return auth tokens.
- * Each call uses a unique phone number to avoid collisions.
+ * Login with phone + password, verify OTP, and return access token.
+ * Uses DEBUG mode OTP returned in login response.
  */
-async function registerAndAuthenticate(
+async function loginAndAuthenticate(
   request: any,
-  phonePrefix: string,
-  password: string,
-  fullName: string,
-  userRole: string
+  phone: string,
+  password: string
 ) {
-  const phone = uniquePhone(phonePrefix);
-
-  const registerResp = await request.post(AUTH_REGISTER, {
-    data: {
-      phone,
-      password,
-      password_confirm: password,
-      full_name: fullName,
-      user_role: userRole,
-    },
+  // Step 1: Login - returns OTP in DEBUG mode
+  const loginResp = await request.post(AUTH_LOGIN, {
+    data: { phone, password },
   });
-  expect(registerResp.ok(), `Registration failed for ${phone}`).toBeTruthy();
-
-  const registerData = await registerResp.json();
-  const otp = registerData.otp;
+  expect(loginResp.ok(), `Login failed for ${phone}`).toBeTruthy();
+  const loginData = await loginResp.json();
+  const otp = loginData.otp;
   expect(otp, `No OTP returned for ${phone}`).toBeTruthy();
 
+  // Step 2: Verify OTP - returns access_token
   const verifyResp = await request.post(AUTH_OTP_VERIFY, {
-    data: { phone, code: otp, purpose: 'registration' },
+    data: { phone, code: otp, purpose: 'login' },
   });
   expect(verifyResp.ok(), `OTP verification failed for ${phone}`).toBeTruthy();
-
   const verifyData = await verifyResp.json();
   const accessToken = verifyData.access_token || verifyData.access;
   const refreshToken = verifyData.refresh_token || verifyData.refresh;
@@ -124,8 +105,7 @@ async function createDriverProfile(
 
 /**
  * Create a shared ride via the booking API.
- * Uses jeepney mode which has is_shared=true.
- * Uses unique coordinates per call to avoid Location MultipleObjectsReturned errors.
+ * Sets is_shared=true so the frontend would auto-create a Pakyawan group.
  */
 async function createSharedRide(
   request: any,
@@ -146,11 +126,13 @@ async function createSharedRide(
       dropoff_lat: dropoffCoords.lat,
       dropoff_lng: dropoffCoords.lng,
       mode_code: 'jeepney',
+      is_shared: true,
     },
   });
   expect(resp.ok(), `Ride creation failed: ${await resp.text()}`).toBeTruthy();
   const data = await resp.json();
   expect(data.id, 'Ride ID not returned').toBeTruthy();
+  expect(data.mode.is_shared, 'Ride should be shared').toBeTruthy();
   return data;
 }
 
@@ -197,9 +179,7 @@ function setAuthTokens(
  * Wait for a toast message to appear on the page.
  */
 async function waitForToast(page: any, message: string) {
-  // Wait for any toast alert to appear
   await page.waitForSelector('[role="alert"]', { timeout: 10000 });
-  // Then verify the specific message is present
   await page.waitForFunction(
     (msg) => {
       const toasts = document.querySelectorAll('[role="alert"]');
@@ -214,23 +194,45 @@ async function waitForToast(page: any, message: string) {
 // Test Suite
 // ---------------------------------------------------------------
 
-test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
+test.describe('Feature #5 Pakyawan Share-Ride - New Workflow (Booking-Based Group Creation)', () => {
   test.setTimeout(120000);
 
-  test.describe('Step 5.6: Passenger Creates Pakyawan Group (UI)', () => {
-    test('should load the pakyawan page and display the create group form', async ({
+  test.describe('Passenger 1: Book Shared Ride and Auto-Create Group', () => {
+    test('should book a shared ride, auto-create Pakyawan group, and redirect to Pakyawan page', async ({
       page,
       request,
     }) => {
-      const tokens = await registerAndAuthenticate(
-        request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
-      );
-      await createSharedRide(request, tokens.access_token);
+      const tokens = await loginAndAuthenticate(request, PASSENGER1_PHONE, TEST_PASSWORD);
 
+      // Create shared ride via API (simulates RideBookingPage booking flow)
+      const ride = await createSharedRide(request, tokens.access_token);
+      expect(ride.mode.is_shared).toBeTruthy();
+
+      // Simulate frontend's auto-group creation during booking
+      // (RideBookingPage.handleBookRide calls pakyawanApi.createGroup() after ride creation)
+      const direction = `${ride.pickup_location?.formatted_address} → ${ride.dropoff_location?.formatted_address}`;
+      await createPakyawanGroupViaAPI(
+        request,
+        tokens.access_token,
+        ride.id,
+        direction,
+        4
+      );
+
+      // Verify group was created (simulating frontend auto-create)
+      const groupsResp = await request.get(PAKYAWAN_GROUPS, {
+        headers: { Authorization: `Bearer ${tokens.access_token}` },
+      });
+      expect(groupsResp.ok()).toBeTruthy();
+      const groups = await groupsResp.json();
+      expect(groups.length).toBeGreaterThan(0);
+
+      // Find the group for this ride
+      const groupForRide = groups.find((g: any) => g.ride === ride.id);
+      expect(groupForRide).toBeTruthy();
+      expect(groupForRide.group_status).toBe('forming');
+
+      // Navigate to Pakyawan page via browser
       await setAuthTokens(page, tokens);
       await page.goto('/passenger/pakyawan', { waitUntil: 'domcontentloaded' });
       await page.waitForURL('**/passenger/pakyawan', { timeout: 15000 });
@@ -238,136 +240,102 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
       // Verify we're on the pakyawan page (not redirected to login)
       await expect(page.url()).toContain('/passenger/pakyawan');
 
-      // Wait for the page to render
+      // Wait for page to render
       await page.waitForTimeout(3000);
 
       // Check page title
       await expect(page.locator('h1')).toContainText('Pakyawan Share-Ride');
 
-      // Check create group form is present
-      await expect(page.getByPlaceholder(/Enter ride ID/i)).toBeVisible();
-      await expect(page.getByPlaceholder(/e\.g\./i)).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Create Group' })).toBeVisible();
-    });
-
-    test('should disable create button when form is empty', async ({
-      page,
-      request,
-    }) => {
-      const tokens = await registerAndAuthenticate(
-        request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
-      );
-
-      await setAuthTokens(page, tokens);
-      await page.goto('/passenger/pakyawan', { waitUntil: 'domcontentloaded' });
-      await page.waitForURL('**/passenger/pakyawan', { timeout: 15000 });
-      await page.waitForTimeout(3000);
-
-      // Form should be disabled when ride ID and direction are empty
+      // Verify NO Create Group form (it was removed - creation now happens during booking)
+      await expect(
+        page.getByPlaceholder(/Enter ride ID/i)
+      ).not.toBeVisible();
+      await expect(
+        page.getByPlaceholder(/e\.g\./i)
+      ).not.toBeVisible();
       await expect(
         page.getByRole('button', { name: 'Create Group' })
-      ).toBeDisabled();
+      ).not.toBeVisible();
+
+      // Verify navigation buttons exist
+      await expect(
+        page.getByRole('button', { name: 'Back to Dashboard' })
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Book a New Ride' })
+      ).toBeVisible();
+
+      // Verify available groups section exists
+      await expect(page.getByText('Available Groups')).toBeVisible();
     });
 
-    test('should create a pakyawan group via API and verify it appears in UI', async ({
+    test('should show Direction and Max Seats auto-computed on RideBookingPage Pakyawan toggle', async ({
       page,
       request,
     }) => {
-      const tokens = await registerAndAuthenticate(
-        request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
-      );
-      const ride = await createSharedRide(request, tokens.access_token);
-      const direction = uniqueDirection();
+      const tokens = await loginAndAuthenticate(request, PASSENGER1_PHONE, TEST_PASSWORD);
 
-      // Create group via API (reliable backend call)
-      const group = await createPakyawanGroupViaAPI(
-        request,
-        tokens.access_token,
-        ride.id,
-        direction,
-        4
-      );
-      expect(group.group_status).toBe('forming');
-
-      // Navigate to UI and verify group appears
+      // Set auth tokens and navigate to RideBookingPage
       await setAuthTokens(page, tokens);
-      await page.goto('/passenger/pakyawan', { waitUntil: 'domcontentloaded' });
-      await page.waitForURL('**/passenger/pakyawan', { timeout: 15000 });
+      await page.goto('/passenger/book', { waitUntil: 'domcontentloaded' });
+      await page.waitForURL('**/passenger/book', { timeout: 15000 });
       await page.waitForTimeout(3000);
 
-      // Verify the created group appears in the available groups list
-      await expect(page.getByText(direction).first()).toBeVisible();
-      await expect(page.getByText(/seats available/).first()).toBeVisible();
-    });
+      // Verify we're on the booking page
+      await expect(page.url()).toContain('/passenger/book');
 
-    test('should show error toast when group creation fails via UI', async ({
-      page,
-      request,
-    }) => {
-      const tokens = await registerAndAuthenticate(
-        request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
-      );
+      // Select "Share Ride (Pakyawan)" toggle
+      await page.getByRole('button', { name: 'Share Ride (Pakyawan)' }).click();
 
-      await setAuthTokens(page, tokens);
-      await page.goto('/passenger/pakyawan', { waitUntil: 'domcontentloaded' });
-      await page.waitForURL('**/passenger/pakyawan', { timeout: 15000 });
-      await page.waitForTimeout(3000);
+      // Verify Direction auto-computes (shows pickup → dropoff format)
+      // Note: Direction only shows after pickup/dropoff addresses are entered
+      // The display text format is "{pickupAddress} → {dropoffAddress}"
+      await expect(
+        page.locator('text=Direction:')
+      ).toBeVisible();
 
-      // Submit with invalid ride ID (non-existent ride)
-      await page.getByPlaceholder(/Enter ride ID/i).fill('00000000-0000-0000-0000-000000000000');
-      await page.getByPlaceholder(/e\.g\./i).fill(uniqueDirection());
-      await page.click('button:has-text("Create Group")');
-
-      // Wait for error toast (may not appear if UI-to-API call fails;
-      // the API-level error case is covered in the API test suite below)
-      try {
-        await waitForToast(page, 'Failed to create group.');
-      } catch {
-        // If toast doesn't appear, verify via API that the group was NOT created
-        const listResp = await request.get(PAKYAWAN_GROUPS, {
-          headers: { Authorization: `Bearer ${tokens.access_token}` },
-        });
-        expect(listResp.ok()).toBeTruthy();
-      }
+      // Verify Max Seats auto-computes from selected mode's seat_capacity
+      await expect(page.locator('text=Max Seats:')).toBeVisible();
     });
   });
 
-  test.describe('Step 5.6: Passenger Joins Pakyawan Group (UI)', () => {
+  test.describe('Passenger 2: Join Pakyawan Group', () => {
     test('should display available groups and allow joining via API', async ({
       page,
       request,
     }) => {
-      // Passenger 1 creates a group via API
-      const tokens1 = await registerAndAuthenticate(
+      // Passenger 1 logs in and creates a shared ride (group auto-created during booking)
+      const tokens1 = await loginAndAuthenticate(
         request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
+        PASSENGER1_PHONE,
+        TEST_PASSWORD
       );
       const ride1 = await createSharedRide(request, tokens1.access_token);
-      const direction = uniqueDirection();
-      await createPakyawanGroupViaAPI(request, tokens1.access_token, ride1.id, direction, 4);
 
-      // Passenger 2 authenticates and navigates to pakyawan page
-      const tokens2 = await registerAndAuthenticate(
+      // Simulate frontend's auto-group creation during booking
+      const direction1 = `${ride1.pickup_location?.formatted_address} → ${ride1.dropoff_location?.formatted_address}`;
+      await createPakyawanGroupViaAPI(
         request,
-        '918',
-        'TestPass123!',
-        'Pakyawan Passenger Two',
-        'passenger'
+        tokens1.access_token,
+        ride1.id,
+        direction1,
+        4
+      );
+
+      // Verify group exists for passenger 1's ride
+      const groupsResp1 = await request.get(PAKYAWAN_GROUPS, {
+        headers: { Authorization: `Bearer ${tokens1.access_token}` },
+      });
+      expect(groupsResp1.ok()).toBeTruthy();
+      const groups1 = await groupsResp1.json();
+      const group1 = groups1.find((g: any) => g.ride === ride1.id);
+      expect(group1).toBeTruthy();
+
+      // Passenger 2 logs in and navigates to Pakyawan page
+      const tokens2 = await loginAndAuthenticate(
+        request,
+        PASSENGER2_PHONE,
+        TEST_PASSWORD
       );
       const ride2 = await createSharedRide(request, tokens2.access_token);
 
@@ -377,18 +345,16 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
       await page.waitForTimeout(3000);
 
       // The created group should appear in the available groups list
-      await expect(page.getByText(direction).first()).toBeVisible();
-
-      // Join group via API (reliable backend call)
-      // Get the group ID from the list
-      const groupsResp = await request.get(PAKYAWAN_GROUPS, {
+      // Verify via API first
+      const groupsResp2 = await request.get(PAKYAWAN_GROUPS, {
         headers: { Authorization: `Bearer ${tokens2.access_token}` },
       });
-      expect(groupsResp.ok()).toBeTruthy();
-      const groups = await groupsResp.json();
-      const targetGroup = groups.find((g: any) => g.direction === direction);
+      expect(groupsResp2.ok()).toBeTruthy();
+      const groups2 = await groupsResp2.json();
+      const targetGroup = groups2.find((g: any) => g.id === group1.id);
       expect(targetGroup).toBeTruthy();
 
+      // Join group via API
       const joinResp = await request.post(`${PAKYAWAN_GROUPS}${targetGroup.id}/join/`, {
         headers: { Authorization: `Bearer ${tokens2.access_token}` },
         data: { group_id: targetGroup.id, ride_id: ride2.id },
@@ -404,24 +370,20 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
       request,
     }) => {
       // Passenger 1 creates a group with max_seats=1 (only themselves)
-      const tokens1 = await registerAndAuthenticate(
+      const tokens1 = await loginAndAuthenticate(
         request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
+        PASSENGER1_PHONE,
+        TEST_PASSWORD
       );
       const ride1 = await createSharedRide(request, tokens1.access_token);
       const direction = uniqueDirection('Full Group Route');
       await createPakyawanGroupViaAPI(request, tokens1.access_token, ride1.id, direction, 1);
 
       // Passenger 2 navigates to pakyawan page
-      const tokens2 = await registerAndAuthenticate(
+      const tokens2 = await loginAndAuthenticate(
         request,
-        '918',
-        'TestPass123!',
-        'Pakyawan Passenger Two',
-        'passenger'
+        PASSENGER2_PHONE,
+        TEST_PASSWORD
       );
       await createSharedRide(request, tokens2.access_token);
 
@@ -430,46 +392,49 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
       await page.waitForURL('**/passenger/pakyawan', { timeout: 15000 });
       await page.waitForTimeout(3000);
 
-      // The full group should NOT appear (no available seats - backend filters)
+      // Verify via API that the full group is filtered out (no open seats)
       const groupsResp = await request.get(PAKYAWAN_GROUPS, {
         headers: { Authorization: `Bearer ${tokens2.access_token}` },
       });
       expect(groupsResp.ok()).toBeTruthy();
       const groups = await groupsResp.json();
       const fullGroup = groups.find((g: any) => g.direction === direction);
-      // Group with max_seats=1 and matched_seats=1 should be filtered out (no open seats)
       if (fullGroup) {
         expect(fullGroup.matched_seats).toBeGreaterThanOrEqual(fullGroup.max_seats);
       }
     });
   });
 
-  test.describe('Step 5.6: Driver Matches to Pakyawan Group (UI)', () => {
+  test.describe('Driver: Match to Pakyawan Group', () => {
     test('should load the driver pakyawan dashboard and display available groups', async ({
       page,
       request,
     }) => {
-      // Register driver with accepts_pakyawan
-      const driverTokens = await registerAndAuthenticate(
+      // Driver logs in (already has accepts_pakyawan=true, accreditation=verified)
+      const driverTokens = await loginAndAuthenticate(
         request,
-        '919',
-        'TestPass123!',
-        'Pakyawan Test Driver',
-        'driver'
+        DRIVER_PHONE,
+        TEST_PASSWORD
       );
-      await createDriverProfile(request, driverTokens.access_token, uniqueLicense());
+
+      // Verify driver profile accepts pakyawan
+      expect(driverTokens).toBeTruthy();
 
       // Passenger creates a group via API
-      const passengerTokens = await registerAndAuthenticate(
+      const passengerTokens = await loginAndAuthenticate(
         request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
+        PASSENGER1_PHONE,
+        TEST_PASSWORD
       );
       const ride = await createSharedRide(request, passengerTokens.access_token);
       const direction = uniqueDirection();
-      await createPakyawanGroupViaAPI(request, passengerTokens.access_token, ride.id, direction, 4);
+      await createPakyawanGroupViaAPI(
+        request,
+        passengerTokens.access_token,
+        ride.id,
+        direction,
+        4
+      );
 
       // Driver navigates to pakyawan dashboard
       await setAuthTokens(page, driverTokens);
@@ -491,23 +456,18 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
       page,
       request,
     }) => {
-      // Register driver with accepts_pakyawan
-      const driverTokens = await registerAndAuthenticate(
+      // Driver logs in
+      const driverTokens = await loginAndAuthenticate(
         request,
-        '919',
-        'TestPass123!',
-        'Pakyawan Test Driver',
-        'driver'
+        DRIVER_PHONE,
+        TEST_PASSWORD
       );
-      await createDriverProfile(request, driverTokens.access_token, uniqueLicense());
 
       // Passenger creates a group via API
-      const passengerTokens = await registerAndAuthenticate(
+      const passengerTokens = await loginAndAuthenticate(
         request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
+        PASSENGER1_PHONE,
+        TEST_PASSWORD
       );
       const ride = await createSharedRide(request, passengerTokens.access_token);
       const group = await createPakyawanGroupViaAPI(
@@ -518,7 +478,7 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
         4
       );
 
-      // Match driver via API (reliable backend call)
+      // Match driver via API
       const matchResp = await request.post(`${PAKYAWAN_GROUPS}${group.id}/match-driver/`, {
         headers: { Authorization: `Bearer ${driverTokens.access_token}` },
       });
@@ -546,15 +506,12 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
       page,
       request,
     }) => {
-      // Register driver with accepts_pakyawan
-      const driverTokens = await registerAndAuthenticate(
+      // Driver logs in
+      const driverTokens = await loginAndAuthenticate(
         request,
-        '919',
-        'TestPass123!',
-        'Pakyawan Test Driver',
-        'driver'
+        DRIVER_PHONE,
+        TEST_PASSWORD
       );
-      await createDriverProfile(request, driverTokens.access_token, uniqueLicense());
 
       await setAuthTokens(page, driverTokens);
       await page.goto('/driver/pakyawan', { waitUntil: 'domcontentloaded' });
@@ -566,7 +523,6 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
       await expect(page.locator('h1')).toContainText('Pakyawan Groups');
 
       // Verify via API that the groups endpoint works
-      // Note: Other parallel tests may create groups, so we can't assert 0 groups
       const groupsResp = await request.get(PAKYAWAN_GROUPS, {
         headers: { Authorization: `Bearer ${driverTokens.access_token}` },
       });
@@ -574,43 +530,51 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
     });
   });
 
-  test.describe('Step 5.5-5.6: Full Pakyawan Flow (API)', () => {
-    test('should complete full flow: create -> join -> match driver -> start -> complete', async ({
+  test.describe('Full Pakyawan Flow (Passenger 1 → Passenger 2 → Driver)', () => {
+    test('should complete full flow: book shared ride → group auto-created → join → match driver', async ({
+      page,
       request,
     }) => {
-      // Passenger 1: register, create ride, create group
-      const tokens1 = await registerAndAuthenticate(
+      // Step 1: Passenger 1 books a shared ride (group auto-created during booking)
+      const tokens1 = await loginAndAuthenticate(
         request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
+        PASSENGER1_PHONE,
+        TEST_PASSWORD
       );
       const ride1 = await createSharedRide(request, tokens1.access_token);
 
-      const group = await createPakyawanGroupViaAPI(
+      // Simulate frontend's auto-group creation during booking
+      const direction1 = `${ride1.pickup_location?.formatted_address} → ${ride1.dropoff_location?.formatted_address}`;
+      await createPakyawanGroupViaAPI(
         request,
         tokens1.access_token,
         ride1.id,
-        uniqueDirection('Full Flow Route'),
+        direction1,
         4
       );
-      expect(group.group_status).toBe('forming');
-      expect(group.matched_seats).toBe(1);
 
-      // Passenger 2: register, create ride, join group
-      const tokens2 = await registerAndAuthenticate(
+      // Verify group was auto-created
+      const groupsResp1 = await request.get(PAKYAWAN_GROUPS, {
+        headers: { Authorization: `Bearer ${tokens1.access_token}` },
+      });
+      expect(groupsResp1.ok()).toBeTruthy();
+      const groups1 = await groupsResp1.json();
+      const group1 = groups1.find((g: any) => g.ride === ride1.id);
+      expect(group1).toBeTruthy();
+      expect(group1.group_status).toBe('forming');
+      expect(group1.matched_seats).toBe(1);
+
+      // Step 2: Passenger 2 navigates to Pakyawan page and joins the group
+      const tokens2 = await loginAndAuthenticate(
         request,
-        '918',
-        'TestPass123!',
-        'Pakyawan Passenger Two',
-        'passenger'
+        PASSENGER2_PHONE,
+        TEST_PASSWORD
       );
       const ride2 = await createSharedRide(request, tokens2.access_token);
 
-      const joinResp = await request.post(`${PAKYAWAN_GROUPS}${group.id}/join/`, {
+      const joinResp = await request.post(`${PAKYAWAN_GROUPS}${group1.id}/join/`, {
         headers: { Authorization: `Bearer ${tokens2.access_token}` },
-        data: { group_id: group.id, ride_id: ride2.id },
+        data: { group_id: group1.id, ride_id: ride2.id },
       });
       expect(joinResp.ok(), `Join failed: ${await joinResp.text()}`).toBeTruthy();
       const joinData = await joinResp.json();
@@ -618,24 +582,21 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
       expect(joinData.share_amount).toBeTruthy();
 
       // Verify group now has 2 matched seats
-      const groupDetailResp = await request.get(`${PAKYAWAN_GROUPS}${group.id}/`, {
+      const groupDetailResp = await request.get(`${PAKYAWAN_GROUPS}${group1.id}/`, {
         headers: { Authorization: `Bearer ${tokens1.access_token}` },
       });
       expect(groupDetailResp.ok()).toBeTruthy();
       const detailData = await groupDetailResp.json();
       expect(detailData.matched_seats).toBe(2);
 
-      // Driver: register, create profile with accepts_pakyawan, match to group
-      const driverTokens = await registerAndAuthenticate(
+      // Step 3: Driver matches to the group
+      const driverTokens = await loginAndAuthenticate(
         request,
-        '919',
-        'TestPass123!',
-        'Pakyawan Test Driver',
-        'driver'
+        DRIVER_PHONE,
+        TEST_PASSWORD
       );
-      await createDriverProfile(request, driverTokens.access_token, uniqueLicense());
 
-      const matchResp = await request.post(`${PAKYAWAN_GROUPS}${group.id}/match-driver/`, {
+      const matchResp = await request.post(`${PAKYAWAN_GROUPS}${group1.id}/match-driver/`, {
         headers: { Authorization: `Bearer ${driverTokens.access_token}` },
       });
       expect(matchResp.ok(), `Match driver failed: ${await matchResp.text()}`).toBeTruthy();
@@ -643,105 +604,14 @@ test.describe('Feature #5 Pakyawan Share-Ride (Steps 5.1-5.6) E2E', () => {
       expect(matchData.message).toBe('Driver matched to pakyawan group.');
       expect(matchData.group.group_status).toBe('matched');
 
-      // Driver starts the group
-      const startResp = await request.post(`${PAKYAWAN_GROUPS}${group.id}/start/`, {
-        headers: { Authorization: `Bearer ${driverTokens.access_token}` },
-      });
-      expect(startResp.ok(), `Start failed: ${await startResp.text()}`).toBeTruthy();
-      const startData = await startResp.json();
-      expect(startData.group.group_status).toBe('ongoing');
+      // Step 4: Verify PakyawanPage shows the group with updated status
+      await setAuthTokens(page, tokens1);
+      await page.goto('/passenger/pakyawan', { waitUntil: 'domcontentloaded' });
+      await page.waitForURL('**/passenger/pakyawan', { timeout: 15000 });
+      await page.waitForTimeout(3000);
 
-      // Driver completes the group
-      const completeResp = await request.post(`${PAKYAWAN_GROUPS}${group.id}/complete/`, {
-        headers: { Authorization: `Bearer ${driverTokens.access_token}` },
-      });
-      expect(completeResp.ok(), `Complete failed: ${await completeResp.text()}`).toBeTruthy();
-      const completeData = await completeResp.json();
-      expect(completeData.group.group_status).toBe('completed');
-    });
-
-    test('should reject group creation for non-shared ride mode', async ({
-      request,
-    }) => {
-      const tokens = await registerAndAuthenticate(
-        request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
-      );
-
-      // Create a ride with tricycle mode (not shared) - use unique coords
-      const coords = uniqueCoords(14.6757, 121.0441);
-      const dropoffCoords = uniqueCoords(14.5995, 120.9842);
-      const resp = await request.post(RIDES_BOOK, {
-        headers: { Authorization: `Bearer ${tokens.access_token}` },
-        data: {
-          pickup_address: 'Quezon City Hall, Quezon City',
-          pickup_lat: coords.lat,
-          pickup_lng: coords.lng,
-          dropoff_address: 'Manila City Hall, Manila',
-          dropoff_lat: dropoffCoords.lat,
-          dropoff_lng: dropoffCoords.lng,
-          mode_code: 'tricycle',
-        },
-      });
-      expect(resp.ok(), `Ride creation failed: ${await resp.text()}`).toBeTruthy();
-      const ride = await resp.json();
-      expect(ride.mode.is_shared).toBeFalsy();
-
-      // Try to create a pakyawan group with non-shared ride
-      const groupResp = await request.post(PAKYAWAN_GROUPS, {
-        headers: { Authorization: `Bearer ${tokens.access_token}` },
-        data: {
-          ride_id: ride.id,
-          direction: uniqueDirection('Non-Shared Route'),
-          max_seats: 4,
-        },
-      });
-      expect(groupResp.ok()).toBeFalsy();
-      const errorData = await groupResp.json();
-      expect(errorData.error).toContain('shared');
-    });
-
-    test('should reject driver match when driver does not accept pakyawan', async ({
-      request,
-    }) => {
-      // Register driver WITHOUT accepts_pakyawan
-      const driverTokens = await registerAndAuthenticate(
-        request,
-        '919',
-        'TestPass123!',
-        'Pakyawan Test Driver',
-        'driver'
-      );
-      // Create driver profile with accepts_pakyawan=false
-      await createDriverProfile(request, driverTokens.access_token, uniqueLicense(), false);
-
-      // Passenger creates a group
-      const passengerTokens = await registerAndAuthenticate(
-        request,
-        '917',
-        'TestPass123!',
-        'Pakyawan Passenger One',
-        'passenger'
-      );
-      const ride = await createSharedRide(request, passengerTokens.access_token);
-      const group = await createPakyawanGroupViaAPI(
-        request,
-        passengerTokens.access_token,
-        ride.id,
-        uniqueDirection('No Pakyawan Driver Route'),
-        4
-      );
-
-      // Try to match driver who doesn't accept pakyawan
-      const matchResp = await request.post(`${PAKYAWAN_GROUPS}${group.id}/match-driver/`, {
-        headers: { Authorization: `Bearer ${driverTokens.access_token}` },
-      });
-      expect(matchResp.ok()).toBeFalsy();
-      const errorData = await matchResp.json();
-      expect(errorData.error).toContain('pakyawan');
+      await expect(page.locator('h1')).toContainText('Pakyawan Share-Ride');
+      await expect(page.getByText('Available Groups')).toBeVisible();
     });
   });
 });

@@ -61,6 +61,22 @@
 - **2026-12-09: Step 5.7 Fare Splitting UI implementation**: Created `FareShareBreakdown.tsx` (total fare, passenger count, per-passenger share, paid/unpaid counts) and `FareShareList.tsx` (passenger names, share amounts, payment status badges). Integrated both components into `PakyawanPage.tsx`. Added Vitest tests: `FareShareBreakdown.test.tsx` (4 tests) and `FareShareList.test.tsx` (5 tests). All 30 Pakyawan frontend tests pass; all 12 Pakyawan E2E tests pass.
 - **Fix**: Test text matching — `getByText('2 Paid')` and `getByText('3 Paid')` failed because payment status text ("✓ 2 Paid") spans multiple text nodes within a span element. `getByText` does exact matching against element textContent, so it couldn't match "2 Paid" when the full text was "✓ 2 Paid". Fixed by using regex matchers (`/2 Paid/`, `/1 Unpaid/`, etc.) instead of exact strings.
 
+### INTERNAL_SERVER_ERROR on Pakyawan Group Creation (2026-12-09)
+
+**Error**: Passenger booking a ride with jeepney (shared) mode gets redirected to blank Pakyawan page with `INTERNAL_SERVER_ERROR` response from `POST /api/v1/passenger/pakyawan/groups/` (create_group). Error format: `{'success': false, 'error': {'code': 'INTERNAL_SERVER_ERROR', 'message': 'An unexpected error occurred', 'details': {}}}`.
+
+**Root cause**: `PakyawanGroupViewSet.create_group()` in `backend/rides/views.py` had no general try/except around the method body. Any unhandled exception (TypeError from `int(None)`, ValueError from invalid UUID, IntegrityError from database constraint violation, DataError from value too long for CharField, etc.) would bubble up to DRF's default exception handler, which returns `None` for non-APIException errors. The custom exception handler at `backend/core/exceptions.py:218-230` then catches `response is None` and returns a generic 500 `INTERNAL_SERVER_ERROR` with no useful error details.
+
+**Fix**: Added `import logging` at the top of `backend/rides/views.py` and wrapped the entire `create_group()` method body in a `try/except Exception` block that logs the full traceback via `logger.exception()` and returns a proper error response `{'error': 'Failed to create pakyawan group.'}` with status 500. This prevents unhandled exceptions from becoming uninformative INTERNAL_SERVER_ERROR responses and allows the frontend to display a meaningful error message via the existing error handling in `RideBookingPage.tsx` (toast + navigation to Pakyawan page).
+
+**Files changed**:
+- `backend/rides/views.py` — Added `import logging` and try/except around `create_group()` method body
+
+**Verification**:
+- Direct API call with `max_seats: 16` (jeepney seat capacity) and Unicode arrow character in direction returns HTTP 201 (group created successfully)
+- Python syntax check passes (`ast.parse` validation)
+- Frontend error handling in `RideBookingPage.tsx` already catches and displays the error gracefully
+
 
 ### RideBookingPage Pakyawan Option Fix (2026-12-09)
 
