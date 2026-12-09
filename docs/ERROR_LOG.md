@@ -1508,11 +1508,26 @@ if (primaryVehicleType) {
 **Root Cause**: `DriverRoute` in `ProtectedRoute.tsx` only checked `user.user_role === 'driver'` without verifying accreditation status. `RoleRedirect` and `LoginPage.getRedirectPath` sent all drivers to `/driver/dashboard` regardless of accreditation status.
 
 **Fix Applied**:
-1. `frontend/src/components/auth/ProtectedRoute.tsx`: Modified `DriverRoute` to check driver accreditation status via `driverApi.getAccreditation()`. Non-accredited drivers (status not `verified`) are redirected to `/driver/accreditation/status` and blocked from all other driver features. Exempted `/driver/accreditation/status`, `/driver/registration`, and `/driver/register` from the check so drivers can still apply. Accredited drivers skip re-check on subsequent navigations. The accreditation endpoint returning 500 for drivers without an application is handled gracefully (redirects to accreditation status page).
+1. `frontend/src/components/auth/ProtectedRoute.tsx`: Modified `DriverRoute` to check driver accreditation status via `driverApi.getAccreditation()`. Distinguishes between two non-accredited states: (a) driver WITH an accreditation record but not yet verified → redirected to `/driver/accreditation/status`; (b) driver WITHOUT any accreditation record (endpoint returns 500) → redirected to `/driver/registration` (accreditation application form). Both are blocked from all other driver features (dashboard, rides, vehicles, etc.) until LGU officer approves. Exempted `/driver/accreditation/status`, `/driver/registration`, and `/driver/register` from the check so drivers can still apply. Accredited drivers skip re-check on subsequent navigations.
 
 **Files**: `frontend/src/components/auth/ProtectedRoute.tsx`
 
 **Test Results**: TypeScript compiles cleanly (0 errors). Vitest: 98 passed, 26 failed (all pre-existing, unrelated to this change). No unit tests exist for ProtectedRoute.
+
+---
+
+### 76. New Driver Not Redirected to Accreditation Application Form When No Record Exists
+
+**Error**: Newly registered drivers with no accreditation record were being redirected to `/driver/accreditation/status` instead of the accreditation application form (`/driver/registration`). The status page is for drivers who already have an application on file; drivers who have never applied should be sent to the application form so they can submit their accreditation request.
+
+**Root Cause**: The catch block in `DriverRoute`'s accreditation check (which handles the API 500 when no accreditation record exists) was redirecting to `/driver/accreditation/status` rather than `/driver/registration`. Driver account 09912101957 exhibited this behavior — new drivers with no accreditation record were shown the status page instead of being able to apply.
+
+**Fix Applied**:
+1. `frontend/src/components/auth/ProtectedRoute.tsx`: Changed the catch block (line 72-75) to redirect drivers without any accreditation record to `/driver/registration` (accreditation application form) instead of `/driver/accreditation/status`. Drivers with a pending record still go to `/driver/accreditation/status`.
+
+**Files**: `frontend/src/components/auth/ProtectedRoute.tsx`
+
+**Test Results**: TypeScript compiles cleanly (0 errors). Vitest: 98 passed, 26 failed (all pre-existing, unrelated to this change). Driver account 09912101957 (and all new drivers without an accreditation record) will now be redirected to `/driver/registration` to apply for accreditation before accessing any driver features.
 
 ---
 

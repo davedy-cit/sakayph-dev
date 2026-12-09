@@ -132,7 +132,7 @@ This report documents all files created and modified as part of the passenger da
 
 3. **Driver Ride Request Pop-up Filtering**: Ride requests are now filtered to match the driver's primary vehicle type (`r.mode.mode_code === profile.primary_vehicle.vehicle_type`), so drivers only see requests for their vehicle type.
 
-4. **Driver Accreditation Access Control**: `DriverRoute` now checks driver accreditation status via `driverApi.getAccreditation()`. Drivers whose accreditation is not `verified` are redirected to `/driver/accreditation/status` and blocked from accessing dashboard, rides, vehicles, and other driver features until an LGU officer approves their application. Exempts `/driver/accreditation/status`, `/driver/registration`, and `/driver/register` so drivers can still apply. Accredited drivers skip re-check on subsequent navigations.
+4. **Driver Accreditation Access Control**: `DriverRoute` now checks driver accreditation status via `driverApi.getAccreditation()`. Distinguishes between two non-accredited states: drivers WITH an accreditation record but not yet verified → redirected to `/driver/accreditation/status`; drivers WITHOUT any accreditation record → redirected to `/driver/registration` (accreditation application form). Both are blocked from accessing dashboard, rides, vehicles, and other driver features until an LGU officer approves their application. Exempts `/driver/accreditation/status`, `/driver/registration`, and `/driver/register` so drivers can still apply. Accredited drivers skip re-check on subsequent navigations.
 
 ## TypeScript Verification
 

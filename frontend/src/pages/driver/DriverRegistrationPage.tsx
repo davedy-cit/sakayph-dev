@@ -31,6 +31,16 @@ const VEHICLE_TYPE_OPTIONS = [
   { value: 'car', label: 'Car' },
 ];
 
+// Typical seat capacity per vehicle type (Philippines)
+const DEFAULT_SEAT_CAPACITY: Record<string, number> = {
+  tricycle: 4,
+  jeepney: 20,
+  uv_express: 18,
+  habal_habal: 2,
+  etrike: 6,
+  car: 5,
+};
+
 export const DriverRegistrationPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -42,6 +52,7 @@ export const DriverRegistrationPage: React.FC = () => {
   const [lgus, setLgus] = useState<LGUUnit[]>([]);
   const [loadingLgus, setLoadingLgus] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
+  const [seatCapacityManuallySet, setSeatCapacityManuallySet] = useState(false);
 
   const [formData, setFormData] = useState<DriverRegistrationFormData>({
     // Step 1: Personal
@@ -374,7 +385,15 @@ export const DriverRegistrationPage: React.FC = () => {
               <Select
                 label="Vehicle Type *"
                 value={formData.vehicle.vehicle_type}
-                onChange={(e) => updateVehicleField('vehicle_type', e.target.value)}
+                onChange={(e) => {
+                  const type = e.target.value;
+                  updateVehicleField('vehicle_type', type);
+                  const defaultCapacity = DEFAULT_SEAT_CAPACITY[type];
+                  if (defaultCapacity) {
+                    updateVehicleField('seat_capacity', defaultCapacity);
+                  }
+                  setSeatCapacityManuallySet(false);
+                }}
                 options={VEHICLE_TYPE_OPTIONS}
                 placeholder="Select vehicle type"
                 required
@@ -419,7 +438,10 @@ export const DriverRegistrationPage: React.FC = () => {
                 label="Seat Capacity *"
                 type="number"
                 value={formData.vehicle.seat_capacity}
-                onChange={(e) => updateVehicleField('seat_capacity', parseInt(e.target.value) || 0)}
+                onChange={(e) => {
+                  setSeatCapacityManuallySet(true);
+                  updateVehicleField('seat_capacity', parseInt(e.target.value) || 0);
+                }}
                 min={1}
                 max={30}
                 required
