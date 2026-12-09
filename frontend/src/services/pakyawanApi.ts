@@ -23,9 +23,10 @@ export const pakyawanApi = {
   },
 
   // Create a new pakyawan group from a ride
+  // Backend wraps the group in a `group` key: { message, group: serializer.data }
   createGroup: async (data: CreatePakyawanGroupRequest): Promise<PakyawanGroup> => {
     const response = await api.post('/passenger/pakyawan/groups/', data);
-    return response.data;
+    return response.data.group || response.data;
   },
 
   // Get pakyawan group details with fare shares

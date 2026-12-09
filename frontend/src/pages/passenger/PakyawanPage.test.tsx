@@ -77,7 +77,7 @@ describe('PakyawanPage', () => {
   });
 
   it('creates a group when form is submitted', async () => {
-    mockCreateGroup.mockResolvedValue(mockGroup);
+    mockCreateGroup.mockResolvedValue({ ...mockGroup, id: 'group-789' });
     renderPage();
 
     await waitFor(() =>
