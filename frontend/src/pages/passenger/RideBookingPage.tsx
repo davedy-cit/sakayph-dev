@@ -8,7 +8,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, MapPin, ChevronRight, Clock, Phone, AlertCircle, CheckCircle, Car, ArrowLeft, Share2 } from 'lucide-react';
+import { Search, MapPin, ChevronRight, Clock, Phone, AlertCircle, CheckCircle, Car, ArrowLeft, Share2, Info } from 'lucide-react';
 import type { RideMode, Ride, RideCreateRequest } from '../../types';
 import { OSMMap, DEFAULT_CENTER, MAP_ICONS } from '../../components/maps/OSMMap';
 import { usePlacesAutocomplete, useGeolocation } from '../../hooks';
@@ -123,6 +123,13 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
   useEffect(() => {
     estimateFare();
   }, [selectedMode, estimateFare]);
+
+  // Auto-set ride type (shared/private) based on selected mode's is_shared flag
+  useEffect(() => {
+    if (selectedMode) {
+      setIsShared(selectedMode.is_shared);
+    }
+  }, [selectedMode]);
 
   // Handle booking
   const handleBookRide = async (e: React.FormEvent) => {
@@ -487,7 +494,7 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
               </CardContent>
             </Card>
 
-            {/* Pakyawan Share-Ride Toggle */}
+            {/* Ride Type */}
             <Card>
               <CardHeader title="Ride Type" subtitle="Choose how you want to travel" />
               <CardContent className="p-4">
@@ -498,6 +505,7 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
                     onClick={() => setIsShared(false)}
                     leftIcon={<Car className="w-4 h-4" />}
                     className="flex-1"
+                    disabled={selectedMode?.is_shared}
                   >
                     Private Ride
                   </Button>
@@ -507,10 +515,30 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
                     onClick={() => setIsShared(true)}
                     leftIcon={<Share2 className="w-4 h-4" />}
                     className="flex-1"
+                    disabled={selectedMode?.is_shared === false}
                   >
                     Share Ride (Pakyawan)
                   </Button>
                 </div>
+                {selectedMode && (
+                  <div className="mt-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                    <div className="flex items-start gap-2">
+                      <Info className="w-4 h-4 text-blue-600 mt-0.5 shrink-0" />
+                      <div>
+                        <p className="text-sm text-blue-700 font-medium">
+                          {selectedMode.is_shared
+                            ? 'Shared Ride Mode'
+                            : 'Private Ride Mode'}
+                        </p>
+                        <p className="text-xs text-blue-600">
+                          {selectedMode.is_shared
+                            ? 'Only Share Ride (Pakyawan) is available for shared vehicles.'
+                            : 'Only Private Ride is available for private vehicles.'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {isShared && (
                   <div className="mt-4 pt-4 border-t border-gray-100 bg-gray-50 p-4 rounded-lg">
                     <div className="flex items-center gap-4 text-sm text-gray-600">
@@ -539,6 +567,23 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
                     distance_km={estimate?.distance_km}
                     duration_min={estimate?.duration_min}
                   />
+                  {isShared && estimate && selectedMode && (
+                    <div className="mt-4 p-3 bg-green-50 rounded-lg border border-green-100">
+                      <div className="flex items-start gap-2">
+                        <Share2 className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />
+                        <div className="flex-1">
+                          <p className="text-sm text-green-700 font-medium">Per-Passenger Fare (Shared)</p>
+                          <p className="text-sm text-green-600">
+                            ₱{(parseFloat(estimate.total_fare) / (selectedMode.seat_capacity || 4)).toFixed(2)}
+                            per passenger
+                          </p>
+                          <p className="text-xs text-green-500 mt-1">
+                            Total fare ₱{parseFloat(estimate.total_fare).toFixed(2)} ÷ {selectedMode.seat_capacity} seats
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   {isEstimating && (
                     <div className="mt-4 flex justify-center">
                       <Spinner size="sm" />

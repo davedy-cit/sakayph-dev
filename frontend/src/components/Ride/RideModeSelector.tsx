@@ -56,53 +56,73 @@ export const RideModeSelector: React.FC<RideModeSelectorProps> = ({
     );
   }
 
-  return (
-    <div className={`${className} space-y-3`}>
-      {modes.map((mode) => {
-        const Icon = modeIcons[mode.mode_code] || Car;
-        const isSelected = selectedMode?.mode_code === mode.mode_code;
-        const colorClass = modeColors[mode.mode_code] || 'bg-gray-500';
+  const privateModes = modes.filter((m) => !m.is_shared);
+  const sharedModes = modes.filter((m) => m.is_shared);
 
-        return (
-          <Card
-            key={mode.mode_code}
-            hover
-            padding="md"
-            className={`cursor-pointer transition-all duration-200 ${isSelected ? 'border-2 border-sakay-green bg-sakay-green/5' : 'border-gray-100'}`}
-            onClick={() => handleSelect(mode)}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-xl ${colorClass} flex items-center justify-center flex-shrink-0`}>
-                  <Icon className="w-5 h-5 text-white" />
+  const renderModeGroup = (title: string, modesList: RideMode[], icon: React.ComponentType<{ className?: string }>) => {
+    if (modesList.length === 0) return null;
+    return (
+      <div key={title} className="space-y-2">
+        <div className="flex items-center gap-2 mb-2">
+          <div className="w-px h-4 bg-gray-300" />
+          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{title}</span>
+          <div className="w-px h-4 bg-gray-300" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {modesList.map((mode) => {
+            const Icon = modeIcons[mode.mode_code] || Car;
+            const isSelected = selectedMode?.mode_code === mode.mode_code;
+            const colorClass = modeColors[mode.mode_code] || 'bg-gray-500';
+
+            return (
+              <Card
+                key={mode.mode_code}
+                hover
+                padding="md"
+                className={`cursor-pointer transition-all duration-200 ${isSelected ? 'border-2 border-sakay-green bg-sakay-green/5' : 'border-gray-100'}`}
+                onClick={() => handleSelect(mode)}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-10 h-10 rounded-xl ${colorClass} flex items-center justify-center flex-shrink-0`}>
+                      <Icon className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-gray-900">{mode.mode_name}</h3>
+                      <p className="text-xs text-gray-500">
+                        {mode.seat_capacity} seat{mode.seat_capacity !== 1 ? 's' : ''} • {mode.is_shared ? 'Shared' : 'Private'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <span className="block font-bold text-gray-900">₱{parseFloat(mode.base_fare).toFixed(2)}</span>
+                    <span className="text-xs text-gray-500">base fare</span>
+                    <span className="block text-xs text-gray-500 mt-1">
+                      ₱{parseFloat(mode.per_km_rate).toFixed(2)} / km
+                    </span>
+                    <span className="block text-xs text-gray-500 mt-0.5">
+                      ₱{parseFloat(mode.booking_fee).toFixed(2)} booking fee
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-semibold text-gray-900">{mode.mode_name}</h3>
-                  <p className="text-xs text-gray-500">
-                    {mode.seat_capacity} seat{mode.seat_capacity !== 1 ? 's' : ''} • {mode.is_shared ? 'Shared' : 'Private'}
-                  </p>
-                </div>
-              </div>
-              <div className="text-right flex-shrink-0">
-                <span className="block font-bold text-gray-900">₱{parseFloat(mode.base_fare).toFixed(2)}</span>
-                <span className="text-xs text-gray-500">base fare</span>
-                <span className="block text-xs text-gray-500 mt-1">
-                  ₱{parseFloat(mode.per_km_rate).toFixed(2)} / km
-                </span>
-                <span className="block text-xs text-gray-500 mt-0.5">
-                  ₱{parseFloat(mode.booking_fee).toFixed(2)} booking fee
-                </span>
-              </div>
-            </div>
-            {isSelected && (
-              <div className="mt-3 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-sakay-green" />
-                <span className="text-xs font-medium text-sakay-green">Selected</span>
-              </div>
-            )}
-          </Card>
-        );
-      })}
+                {isSelected && (
+                  <div className="mt-3 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-sakay-green" />
+                    <span className="text-xs font-medium text-sakay-green">Selected</span>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className={`${className} space-y-6`}>
+      {renderModeGroup('Private Modes', privateModes, Car)}
+      {renderModeGroup('Shared Modes', sharedModes, User)}
     </div>
   );
 };
