@@ -328,7 +328,8 @@ class PassengerRideViewSet(viewsets.GenericViewSet):
     def list(self, request):
         """List passenger's rides."""
         rides = Ride.objects.filter(passenger=request.user).order_by('-request_time')
-        return Response({'rides': []})  # TODO: serialize
+        serializer = RideListSerializer(rides, many=True)
+        return Response({'rides': serializer.data})
 
     def retrieve(self, request, ride_id=None):
         """Get ride details."""

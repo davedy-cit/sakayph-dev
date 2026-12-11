@@ -152,7 +152,7 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 
 ### Feature #8: Bagyo Mode & Surge Pricing
 - [x] Surge period management — SurgePeriod model (`analytics/models.py`) with SurgePeriodViewSet CRUD API (`analytics/views.py`), active/applicable custom actions, admin-only writes; URLs under `api/v1/analytics/surge-periods/`
-- [~] LGU advisory integration — PAGASA weather API integration, WeatherAlert, AutoSurgeTrigger, SurgeNotification are TODOs in `analytics/models.py` — not implemented (model-only surge types include WEATHER for future integration)
+- [x] LGU advisory integration — PAGASA weather API integration, WeatherAlert, AutoSurgeTrigger, SurgeNotification models implemented in `analytics/models.py`; PAGASAWeatherService and AutoSurgeTriggerService in `analytics/services.py`; `fetch_pagasa_alerts` management command; WeatherAlertViewSet, AutoSurgeTriggerViewSet, SurgeNotificationViewSet in `analytics/views.py`; URLs under `api/v1/analytics/weather-alerts/`, `api/v1/analytics/auto-surge-triggers/`, `api/v1/analytics/surge-notifications/`
 - [x] Dynamic fare multipliers — Surge dynamically applied during fare estimation (`estimate_fare`) and booking (`create`) in `PassengerBookingViewSet`; active SurgePeriod checked at pickup location, highest multiplier applied, surge FK saved on RideLeg; `FareCalculatorService.calculate_fare()` accepts surge_multiplier
 - [x] Playwright E2E tests — `frontend/e2e/feature8-surge-pricing.spec.ts` (5 tests, all passing): admin surge period CRUD (load, create, edit, delete) and passenger surge fare estimate
 - [x] Errors & fixes: `Select.Option` undefined — custom Select renders native `<select>`, replaced with `options` prop
@@ -360,7 +360,7 @@ git push origin feature/1-auth
 - [x] Feature #5: Pakyawan Share-Ride
 - [x] Feature #6: Payment & Wallet
 - [x] Feature #7: Passenger Dashboard
-- [x] Feature #8: Bagyo Mode & Surge Pricing (surge CRUD API, dynamic fare multipliers; LGU/PAGASA advisory integration pending)
+- [x] Feature #8: Bagyo Mode & Surge Pricing (surge CRUD API, dynamic fare multipliers; LGU/PAGASA advisory integration complete)
 - [x] Feature #9: Ratings, History & Admin (bidirectional ratings, ride history, admin dashboard)
 
-**Remaining: LGU/PAGASA advisory integration for Bagyo Mode (Feature #8 sub-item)**
+**All features complete.** No remaining work items.

@@ -903,6 +903,80 @@ export interface SurgePeriodSummary {
   total_affected_rides: number;
 }
 
+// ==================== PAGASA WEATHER ALERT TYPES (Feature #8 - LGU/PAGASA) ====================
+
+export type WeatherAlertType = 'typhoon' | 'heavy_rain' | 'flood' | 'storm_surge' | 'thunderstorm' | 'general';
+export type WeatherAlertSeverity = 'info' | 'watch' | 'warning' | 'critical';
+
+export interface WeatherAlert {
+  id: string;
+  alert_id: string;
+  alert_type: WeatherAlertType;
+  severity: WeatherAlertSeverity;
+  title: string;
+  description: string;
+  area_geojson: Record<string, unknown>;
+  issued_at: string;
+  expires_at: string | null;
+  is_active: boolean;
+  is_currently_active: boolean;
+  source: string;
+  raw_data: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AutoSurgeTrigger {
+  id: string;
+  name: string;
+  alert_type: WeatherAlertType;
+  min_severity: WeatherAlertSeverity;
+  surge_multiplier: string;
+  duration_hours: number;
+  area_geojson: Record<string, unknown>;
+  is_active: boolean;
+  created_by: string | null;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateAutoSurgeTriggerRequest {
+  name: string;
+  alert_type: WeatherAlertType;
+  min_severity: WeatherAlertSeverity;
+  surge_multiplier: number;
+  duration_hours: number;
+  area_geojson?: Record<string, unknown>;
+  is_active?: boolean;
+}
+
+export interface UpdateAutoSurgeTriggerRequest {
+  name?: string;
+  alert_type?: WeatherAlertType;
+  min_severity?: WeatherAlertSeverity;
+  surge_multiplier?: number;
+  duration_hours?: number;
+  area_geojson?: Record<string, unknown>;
+  is_active?: boolean;
+}
+
+export type SurgeNotificationType = 'weather_surge' | 'surge_ended' | 'surge_updated';
+export type SurgeNotificationRecipient = 'driver' | 'passenger' | 'all';
+
+export interface SurgeNotification {
+  id: string;
+  surge_period: string;
+  surge_period_name: string;
+  surge_period_multiplier: string;
+  notification_type: SurgeNotificationType;
+  recipient_type: SurgeNotificationRecipient;
+  title: string;
+  message: string;
+  sent_at: string;
+  read_count: number;
+}
+
 // ==================== RATING TYPES (Feature #9) ====================
 
 export type RatingType = 'driver' | 'passenger' | 'ride';

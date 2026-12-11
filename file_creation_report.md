@@ -771,6 +771,29 @@
 | 336 | `PROJECT_PLAN.md` | 2026-12-11 | — | — | docs: update PROJECT_PLAN.md with Feature #8 & #9 E2E test results | ./ | Added E2E test results and error/fix entries for Features #8 and #9 |
 | 337 | `file_creation_report.md` | 2026-12-11 | — | — | docs: add Feature #8 & #9 E2E test entries to file creation report | ./ | Added Phase 44 entries for Feature #8 and #9 E2E tests |
 
+---
+
+## Phase 45: PAGASA Surge Trigger Integration (Feature #8 - LGU/PAGASA Advisory)
+
+**Commit:** pending — 2026-12-11 — "feat: implement PAGASA surge trigger integration (WeatherAlert, AutoSurgeTrigger, SurgeNotification)"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 338 | `backend/sakayph/settings.py` | 2026-12-11 | — | — | feat: add PAGASA API settings | ./backend/sakayph/ | Added PAGASA_API_KEY, PAGASA_API_BASE_URL, PAGASA_FETCH_INTERVAL_MINUTES settings |
+| 339 | `backend/analytics/models.py` | 2026-12-11 | — | — | feat: add WeatherAlert, AutoSurgeTrigger, SurgeNotification models | ./backend/analytics/ | Added three new models for PAGASA weather alert integration and auto-surge triggering |
+| 340 | `backend/analytics/serializers.py` | 2026-12-11 | — | — | feat: add serializers for weather alert, auto-surge trigger, surge notification | ./backend/analytics/ | Added WeatherAlertSerializer, AutoSurgeTriggerSerializer, SurgeNotificationSerializer |
+| 341 | `backend/analytics/views.py` | 2026-12-11 | — | — | feat: add WeatherAlertViewSet, AutoSurgeTriggerViewSet, SurgeNotificationViewSet | ./backend/analytics/ | Added ViewSets with CRUD, active alerts, test-trigger actions |
+| 342 | `backend/analytics/urls.py` | 2026-12-11 | — | — | feat: register weather-alert, auto-surge-trigger, surge-notification routes | ./backend/analytics/ | Registered new router routes and custom action URLs |
+| 343 | `backend/analytics/services.py` | 2026-12-11 | — | — | feat: add PAGASAWeatherService and AutoSurgeTriggerService | ./backend/analytics/ | PAGASA weather API client, alert normalization, auto-surge trigger evaluation, surge cycle |
+| 344 | `backend/analytics/management/__init__.py` | 2026-12-11 | — | — | feat: create management package | ./backend/analytics/management/ | Python package marker for management commands |
+| 345 | `backend/analytics/management/commands/__init__.py` | 2026-12-11 | — | — | feat: create commands package | ./backend/analytics/management/commands/ | Python package marker for management commands |
+| 346 | `backend/analytics/management/commands/fetch_pagasa_alerts.py` | 2026-12-11 | — | — | feat: add fetch_pagasa_alerts management command | ./backend/analytics/management/commands/ | Django command to fetch PAGASA alerts and run auto-surge cycle |
+| 347 | `backend/setup_test_data.py` | 2026-12-11 | — | — | feat: add PAGASA test data | ./backend/ | Added WeatherAlert, AutoSurgeTrigger, SurgeNotification test data creation |
+| 348 | `frontend/src/types/index.ts` | 2026-12-11 | — | — | feat: add PAGASA weather alert and auto-surge trigger types | ./frontend/src/types/ | Added WeatherAlert, AutoSurgeTrigger, SurgeNotification types and request interfaces |
+| 349 | `frontend/src/services/analyticsApi.ts` | 2026-12-11 | — | — | feat: add weather alert, auto-surge trigger, surge notification API functions | ./frontend/src/services/ | Added weatherAlertApi, autoSurgeTriggerApi, surgeNotificationApi |
+| 350 | `PROJECT_PLAN.md` | 2026-12-11 | — | — | docs: mark LGU/PAGASA advisory integration complete | ./ | Updated Feature #8 to mark PAGASA integration complete, updated Next Steps |
+| 351 | `file_creation_report.md` | 2026-12-11 | — | — | docs: add Phase 45 PAGASA surge trigger entries | ./ | Added Phase 45 entries for PAGASA surge trigger integration |
+
 To recreate this project into a new directory and build it from scratch, create files in this order:
 
 ### Step 1: Project Foundation (2026-11-30 16:22:32)

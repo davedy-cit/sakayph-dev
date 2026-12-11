@@ -7,11 +7,17 @@ from analytics.views import (
     SurgePeriodViewSet,
     RatingViewSet,
     AdminDashboardViewSet,
+    WeatherAlertViewSet,
+    AutoSurgeTriggerViewSet,
+    SurgeNotificationViewSet,
 )
 
 router = DefaultRouter()
 router.register(r'surge-periods', SurgePeriodViewSet, basename='surge-period')
 router.register(r'ratings', RatingViewSet, basename='rating')
+router.register(r'weather-alerts', WeatherAlertViewSet, basename='weather-alert')
+router.register(r'auto-surge-triggers', AutoSurgeTriggerViewSet, basename='auto-surge-trigger')
+router.register(r'surge-notifications', SurgeNotificationViewSet, basename='surge-notification')
 
 urlpatterns = [
     path('', include(router.urls)),
@@ -26,4 +32,10 @@ urlpatterns = [
     path('ratings/rate-ride/', RatingViewSet.as_view({'post': 'rate_ride'}), name='rating-rate-ride'),
     path('ratings/my-ratings/', RatingViewSet.as_view({'get': 'my_ratings'}), name='rating-my-ratings'),
     path('ratings/received-ratings/', RatingViewSet.as_view({'get': 'received_ratings'}), name='rating-received-ratings'),
+
+    # Weather alert actions
+    path('weather-alerts/active/', WeatherAlertViewSet.as_view({'get': 'active'}), name='weather-alert-active'),
+
+    # Auto surge trigger actions
+    path('auto-surge-triggers/{lookup}/test-trigger/', AutoSurgeTriggerViewSet.as_view({'post': 'test_trigger'}), name='auto-surge-trigger-test'),
 ]

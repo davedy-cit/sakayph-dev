@@ -321,6 +321,11 @@ MAX_DRIVER_REQUESTS = 5
 # Surge/Bagyo Mode
 SURGE_MAX_MULTIPLIER = 3.0
 
+# PAGASA Weather API (Philippine Atmospheric, Geophysical and Astronomical Services Administration)
+PAGASA_API_KEY = os.getenv('PAGASA_API_KEY', '')
+PAGASA_API_BASE_URL = os.getenv('PAGASA_API_BASE_URL', 'https://pagasa.dost.gov.ph/api')
+PAGASA_FETCH_INTERVAL_MINUTES = int(os.getenv('PAGASA_FETCH_INTERVAL_MINUTES', '15'))
+
 # Logging
 LOGGING = {
     'version': 1,

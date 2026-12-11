@@ -197,3 +197,192 @@ class PassengerSpending(TimeStampedUUIDModel):
 
     def __str__(self):
         return f"Spending {self.passenger} - {self.date}: {self.total_spent}"
+
+
+# ==================== Feature #8 Sub-item: LGU/PAGASA Advisory Integration ====================
+
+class WeatherAlert(TimeStampedUUIDModel, SoftDeleteModel):
+    """
+    Weather alert from PAGASA (Philippine Atmospheric, Geophysical and Astronomical Services Administration).
+
+    Stores official weather advisories (typhoon, heavy rain, flood, etc.) that can trigger
+    automatic surge pricing via AutoSurgeTrigger rules.
+    """
+
+    class AlertType(models.TextChoices):
+        TYPHOON = 'typhoon', _('Typhoon')
+        HEAVY_RAIN = 'heavy_rain', _('Heavy Rain')
+        FLOOD = 'flood', _('Flood')
+        STORM_SURGE = 'storm_surge', _('Storm Surge')
+        THUNDERSTORM = 'thunderstorm', _('Thunderstorm')
+        GENERAL = 'general', _('General Weather Advisory')
+
+    class Severity(models.TextChoices):
+        INFO = 'info', _('Info')
+        WATCH = 'watch', _('Watch')
+        WARNING = 'warning', _('Warning')
+        CRITICAL = 'critical', _('Critical')
+
+    alert_id = models.CharField(_('alert ID'), max_length=100, unique=True, db_index=True)
+    alert_type = models.CharField(_('alert type'), max_length=20, choices=AlertType.choices)
+    severity = models.CharField(_('severity'), max_length=10, choices=Severity.choices, default=Severity.INFO)
+    title = models.CharField(_('title'), max_length=200)
+    description = models.TextField(_('description'), blank=True)
+    area_geojson = models.JSONField(_('affected area (GeoJSON)'), default=dict, blank=True)
+    issued_at = models.DateTimeField(_('issued at'), db_index=True)
+    expires_at = models.DateTimeField(_('expires at'), null=True, blank=True, db_index=True)
+    is_active = models.BooleanField(_('is active'), default=True, db_index=True)
+    source = models.CharField(_('source'), max_length=50, default='PAGASA')
+    raw_data = models.JSONField(_('raw PAGASA API response'), default=dict, blank=True)
+
+    class Meta:
+        db_table = 'weather_alerts'
+        verbose_name = _('weather alert')
+        verbose_name_plural = _('weather alerts')
+        ordering = ['-issued_at']
+        indexes = [
+            models.Index(fields=['is_active', 'issued_at', 'expires_at']),
+            models.Index(fields=['alert_type', 'severity']),
+        ]
+
+    def __str__(self):
+        return f"{self.alert_type} - {self.severity} - {self.title}"
+
+    def is_currently_active(self) -> bool:
+        """Check if weather alert is currently active."""
+        from django.utils import timezone
+        now = timezone.now()
+        if not self.is_active:
+            return False
+        if self.expires_at and now > self.expires_at:
+            return False
+        return True
+
+
+class AutoSurgeTrigger(TimeStampedUUIDModel, SoftDeleteModel):
+    """
+    Auto-surge trigger rules that automatically create SurgePeriod records
+    when matching PAGASA weather alerts are active.
+    """
+
+    class TriggerStatus(models.TextChoices):
+        ACTIVE = 'active', _('Active')
+        INACTIVE = 'inactive', _('Inactive')
+
+    name = models.CharField(_('trigger name'), max_length=100)
+    alert_type = models.CharField(
+        _('matching alert type'),
+        max_length=20,
+        choices=WeatherAlert.AlertType.choices,
+        help_text=_('PAGASA alert type that triggers this surge rule')
+    )
+    min_severity = models.CharField(
+        _('minimum severity'),
+        max_length=10,
+        choices=WeatherAlert.Severity.choices,
+        default=WeatherAlert.Severity.WARNING,
+        help_text=_('Minimum alert severity to trigger surge')
+    )
+    surge_multiplier = models.DecimalField(
+        _('surge multiplier'),
+        max_digits=3,
+        decimal_places=1,
+        default=Decimal('1.5'),
+        help_text=_('Multiplier applied when trigger fires')
+    )
+    duration_hours = models.PositiveIntegerField(
+        _('duration (hours)'),
+        default=6,
+        help_text=_('How long the auto-created surge period lasts')
+    )
+    area_geojson = models.JSONField(_('affected area (GeoJSON)'), default=dict, blank=True)
+    is_active = models.BooleanField(_('is active'), default=True, db_index=True)
+    created_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='auto_surge_triggers',
+        verbose_name=_('created by')
+    )
+
+    class Meta:
+        db_table = 'auto_surge_triggers'
+        verbose_name = _('auto surge trigger')
+        verbose_name_plural = _('auto surge triggers')
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['is_active', 'alert_type']),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.alert_type} >= {self.min_severity}) -> {self.surge_multiplier}x"
+
+    SEVERITY_ORDER = {
+        'info': 0,
+        'watch': 1,
+        'warning': 2,
+        'critical': 3,
+    }
+
+    def matches_alert(self, alert: WeatherAlert) -> bool:
+        """Check if this trigger matches a given weather alert."""
+        if not self.is_active or not alert.is_currently_active():
+            return False
+        if self.alert_type != alert.alert_type:
+            return False
+        alert_severity_order = self.SEVERITY_ORDER.get(alert.severity, 0)
+        min_severity_order = self.SEVERITY_ORDER.get(self.min_severity, 0)
+        return alert_severity_order >= min_severity_order
+
+
+class SurgeNotification(TimeStampedUUIDModel):
+    """
+    Notification sent to drivers/passengers about surge periods,
+    especially weather-triggered (Bagyo Mode) surges.
+    """
+
+    class NotificationType(models.TextChoices):
+        WEATHER_SURGE = 'weather_surge', _('Weather Surge Activated')
+        SURGE_ENDED = 'surge_ended', _('Surge Ended')
+        SURGE_UPDATED = 'surge_updated', _('Surge Updated')
+
+    class RecipientType(models.TextChoices):
+        DRIVER = 'driver', _('Drivers')
+        PASSENGER = 'passenger', _('Passengers')
+        ALL = 'all', _('All Users')
+
+    surge_period = models.ForeignKey(
+        SurgePeriod,
+        on_delete=models.CASCADE,
+        related_name='notifications',
+        verbose_name=_('surge period')
+    )
+    notification_type = models.CharField(
+        _('notification type'),
+        max_length=20,
+        choices=NotificationType.choices
+    )
+    recipient_type = models.CharField(
+        _('recipient type'),
+        max_length=10,
+        choices=RecipientType.choices,
+        default=RecipientType.ALL
+    )
+    title = models.CharField(_('title'), max_length=200)
+    message = models.TextField(_('message'))
+    sent_at = models.DateTimeField(_('sent at'), auto_now_add=True, db_index=True)
+    read_count = models.PositiveIntegerField(_('read count'), default=0)
+
+    class Meta:
+        db_table = 'surge_notifications'
+        verbose_name = _('surge notification')
+        verbose_name_plural = _('surge notifications')
+        ordering = ['-sent_at']
+        indexes = [
+            models.Index(fields=['surge_period', 'sent_at']),
+            models.Index(fields=['notification_type']),
+        ]
+
+    def __str__(self):
+        return f"{self.notification_type} - {self.surge_period.name} ({self.sent_at})"

@@ -17,6 +17,11 @@ import type {
   SystemMetrics,
   DriverPerformance,
   PendingAccreditation,
+  WeatherAlert,
+  AutoSurgeTrigger,
+  CreateAutoSurgeTriggerRequest,
+  UpdateAutoSurgeTriggerRequest,
+  SurgeNotification,
 } from '../types';
 import api from './api';
 
@@ -145,4 +150,110 @@ export const adminApi = {
   },
 };
 
-export default { surgeApi, ratingApi, adminApi };
+// ==================== WEATHER ALERT API (Feature #8 - LGU/PAGASA) ====================
+
+export const weatherAlertApi = {
+  // List all weather alerts (with optional filtering)
+  listWeatherAlerts: async (params?: {
+    is_active?: boolean;
+    alert_type?: string;
+    severity?: string;
+    currently_active?: boolean;
+  }): Promise<WeatherAlert[]> => {
+    const response = await api.get('/analytics/weather-alerts/', { params });
+    const data = response.data;
+    return Array.isArray(data) ? data : (data.results || data);
+  },
+
+  // Get a single weather alert
+  getWeatherAlert: async (id: string): Promise<WeatherAlert> => {
+    const response = await api.get(`/analytics/weather-alerts/${id}/`);
+    return response.data;
+  },
+
+  // Create a new weather alert (admin only)
+  createWeatherAlert: async (data: Omit<WeatherAlert, 'id' | 'created_at' | 'updated_at' | 'is_currently_active'>): Promise<WeatherAlert> => {
+    const response = await api.post('/analytics/weather-alerts/', data);
+    return response.data;
+  },
+
+  // Update a weather alert (admin only)
+  updateWeatherAlert: async (id: string, data: Partial<WeatherAlert>): Promise<WeatherAlert> => {
+    const response = await api.patch(`/analytics/weather-alerts/${id}/`, data);
+    return response.data;
+  },
+
+  // Delete a weather alert (admin only)
+  deleteWeatherAlert: async (id: string): Promise<void> => {
+    await api.delete(`/analytics/weather-alerts/${id}/`);
+  },
+
+  // Get currently active weather alerts
+  getActiveWeatherAlerts: async (): Promise<WeatherAlert[]> => {
+    const response = await api.get('/analytics/weather-alerts/active/');
+    return response.data;
+  },
+};
+
+// ==================== AUTO SURGE TRIGGER API (Feature #8 - LGU/PAGASA) ====================
+
+export const autoSurgeTriggerApi = {
+  // List all auto-surge triggers
+  listAutoSurgeTriggers: async (): Promise<AutoSurgeTrigger[]> => {
+    const response = await api.get('/analytics/auto-surge-triggers/');
+    const data = response.data;
+    return Array.isArray(data) ? data : (data.results || data);
+  },
+
+  // Get a single auto-surge trigger
+  getAutoSurgeTrigger: async (id: string): Promise<AutoSurgeTrigger> => {
+    const response = await api.get(`/analytics/auto-surge-triggers/${id}/`);
+    return response.data;
+  },
+
+  // Create a new auto-surge trigger (admin only)
+  createAutoSurgeTrigger: async (data: CreateAutoSurgeTriggerRequest): Promise<AutoSurgeTrigger> => {
+    const response = await api.post('/analytics/auto-surge-triggers/', data);
+    return response.data;
+  },
+
+  // Update an auto-surge trigger (admin only)
+  updateAutoSurgeTrigger: async (id: string, data: UpdateAutoSurgeTriggerRequest): Promise<AutoSurgeTrigger> => {
+    const response = await api.patch(`/analytics/auto-surge-triggers/${id}/`, data);
+    return response.data;
+  },
+
+  // Delete an auto-surge trigger (admin only)
+  deleteAutoSurgeTrigger: async (id: string): Promise<void> => {
+    await api.delete(`/analytics/auto-surge-triggers/${id}/`);
+  },
+
+  // Test a trigger against current active weather alerts
+  testTrigger: async (id: string): Promise<{
+    trigger: string;
+    matching_alerts_count: number;
+    matching_alerts: WeatherAlert[];
+  }> => {
+    const response = await api.post(`/analytics/auto-surge-triggers/${id}/test-trigger/`);
+    return response.data;
+  },
+};
+
+// ==================== SURGE NOTIFICATION API (Feature #8 - LGU/PAGASA) ====================
+
+export const surgeNotificationApi = {
+  // List surge notifications (filtered by user role)
+  listSurgeNotifications: async (params?: { surge_period?: string }): Promise<SurgeNotification[]> => {
+    const response = await api.get('/analytics/surge-notifications/', { params });
+    const data = response.data;
+    return Array.isArray(data) ? data : (data.results || data);
+  },
+
+  // Get a single surge notification
+  getSurgeNotification: async (id: string): Promise<SurgeNotification> => {
+    const response = await api.get(`/analytics/surge-notifications/${id}/`);
+    return response.data;
+  },
+};
+
+export default { surgeApi, ratingApi, adminApi, weatherAlertApi, autoSurgeTriggerApi, surgeNotificationApi };

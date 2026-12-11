@@ -3,6 +3,7 @@ Views for analytics app - Surge Period, Ratings, Admin Dashboard (Features #8 & 
 """
 import logging
 from decimal import Decimal
+from django.db import models
 from django.utils import timezone
 from django.db.models import Avg, Count, Sum, Q
 from rest_framework import viewsets, status
@@ -11,13 +12,16 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django.shortcuts import get_object_or_404
 
-from analytics.models import SurgePeriod, Rating, DriverEarnings, PassengerSpending
+from analytics.models import SurgePeriod, Rating, DriverEarnings, PassengerSpending, WeatherAlert, AutoSurgeTrigger, SurgeNotification
 from analytics.serializers import (
     SurgePeriodSerializer,
     RatingSerializer,
     SystemMetricsSerializer,
     DriverPerformanceSerializer,
     SurgePeriodSummarySerializer,
+    WeatherAlertSerializer,
+    AutoSurgeTriggerSerializer,
+    SurgeNotificationSerializer,
 )
 from accounts.models import User, Driver
 from rides.models import Ride
@@ -410,6 +414,155 @@ class AdminDashboardViewSet(viewsets.ViewSet):
             }).data)
 
         return Response(data)
+
+
+# ==================== Weather Alert ViewSet ====================
+
+class WeatherAlertViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for WeatherAlert management (PAGASA weather alerts).
+
+    Provides CRUD operations for weather alerts. Only admin/staff users
+    can create, update, or delete weather alerts. All authenticated users
+    can view active weather alerts.
+    """
+    queryset = WeatherAlert.objects.filter(is_deleted=False)
+    serializer_class = WeatherAlertSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = WeatherAlert.objects.filter(is_deleted=False)
+
+        # Filter by active status
+        is_active = self.request.query_params.get('is_active')
+        if is_active is not None:
+            queryset = queryset.filter(is_active=is_active.lower() == 'true')
+
+        # Filter by alert type
+        alert_type = self.request.query_params.get('alert_type')
+        if alert_type:
+            queryset = queryset.filter(alert_type=alert_type)
+
+        # Filter by severity
+        severity = self.request.query_params.get('severity')
+        if severity:
+            queryset = queryset.filter(severity=severity)
+
+        # Filter currently active alerts
+        currently_active = self.request.query_params.get('currently_active')
+        if currently_active is not None and currently_active.lower() == 'true':
+            now = timezone.now()
+            queryset = queryset.filter(
+                is_active=True,
+                issued_at__lte=now,
+            ).filter(
+                models.Q(expires_at__isnull=True) | models.Q(expires_at__gte=now)
+            )
+
+        return queryset.order_by('-issued_at')
+
+    def get_permissions(self):
+        """Admin-only for write operations, authenticated for read."""
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            return [IsAuthenticated(), IsAdminUser()]
+        return [IsAuthenticated()]
+
+    def perform_create(self, serializer):
+        serializer.save()
+
+    @action(detail=False, methods=['get'])
+    def active(self, request):
+        """Get all currently active weather alerts."""
+        now = timezone.now()
+        active = WeatherAlert.objects.filter(
+            is_active=True,
+            issued_at__lte=now,
+        ).filter(
+            models.Q(expires_at__isnull=True) | models.Q(expires_at__gte=now),
+            is_deleted=False,
+        )
+        serializer = self.get_serializer(active, many=True)
+        return Response(serializer.data)
+
+
+# ==================== AutoSurgeTrigger ViewSet ====================
+
+class AutoSurgeTriggerViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for AutoSurgeTrigger management.
+
+    Provides CRUD operations for auto-surge trigger rules that automatically
+    create SurgePeriod records when matching PAGASA weather alerts are active.
+    Only admin/staff users can manage triggers.
+    """
+    queryset = AutoSurgeTrigger.objects.filter(is_deleted=False)
+    serializer_class = AutoSurgeTriggerSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        """Admin-only for write operations, authenticated for read."""
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            return [IsAuthenticated(), IsAdminUser()]
+        return [IsAuthenticated()]
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    @action(detail=True, methods=['post'])
+    def test_trigger(self, request, pk=None):
+        """Manually test this trigger against current active weather alerts."""
+        trigger = self.get_object()
+        active_alerts = WeatherAlert.objects.filter(
+            is_active=True,
+            is_deleted=False,
+        )
+        matching = []
+        for alert in active_alerts:
+            if trigger.matches_alert(alert):
+                matching.append(alert)
+        serializer = WeatherAlertSerializer(matching, many=True)
+        return Response({
+            'trigger': trigger.name,
+            'matching_alerts_count': len(matching),
+            'matching_alerts': serializer.data,
+        })
+
+
+# ==================== SurgeNotification ViewSet ====================
+
+class SurgeNotificationViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    ViewSet for SurgeNotification management (read-only).
+
+    Notifications are created automatically when surge periods are activated.
+    Users can view notifications relevant to them.
+    """
+    queryset = SurgeNotification.objects.all()
+    serializer_class = SurgeNotificationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = SurgeNotification.objects.all()
+        user = self.request.user
+
+        # Filter by recipient type - drivers see driver/all notifications,
+        # passengers see passenger/all notifications
+        user_role = getattr(user, 'user_role', None)
+        if user_role == 'driver':
+            queryset = queryset.filter(
+                models.Q(recipient_type='driver') | models.Q(recipient_type='all')
+            )
+        elif user_role == 'passenger':
+            queryset = queryset.filter(
+                models.Q(recipient_type='passenger') | models.Q(recipient_type='all')
+            )
+
+        # Filter by surge period if provided
+        surge_period = self.request.query_params.get('surge_period')
+        if surge_period:
+            queryset = queryset.filter(surge_period_id=surge_period)
+
+        return queryset.order_by('-sent_at')
 
     @action(detail=False, methods=['get'])
     def pending_accreditations(self, request):
