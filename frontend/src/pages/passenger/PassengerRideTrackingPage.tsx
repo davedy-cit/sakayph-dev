@@ -7,7 +7,7 @@
 // Routes: /passenger/rides/:rideId (protected, passenger only)
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   MapPin, Clock, Phone, User, AlertCircle, CheckCircle,
   X, Car, Star
@@ -28,6 +28,7 @@ interface PassengerRideTrackingPageProps {}
 export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps> = () => {
   const navigate = useNavigate();
   const { rideId } = useParams<{ rideId: string }>();
+  const [searchParams] = useSearchParams();
   const { showToast } = useToast();
 
   const [ride, setRide] = useState<Ride | null>(null);
@@ -38,6 +39,9 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
   const [showRatingModal, setShowRatingModal] = useState(false);
   const [showDriverCancelModal, setShowDriverCancelModal] = useState(false);
   const [rating, setRating] = useState(0);
+
+  // When arriving here after a successful payment, show rating instead of redirecting to payment
+  const fromPayment = searchParams.get('from') === 'payment';
 
   // Map positions
   const [mapDriverPosition, setMapDriverPosition] = useState<LatLng | null>(null);
@@ -127,6 +131,10 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
         if (data.type === 'status_changed') {
           console.log(`[PassengerRideTrackingPage] Status changed: ${data.status}, reloading ride`);
           loadRide();
+          // When the driver ends the trip, redirect the passenger to the payment page
+          if (data.status === 'completed' && !fromPayment) {
+            navigate(`/passenger/payment/${rideId}`);
+          }
         }
 
         if (data.type === 'sos_triggered') {
@@ -150,7 +158,14 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
       isMounted = false;
       ws.close();
     };
-  }, [loadRide, rideId, showToast]);
+  }, [loadRide, rideId, showToast, fromPayment]);
+
+  // Redirect to payment when the ride is already completed (e.g. page refresh after trip end)
+  useEffect(() => {
+    if (ride && ride.status === 'completed' && !fromPayment) {
+      navigate(`/passenger/payment/${ride.id}`);
+    }
+  }, [ride, navigate, fromPayment]);
 
   const handleCancelRide = async () => {
     if (!rideId) return;
@@ -214,7 +229,7 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
     );
   }
 
-  const isCompleted = ride.status === 'completed';
+  const isCompleted = ride.status === 'completed' && fromPayment;
   const passengerName = ride.passenger_name || 'Passenger';
   const driverName = ride.driver_name || 'Driver';
   const fare = parseFloat(ride.fare_estimate || '0');

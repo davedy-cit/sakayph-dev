@@ -37,7 +37,6 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
   const [isEnding, setIsEnding] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
-
   // Map positions
   const [mapDriverPosition, setMapDriverPosition] = useState<LatLng | null>(null);
   const mapPassengerPosition = useMemo<LatLng | null>(() => {
@@ -169,7 +168,7 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
     try {
       await rideApi.endRide(rideId);
       showToast({ type: 'success', title: 'Ride Completed', message: 'Trip completed successfully.' });
-      navigate('/driver/dashboard');
+      await loadRide();
     } catch (error: any) {
       const errorMessage = error.response?.data?.error?.message || 'Failed to end ride';
       showToast({ type: 'error', title: 'End Failed', message: errorMessage });
@@ -221,6 +220,7 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
 
   const isMatched = ride.status === 'matched';
   const isOngoing = ride.status === 'ongoing';
+  const isCompleted = ride.status === 'completed';
   const passengerName = ride.passenger_name || 'Passenger';
   const fare = parseFloat(ride.fare_estimate || '0');
   const eta = ride.legs?.[0]?.eta_minutes || 0;
@@ -386,6 +386,53 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
                     Cancel Ride
                   </Button>
                 </CardContent>
+              </Card>
+            )}
+
+            {isCompleted && (
+              <Card>
+                <CardHeader title="Trip Completed" />
+                <CardContent className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">Passenger</p>
+                      <p className="text-lg font-bold text-gray-900">{passengerName}</p>
+                    </div>
+                    <Badge variant="success" size="sm">
+                      Completed
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg border border-green-100">
+                    <div>
+                      <p className="text-xs font-medium text-gray-500 uppercase">Final Fare</p>
+                      <p className="text-xl font-bold text-gray-900">₱{fare.toFixed(2)}</p>
+                    </div>
+                  </div>
+                  <p className="text-sm text-gray-500">
+                    The passenger will process payment. View your earnings and receipts on the{' '}
+                    <span className="font-medium text-sakay-green">Earnings & Payouts</span> page once payment is confirmed.
+                  </p>
+                </CardContent>
+                <CardFooter>
+                  <div className="flex gap-3">
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      flex={1}
+                      onClick={() => navigate('/driver/dashboard')}
+                    >
+                      Back to Dashboard
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      flex={1}
+                      onClick={() => navigate('/driver/earnings')}
+                    >
+                      View Earnings
+                    </Button>
+                  </div>
+                </CardFooter>
               </Card>
             )}
 

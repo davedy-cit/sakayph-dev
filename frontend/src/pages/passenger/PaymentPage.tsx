@@ -52,7 +52,7 @@ export const PaymentPage: React.FC = () => {
         payment_method: paymentMethod,
       });
       showToast({ type: 'success', title: 'Payment processed successfully.' });
-      navigate(`/passenger/rides/${rideId}`);
+      navigate(`/passenger/rides/${rideId}?from=payment`);
     } catch (error: any) {
       setError(error.response?.data?.error || 'Failed to process payment.');
       showToast({ type: 'error', title: error.response?.data?.error || 'Failed to process payment.' });

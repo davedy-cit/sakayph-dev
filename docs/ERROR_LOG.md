@@ -1662,3 +1662,110 @@ if (!user || !isAuthenticated) {
 **Files**: `frontend/vite.config.ts`
 
 **Note**: Vite config changes require restarting the frontend dev server (`npm run dev`) to take effect.
+
+---
+
+### 84. Driver Receipt Visibility - Drivers Can't See Receipts for Rides They Drove
+
+**Error**: `GET /api/v1/payments/receipts/` returned empty for drivers. Driver couldn't see receipts for rides they completed.
+
+**Root Cause**: `ReceiptViewSet.get_queryset()` filtered receipts by `payment__user=self.request.user` (passenger side), so drivers saw nothing since the Payment's `user` field is set to the passenger.
+
+**Fix**: Made `ReceiptViewSet.get_queryset()` role-aware:
+- Drivers (`user_role == 'driver'`): filter by `payment__ride__driver=user`
+- Passengers (default): filter by `payment__user=user`
+Also changed `retrieve()` to use `get_object_or_404(self.get_queryset(), id=pk)` so drivers can retrieve receipts for rides they drove.
+
+**Files**: `backend/payments/views.py`
+
+---
+
+### 85. Driver Wallet Not Credited After Passenger Payment
+
+**Error**: When a passenger paid for a ride, only the passenger's wallet was debited. The driver's wallet was never credited with the ride fare.
+
+**Root Cause**: `PaymentViewSet.process()` debited the passenger wallet but had no logic to credit the driver's wallet.
+
+**Fix**: Added driver wallet crediting after passenger wallet debit using `Wallet.objects.get_or_create()`:
+```python
+driver_wallet, _ = Wallet.objects.get_or_create(
+    user=ride.driver,
+    wallet_type=Wallet.WalletType.DRIVER,
+    defaults={'balance': Decimal('0.00'), 'currency': 'PHP'},
+)
+driver_wallet.balance += total_fare
+driver_wallet.last_transaction_at = timezone.now()
+driver_wallet.save()
+```
+
+**Files**: `backend/payments/views.py`
+
+---
+
+### 86. Account 09557654321 (Coco Martin) Missing Wallet Record
+
+**Error**: User account 09557654321 (Coco Martin) had no Wallet record. Balance endpoint returned 404. Top-up failed.
+
+**Root Cause**: The `create_user_wallet` signal (`backend/payments/signals.py`) is properly registered in `PaymentsConfig.ready()` and creates wallets for new Users via `post_save`. However, this user's account was created before the signal existed or via a method that bypassed signals (e.g., direct DB insert, management command). Investigation confirmed the signal works correctly for new users (verified by creating and deleting a test user via Django shell).
+
+**Fix**: Created wallet manually via Django shell for account 09557654321:
+- Wallet ID: 3b6eba5f-007f-4321-99a4-6616c56e6bd3
+- Type: passenger
+- Balance: 0.00
+- Created: 2026-12-12
+
+**Verification**: Tested balance endpoint and top-up with all four payment methods:
+- gcash 500.00 → new_balance: 500.00
+- maya 300.00 → new_balance: 800.00
+- card 200.00 → new_balance: 1000.00
+- bank_transfer 100.00 → new_balance: 1100.00
+- Final balance: 1100.00
+
+All top-ups returned HTTP 200 with correct new_balance. Balance endpoint returns HTTP 200.
+
+**Files**: Manual DB fix (no code change needed - signal already works)
+
+---
+
+### 87. Trip → Payment → Rating Flow Redirects Not Working
+
+**Error**: After driver ends a trip, passenger was not redirected to payment page. After payment, passenger was not redirected to rating page.
+
+**Root Cause**: Frontend pages didn't handle navigation between trip completion → payment → rating flow.
+
+**Fix Applied**:
+1. `frontend/src/pages/passenger/PassengerRideTrackingPage.tsx`: Added WebSocket onmessage handler navigating to `/passenger/payment/${rideId}` when `data.status === 'completed' && !fromPayment`. Added useEffect checking `ride.status === 'completed' && !fromPayment`. Changed `isCompleted` to `ride.status === 'completed' && fromPayment`.
+2. `frontend/src/pages/passenger/PaymentPage.tsx`: Changed redirect after payment from `/passenger/rides/${rideId}` to `/passenger/rides/${rideId}?from=payment` so PassengerRideTrackingPage knows payment was completed and shows rating UI instead of redirecting back to payment.
+3. `frontend/src/pages/driver/DriverRideTrackingPage.tsx`: Changed `handleEndRide` navigation from `/driver/dashboard` to `await loadRide()` so ride tracking page shows completion summary. Added completion summary card with passenger name, final fare, "Back to Dashboard" and "View Earnings" buttons.
+
+**Files**: `frontend/src/pages/passenger/PassengerRideTrackingPage.tsx`, `frontend/src/pages/passenger/PaymentPage.tsx`, `frontend/src/pages/driver/DriverRideTrackingPage.tsx`
+
+**Test Results**: TypeScript compiles cleanly (0 errors).
+
+---
+
+### 88. Wallet Top-Up Verified for All Payment Methods
+
+**Issue**: Wallet top-up endpoint needed verification with all payment methods after balance endpoint fix.
+
+**Verification**: Tested with account 09557654321 (Coco Martin):
+- `GET /api/v1/payments/wallet/balance/` → HTTP 200, balance: 0.00 → 1100.00
+- `POST /api/v1/payments/wallet/topup/` with:
+  - gcash 500.00 → HTTP 200, new_balance: 500.00
+  - maya 300.00 → HTTP 200, new_balance: 800.00
+  - card 200.00 → HTTP 200, new_balance: 1000.00
+  - bank_transfer 100.00 → HTTP 200, new_balance: 1100.00
+
+All four payment methods work correctly.
+
+**Files**: `backend/payments/views.py` (topup action)
+
+---
+
+## Last updated: 2026-12-12
+*Feature #1: Authentication - Complete*
+*Feature #2: Driver Onboarding & Accreditation - Complete*
+*Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*
+*Trip → Payment → Rating flow - Complete (frontend redirects implemented)*
+*Fixed: Issues #79-83 (Wallet balance endpoint, wallet pages redundancy, map route OSRM, WebSocket proxy)*
+*Fixed: Issues #84-88 (Driver receipt visibility, driver wallet crediting, Coco Martin wallet, Trip→Payment→Rating redirects, top-up verification)*

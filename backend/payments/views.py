@@ -43,7 +43,7 @@ class WalletViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=['get'])
     def balance(self, request):
         """Get current wallet balance."""
-        wallet = get_object_or_404(Wallet, user=request.user, wallet_type=Wallet.WalletType.DRIVER)
+        wallet = get_object_or_404(Wallet, user=request.user)
         serializer = self.get_serializer(wallet)
         return Response(serializer.data)
 
@@ -157,6 +157,16 @@ class PaymentViewSet(viewsets.GenericViewSet):
             wallet.last_transaction_at = timezone.now()
             wallet.save()
 
+            # Credit driver's wallet with ride fare
+            driver_wallet, _ = Wallet.objects.get_or_create(
+                user=ride.driver,
+                wallet_type=Wallet.WalletType.DRIVER,
+                defaults={'balance': Decimal('0.00'), 'currency': 'PHP'},
+            )
+            driver_wallet.balance += total_fare
+            driver_wallet.last_transaction_at = timezone.now()
+            driver_wallet.save()
+
         payment.status = Payment.PaymentStatus.COMPLETED
         payment.processed_at = timezone.now()
         payment.save()
@@ -192,8 +202,11 @@ class ReceiptViewSet(viewsets.GenericViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        """Users can only see their own receipts."""
-        return Receipt.objects.filter(payment__user=self.request.user)
+        """Users can only see their own receipts. Drivers see receipts for rides they drove."""
+        user = self.request.user
+        if user.user_role == 'driver':
+            return Receipt.objects.filter(payment__ride__driver=user)
+        return Receipt.objects.filter(payment__user=user)
 
     def list(self, request):
         """List user's receipts."""
@@ -203,7 +216,7 @@ class ReceiptViewSet(viewsets.GenericViewSet):
 
     def retrieve(self, request, pk=None):
         """Get receipt details."""
-        receipt = get_object_or_404(Receipt, id=pk, payment__user=request.user)
+        receipt = get_object_or_404(self.get_queryset(), id=pk)
         serializer = self.get_serializer(receipt)
         return Response(serializer.data)
 
