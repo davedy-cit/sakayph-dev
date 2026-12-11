@@ -17,7 +17,7 @@ import type { Ride, LatLng } from '../../types';
 import { rideApi } from '../../services/rideApi';
 import { mapsService, decodePolyline } from '../../services/maps';
 import { Button } from '../../components/ui/Button';
-import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { Card, CardHeader, CardContent, CardFooter } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { ConfirmModal } from '../../components/ui/Modal';
 import { useToast } from '../../contexts/ToastContext';

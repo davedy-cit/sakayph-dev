@@ -5,6 +5,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { paymentApi } from '../../services/paymentApi';
+import { rideApi } from '../../services/rideApi';
 import type { PaymentMethod } from '../../types';
 import { PaymentMethodSelector } from '../../components/common/PaymentMethodSelector';
 import { Button } from '../../components/ui/Button';
@@ -27,10 +28,15 @@ export const PaymentPage: React.FC = () => {
   const fetchRideDetails = useCallback(async () => {
     if (!rideId) return;
     try {
-      // Try to get ride details to show amount
-      // This is a best-effort fetch; if the endpoint doesn't exist, we'll show defaults
+      const response = await rideApi.getRide(rideId);
+      const ride = response.ride;
+      // Use final_fare if available, otherwise total_fare, otherwise fare_estimate
+      const amount = ride.final_fare || ride.total_fare || ride.fare_estimate || '0.00';
+      setRideAmount(amount);
+      setRideStatus(ride.status);
     } catch (error) {
       // Silently ignore - we'll proceed with manual entry
+      setRideAmount('0.00');
     }
   }, [rideId]);
 
