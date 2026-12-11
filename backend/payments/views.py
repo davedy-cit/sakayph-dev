@@ -43,7 +43,7 @@ class WalletViewSet(viewsets.GenericViewSet):
     @action(detail=False, methods=['get'])
     def balance(self, request):
         """Get current wallet balance."""
-        wallet = get_object_or_404(Wallet, user=request.user)
+        wallet = get_object_or_404(Wallet, user=request.user, wallet_type=Wallet.WalletType.DRIVER)
         serializer = self.get_serializer(wallet)
         return Response(serializer.data)
 

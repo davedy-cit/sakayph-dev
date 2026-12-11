@@ -1,6 +1,6 @@
 // Main App Component with Routing
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
@@ -19,6 +19,7 @@ import { DriverDashboardPage } from './pages/driver/DriverDashboardPage';
 import { DriverRideTrackingPage } from './pages/driver/DriverRideTrackingPage';
 import { PakyawanDashboardPage } from './pages/driver/PakyawanDashboardPage';
 import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage';
+import { DriverEarningsPayoutsPage } from './pages/driver/DriverEarningsPayoutsPage';
 import { LGUOfficerDashboardPage } from './pages/driver/LGUOfficerDashboardPage';
 import { BadgeVerificationPage } from './pages/public/BadgeVerificationPage';
 import { SOSAlertPage } from './pages/safety/SOSAlertPage';
@@ -26,6 +27,7 @@ import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import { SurgeManagementPage } from './pages/admin/SurgeManagementPage';
 import { RideHistoryPage } from './pages/passenger/RideHistoryPage';
 import { PrivateRoute, DriverRoute, LGUOfficerRoute, PassengerRoute, AdminRoute, RoleRedirect } from './components/auth/ProtectedRoute';
+import { Button } from './components/ui/Button';
 import './index.css';
 
 // Create QueryClient
@@ -38,6 +40,19 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+const ComingSoonPage: React.FC<{ title: string }> = ({ title }) => {
+  const navigate = useNavigate();
+  return (
+    <div className="p-8 text-center">
+      <h2 className="text-xl font-medium text-gray-900 mb-2">{title}</h2>
+      <p className="text-gray-500 mb-6">Coming Soon</p>
+      <Button variant="outline" onClick={() => navigate('/driver/dashboard')}>
+        Go Back to Dashboard
+      </Button>
+    </div>
+  );
+};
 
 const AppRoutes: React.FC = () => {
   return (
@@ -68,13 +83,13 @@ const AppRoutes: React.FC = () => {
           <Route path="/driver/registration" element={<DriverRegistrationPage />} />
           <Route path="/driver/register" element={<Navigate to="/driver/registration" replace />} />
           <Route path="/driver/accreditation/status" element={<AccreditationStatusPage />} />
-          <Route path="/driver/profile" element={<div className="p-8 text-center">Profile Page - Coming Soon</div>} />
-          <Route path="/driver/documents" element={<div className="p-8 text-center">Documents Page - Coming Soon</div>} />
-          <Route path="/driver/vehicles" element={<div className="p-8 text-center">Vehicles Page - Coming Soon</div>} />
-          <Route path="/driver/trainings" element={<div className="p-8 text-center">Trainings Page - Coming Soon</div>} />
-          <Route path="/driver/earnings" element={<div className="p-8 text-center">Earnings Page - Coming Soon</div>} />
+          <Route path="/driver/profile" element={<ComingSoonPage title="Profile" />} />
+          <Route path="/driver/documents" element={<ComingSoonPage title="Documents" />} />
+          <Route path="/driver/vehicles" element={<ComingSoonPage title="Vehicles" />} />
+          <Route path="/driver/trainings" element={<ComingSoonPage title="Trainings" />} />
           <Route path="/driver/pakyawan" element={<PakyawanDashboardPage />} />
           <Route path="/driver/wallet" element={<DriverWalletPage />} />
+          <Route path="/driver/earnings" element={<DriverEarningsPayoutsPage />} />
         </Route>
       </Route>
 

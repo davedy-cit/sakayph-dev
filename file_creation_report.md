@@ -794,6 +794,19 @@
 | 350 | `PROJECT_PLAN.md` | 2026-12-11 | — | — | docs: mark LGU/PAGASA advisory integration complete | ./ | Updated Feature #8 to mark PAGASA integration complete, updated Next Steps |
 | 351 | `file_creation_report.md` | 2026-12-11 | — | — | docs: add Phase 45 PAGASA surge trigger entries | ./ | Added Phase 45 entries for PAGASA surge trigger integration |
 
+---
+
+## Phase 46: Driver Wallet / Earnings & Payouts page refactor
+
+**Commit:** pending — 2026-12-11 — "refactor: split Driver Wallet page into Wallet (balance+topup) and Earnings & Payouts (balance+payouts+receipts)"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 352 | `frontend/src/pages/driver/DriverEarningsPayoutsPage.tsx` | 2026-12-11 | — | — | refactor: rename DriverWalletPage to Earnings & Payouts page | ./frontend/src/pages/driver/ | Full earnings & payouts page (balance, payout request, payout history, receipts) — title changed from "Driver Earnings" to "Earnings & Payouts"; handles 404 wallet gracefully |
+| 353 | `frontend/src/pages/driver/DriverWalletPage.tsx` | 2026-12-11 | — | — | refactor: rewrite DriverWalletPage as balance + top-up only | ./frontend/src/pages/driver/ | Simple wallet page (balance only + top-up button); gracefully handles missing wallet (404) by showing ₱0.00 instead of error toast |
+| 354 | `frontend/src/App.tsx` | 2026-12-11 | — | — | refactor: update /driver/wallet and /driver/earnings routes | ./frontend/src/ | /driver/wallet → new DriverWalletPage (balance+topup); /driver/earnings → DriverEarningsPayoutsPage (full earnings & payouts); added ComingSoonPage for 5 remaining placeholders |
+| 355 | `backend/payments/views.py` | 2026-12-11 | — | — | fix: filter wallet balance by wallet_type=DRIVER | ./backend/payments/ | WalletViewSet.balance now filters by wallet_type=Wallet.WalletType.DRIVER to return correct driver wallet; prevents 500 errors from MultipleObjectsReturned |
+
 To recreate this project into a new directory and build it from scratch, create files in this order:
 
 ### Step 1: Project Foundation (2026-11-30 16:22:32)

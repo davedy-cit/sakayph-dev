@@ -132,6 +132,7 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [x] Cash payment handling
 - [x] Receipt generation
 - [x] Driver payout system
+- [x] Refactored driver wallet pages: split into simple `DriverWalletPage` (balance + top-up) and `DriverEarningsPayoutsPage` (balance + payout request + payout history + receipts); fixed backend wallet balance to filter by `wallet_type=DRIVER`; added `ComingSoonPage` with "Go Back to Dashboard" for remaining placeholder routes
 
 ### Feature #7: Passenger Dashboard
 - [x] Centralized passenger dashboard (`frontend/src/pages/passenger/PassengerDashboardPage.tsx`)

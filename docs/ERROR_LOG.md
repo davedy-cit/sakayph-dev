@@ -1596,3 +1596,41 @@ if (!user || !isAuthenticated) {
 - No console errors in either case
 
 **Commit**: `1643553 fix: root route now redirects unauthenticated users to login`
+
+---
+
+### 79. Backend Wallet Balance View Not Filtering by Wallet Type
+
+**Error**: `GET /api/v1/payments/wallet/balance/` could return a passenger wallet or throw 500 `MultipleObjectsReturned` if a user has multiple wallets.
+
+**Root Cause**: `WalletViewSet.balance()` used `get_object_or_404(Wallet, user=request.user)` without filtering by `wallet_type=DRIVER`.
+
+**Fix**: Added `wallet_type=Wallet.WalletType.DRIVER` to the `get_object_or_404` query so it returns the correct driver wallet and avoids `MultipleObjectsReturned`.
+
+**Files**: `backend/payments/views.py`
+
+---
+
+### 80. Frontend Wallet Pages Showing Error Toast Instead of Graceful 404 Handling
+
+**Error**: Driver wallet/earnings pages showed error toasts when the wallet didn't exist (404) instead of gracefully handling the missing wallet.
+
+**Fix**: Added `error.response?.status === 404` check to set `wallet=null` (showing ₱0.00 balance) instead of showing an error toast, in both `DriverWalletPage.tsx` and `DriverEarningsPayoutsPage.tsx`.
+
+**Files**: `frontend/src/pages/driver/DriverWalletPage.tsx`, `frontend/src/pages/driver/DriverEarningsPayoutsPage.tsx`
+
+---
+
+### 81. Driver Wallet / Earnings & Payouts Page Redundancy Refactor
+
+**Issue**: `DriverWalletPage` and the `/driver/earnings` route were functionally overlapping — both showed balance, payout history, receipts, and payout request, making them redundant. Quick Actions buttons linked to `/driver/earnings` which was a "Coming Soon" placeholder, and `/driver/profile`, `/driver/documents`, `/driver/vehicles`, `/driver/trainings` were also bare placeholders without a "Go Back" option.
+
+**Fix Applied**:
+1. Renamed `DriverWalletPage` → `DriverEarningsPayoutsPage` (full earnings & payouts: balance, payout request, payout history, receipts; graceful 404 handling).
+2. Created new simple `DriverWalletPage` (balance display + top-up modal only; graceful 404 handling showing ₱0.00).
+3. Updated `frontend/src/App.tsx` routes: `/driver/wallet` → new `DriverWalletPage`; `/driver/earnings` → `DriverEarningsPayoutsPage`; replaced 5 bare "Coming Soon" divs with a reusable `ComingSoonPage` component that includes a "Go Back to Dashboard" button.
+4. Fixed backend `WalletViewSet.balance()` to filter by `wallet_type=DRIVER`.
+
+**Files**: `frontend/src/pages/driver/DriverEarningsPayoutsPage.tsx` (new), `frontend/src/pages/driver/DriverWalletPage.tsx` (rewritten), `frontend/src/App.tsx`, `backend/payments/views.py`
+
+**Test Results**: TypeScript compiles cleanly (0 errors). Django `python manage.py check` passes.
