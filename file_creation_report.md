@@ -821,6 +821,16 @@
 | 359 | `frontend/src/services/maps.ts` | 2026-12-11 | — | — | fix: double /api/v1 prefix causing map API 404s | ./frontend/src/services/ | Changed MAPS_API_BASE from /api/v1/core to /core to match axios baseURL /api/v1; all map API calls now resolve correctly |
 | 360 | `frontend/vite.config.ts` | 2026-12-11 | — | — | fix: add /ws proxy for WebSocket connections | ./frontend/ | Added /ws proxy with ws: true to forward WebSocket connections to Django on port 8000; real-time driver location now works |
 
+---
+
+## Phase 48: Passenger Wallet Top-Up Submit Button Fix
+
+**Commit:** `168ee27` — 2026-12-12 — "fix: passenger wallet top-up submit button not working"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|--------------------|-------------|----------------------------------|
+| 361 | `frontend/src/pages/passenger/PassengerWalletPage.tsx` | 2026-12-12 | 168ee27 | 2026-12-12 | fix: passenger wallet top-up submit button not working | ./frontend/src/pages/passenger/ | Moved `<form>` tags to wrap both CardContent and CardFooter so the type="submit" Top Up button is inside the form and properly triggers handleTopUp; previously the form only wrapped CardContent while the submit button was in CardFooter outside the form, causing clicks to do nothing |
+
 To recreate this project into a new directory and build it from scratch, create files in this order:
 
 ### Step 1: Project Foundation (2026-11-30 16:22:32)

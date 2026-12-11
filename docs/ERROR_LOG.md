@@ -1762,6 +1762,30 @@ All four payment methods work correctly.
 
 ---
 
+### 89. Passenger Wallet Top-Up Submit Button Not Working
+
+**Error**: Passenger clicks "Top Up Wallet" button, fills in amount and payment method, clicks "Top Up" submit button in the modal — nothing happens. Form submission does not trigger.
+
+**Root Cause**: In `frontend/src/pages/passenger/PassengerWalletPage.tsx`, the `<form onSubmit={handleTopUp}>` element was entirely inside `CardContent`, but the submit button (`type="submit"`) was in `CardFooter`, which is a sibling of `CardContent` — **outside** the `<form>`. In HTML, a `type="submit"` button only triggers a form's `onSubmit` handler if it is inside that `<form>` element (or has a `form` attribute referencing the form's `id`). Since neither was true, clicking "Top Up" did nothing.
+
+**Fix**: Moved the `<form>` tags to wrap both `CardContent` and `CardFooter`, so the submit button is inside the form and properly triggers `handleTopUp`:
+
+```tsx
+<form onSubmit={handleTopUp} className="space-y-4">
+  <CardContent>...form fields...</CardContent>
+  <CardFooter>
+    <Button>Cancel</Button>
+    <Button type="submit">Top Up</Button>
+  </CardFooter>
+</form>
+```
+
+**Files**: `frontend/src/pages/passenger/PassengerWalletPage.tsx`
+
+**Verification**: TypeScript compiles cleanly (0 errors). The submit button is now inside the `<form>`, so clicking "Top Up" triggers `handleTopUp` → `paymentApi.topupWallet()` → updates wallet balance → shows success toast.
+
+---
+
 ## Last updated: 2026-12-12
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
@@ -1769,3 +1793,4 @@ All four payment methods work correctly.
 *Trip → Payment → Rating flow - Complete (frontend redirects implemented)*
 *Fixed: Issues #79-83 (Wallet balance endpoint, wallet pages redundancy, map route OSRM, WebSocket proxy)*
 *Fixed: Issues #84-88 (Driver receipt visibility, driver wallet crediting, Coco Martin wallet, Trip→Payment→Rating redirects, top-up verification)*
+*Fixed: Issue #89 (Passenger wallet top-up submit button not working - form/footer separation)*
