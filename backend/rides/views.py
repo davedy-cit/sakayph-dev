@@ -22,6 +22,7 @@ from .serializers import (
     PakyawanGroupSerializer, FareShareSerializer,
 )
 from accounts.models import User, Passenger, Driver
+from analytics.models import SurgePeriod, Rating
 from core.permissions import IsPassenger, IsDriver, IsAccreditedDriver, IsRideParticipant, IsRidePassenger, IsRideDriver
 from core.exceptions import (
     NoDriverAvailableError, RideNotFoundError,
@@ -98,11 +99,58 @@ class PassengerBookingViewSet(viewsets.GenericViewSet):
                     distance_km = R * c
                     duration_min = int((distance_km / 30) * 60)  # 30 km/h average
 
-                # Calculate fare
+                # Check for active surge periods at pickup location
+                surge_multiplier = Decimal('1.0')
+                active_surge = None
+                now = timezone.now()
+                try:
+                    active_surges = SurgePeriod.objects.filter(
+                        is_active=True,
+                        start_time__lte=now,
+                        end_time__gte=now,
+                    )
+                    for surge in active_surges:
+                        if surge.area_geojson:
+                            try:
+                                area = surge.area_geojson
+                                if area.get('type') == 'FeatureCollection':
+                                    for feature in area.get('features', []):
+                                        coords = feature.get('geometry', {}).get('coordinates', [])
+                                        if coords:
+                                            lons = [c[0] for c in coords]
+                                            lats = [c[1] for c in coords]
+                                            if (min(lons) <= data['pickup_lng'] <= max(lons) and
+                                                    min(lats) <= data['pickup_lat'] <= max(lats)):
+                                                if surge.multiplier > surge_multiplier:
+                                                    surge_multiplier = surge.multiplier
+                                                    active_surge = surge
+                                                break
+                                elif area.get('type') == 'Polygon':
+                                    coords = area.get('coordinates', [[]])[0]
+                                    if coords:
+                                        lons = [c[0] for c in coords]
+                                        lats = [c[1] for c in coords]
+                                        if (min(lons) <= data['pickup_lng'] <= max(lons) and
+                                                min(lats) <= data['pickup_lat'] <= max(lats)):
+                                            if surge.multiplier > surge_multiplier:
+                                                surge_multiplier = surge.multiplier
+                                                active_surge = surge
+                            except (ValueError, TypeError, KeyError):
+                                continue
+                        else:
+                            # No area restriction - applies everywhere
+                            if surge.multiplier > surge_multiplier:
+                                surge_multiplier = surge.multiplier
+                                active_surge = surge
+                except Exception:
+                    pass
+
+                # Calculate fare with surge
                 fare_svc = FareCalculatorService()
                 breakdown = fare_svc.calculate_fare(
                     distance_km=distance_km,
                     ride_mode=mode.mode_code,
+                    surge_multiplier=surge_multiplier,
                 )
 
                 # Create the ride
@@ -119,7 +167,7 @@ class PassengerBookingViewSet(viewsets.GenericViewSet):
                     passenger_notes=data.get('passenger_notes', ''),
                 )
 
-                # Create ride leg
+                # Create ride leg with surge reference
                 RideLeg.objects.create(
                     ride=ride,
                     leg_no=1,
@@ -129,6 +177,7 @@ class PassengerBookingViewSet(viewsets.GenericViewSet):
                     fare=breakdown.total,
                     distance_km=Decimal(str(round(distance_km, 2))),
                     eta_minutes=duration_min,
+                    surge=active_surge,
                     status=RideLeg.LegStatus.PENDING,
                 )
 
@@ -177,14 +226,61 @@ class PassengerBookingViewSet(viewsets.GenericViewSet):
             distance_km = R * c
             duration_min = int((distance_km / 30) * 60)
 
-        # Calculate fare
+        # Check for active surge periods at pickup location
+        surge_multiplier = Decimal('1.0')
+        active_surge = None
+        now = timezone.now()
+        try:
+            active_surges = SurgePeriod.objects.filter(
+                is_active=True,
+                start_time__lte=now,
+                end_time__gte=now,
+            )
+            for surge in active_surges:
+                if surge.area_geojson:
+                    try:
+                        area = surge.area_geojson
+                        if area.get('type') == 'FeatureCollection':
+                            for feature in area.get('features', []):
+                                coords = feature.get('geometry', {}).get('coordinates', [])
+                                if coords:
+                                    lons = [c[0] for c in coords]
+                                    lats = [c[1] for c in coords]
+                                    if (min(lons) <= data['pickup_lng'] <= max(lons) and
+                                            min(lats) <= data['pickup_lat'] <= max(lats)):
+                                        if surge.multiplier > surge_multiplier:
+                                            surge_multiplier = surge.multiplier
+                                            active_surge = surge
+                                        break
+                        elif area.get('type') == 'Polygon':
+                            coords = area.get('coordinates', [[]])[0]
+                            if coords:
+                                lons = [c[0] for c in coords]
+                                lats = [c[1] for c in coords]
+                                if (min(lons) <= data['pickup_lng'] <= max(lons) and
+                                        min(lats) <= data['pickup_lat'] <= max(lats)):
+                                    if surge.multiplier > surge_multiplier:
+                                        surge_multiplier = surge.multiplier
+                                        active_surge = surge
+                    except (ValueError, TypeError, KeyError):
+                        continue
+                else:
+                    # No area restriction - applies everywhere
+                    if surge.multiplier > surge_multiplier:
+                        surge_multiplier = surge.multiplier
+                        active_surge = surge
+        except Exception:
+            pass
+
+        # Calculate fare with surge
         fare_svc = FareCalculatorService()
         breakdown = fare_svc.calculate_fare(
             distance_km=distance_km,
             ride_mode=mode.mode_code,
+            surge_multiplier=surge_multiplier,
         )
 
-        return Response({
+        response_data = {
             'distance_km': round(distance_km, 2),
             'duration_min': duration_min,
             'base_fare': str(breakdown.base_fare),
@@ -196,7 +292,17 @@ class PassengerBookingViewSet(viewsets.GenericViewSet):
             'currency': 'PHP',
             'mode_code': mode.mode_code,
             'mode_name': mode.mode_name,
-        })
+        }
+
+        if active_surge:
+            response_data['surge'] = {
+                'id': str(active_surge.id),
+                'name': active_surge.name,
+                'surge_type': active_surge.surge_type,
+                'multiplier': str(active_surge.multiplier),
+            }
+
+        return Response(response_data)
 
     def available_modes(self, request):
         """Get available ride modes."""
@@ -288,7 +394,7 @@ class PassengerRideViewSet(viewsets.GenericViewSet):
             )
 
     def rate(self, request, ride_id=None):
-        """Rate a completed ride."""
+        """Rate a completed ride (passenger → driver) or rate a passenger (driver → passenger)."""
         # Lazy import to avoid circular import
         from rides.models import Ride
         from analytics.models import Rating
@@ -298,51 +404,87 @@ class PassengerRideViewSet(viewsets.GenericViewSet):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         data = serializer.validated_data
+        user = request.user
+        rating_type = data.get('rating_type', 'driver')
+        score = data['rating']
+        comment = data.get('comment', '')
 
         try:
-            ride = Ride.objects.get(
-                id=ride_id, passenger=request.user, status=Ride.RideStatus.COMPLETED
-            )
-
-            # Create or update rating (unique_together: ride, rater, rating_type)
-            rating, created = Rating.objects.update_or_create(
-                ride=ride,
-                rater=request.user,
-                rating_type=Rating.RatingType.DRIVER,
-                defaults={
-                    'ratee': ride.driver,
-                    'score': data['rating'],
-                    'comment': data.get('comment', ''),
-                }
-            )
-
-            # Update driver average rating
-            from django.db.models import Avg
-            driver = ride.driver
-            avg = Rating.objects.filter(
-                ratee=driver, rating_type=Rating.RatingType.DRIVER
-            ).aggregate(avg=Avg('score'))['avg']
-            if avg is not None:
-                from accounts.models import Driver as DriverModel
-                driver_obj = DriverModel.objects.get(id=driver.id)
-                driver_obj.rating = round(avg, 2)
-                driver_obj.save(update_fields=['rating', 'updated_at'])
-
-            return Response({
-                'message': 'Ride rated successfully.',
-                'rating': data['rating'],
-            }, status=status.HTTP_200_OK)
-
+            ride = Ride.objects.get(id=ride_id, status=Ride.RideStatus.COMPLETED)
         except Ride.DoesNotExist:
             return Response(
                 {'error': 'Ride not found or not completed.'},
                 status=status.HTTP_404_NOT_FOUND
             )
-        except Exception as e:
+
+        # Verify user is a participant in the ride
+        if user not in [ride.passenger, ride.driver]:
             return Response(
-                {'error': str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                {'error': 'You are not a participant in this ride.'},
+                status=status.HTTP_403_FORBIDDEN
             )
+
+        # Determine ratee based on rating_type and user role
+        if rating_type == Rating.RatingType.DRIVER:
+            if user != ride.passenger:
+                return Response(
+                    {'error': 'Only passengers can rate drivers.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+            ratee = ride.driver
+        elif rating_type == Rating.RatingType.PASSENGER:
+            if user != ride.driver:
+                return Response(
+                    {'error': 'Only drivers can rate passengers.'},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+            ratee = ride.passenger
+        elif rating_type == Rating.RatingType.RIDE:
+            ratee = ride.driver
+        else:
+            return Response(
+                {'error': 'Invalid rating type.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not ratee:
+            return Response(
+                {'error': 'No ratee available for this ride.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Create or update rating (unique_together: ride, rater, rating_type)
+        rating, created = Rating.objects.update_or_create(
+            ride=ride,
+            rater=user,
+            rating_type=rating_type,
+            defaults={
+                'ratee': ratee,
+                'score': score,
+                'comment': comment,
+            }
+        )
+
+        # Update driver/passenger average rating
+        from django.db.models import Avg
+        if rating_type == Rating.RatingType.DRIVER and ratee:
+            try:
+                driver_profile = Driver.objects.get(user=ratee)
+                avg = Rating.objects.filter(
+                    ratee=ratee, rating_type=Rating.RatingType.DRIVER
+                ).aggregate(avg=Avg('score'))['avg']
+                if avg is not None:
+                    driver_profile.rating = round(avg, 2)
+                    driver_profile.save(update_fields=['rating', 'updated_at'])
+            except Driver.DoesNotExist:
+                pass
+
+        return Response({
+            'message': 'Rating submitted successfully.',
+            'rating': score,
+            'rating_type': rating_type,
+            'created': created,
+        }, status=status.HTTP_200_OK)
 
 
 class PassengerTrackingViewSet(viewsets.GenericViewSet):
@@ -368,7 +510,12 @@ class PassengerHistoryViewSet(viewsets.GenericViewSet):
 
     def list(self, request):
         """Get ride history."""
-        return Response({'history': []})
+        rides = Ride.objects.filter(passenger=request.user).order_by('-request_time')
+        serializer = RideListSerializer(rides, many=True)
+        return Response({
+            'history': serializer.data,
+            'count': rides.count(),
+        })
 
     def receipt(self, request, ride_id=None):
         """Get receipt for a ride."""
@@ -739,6 +886,48 @@ class DriverRideViewSet(viewsets.GenericViewSet):
                 {'error': str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+    def rate_passenger(self, request, ride_id=None):
+        """Rate a passenger (driver → passenger)."""
+        from rides.models import Ride
+        from analytics.models import Rating
+
+        serializer = RideRateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data = serializer.validated_data
+        driver = request.user
+        score = data['rating']
+        comment = data.get('comment', '')
+
+        try:
+            ride = Ride.objects.get(
+                id=ride_id, driver=driver, status=Ride.RideStatus.COMPLETED
+            )
+        except Ride.DoesNotExist:
+            return Response(
+                {'error': 'Ride not found or not completed.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Create or update passenger rating
+        rating, created = Rating.objects.update_or_create(
+            ride=ride,
+            rater=driver,
+            rating_type=Rating.RatingType.PASSENGER,
+            defaults={
+                'ratee': ride.passenger,
+                'score': score,
+                'comment': comment,
+            }
+        )
+
+        return Response({
+            'message': 'Passenger rated successfully.',
+            'rating': score,
+            'created': created,
+        }, status=status.HTTP_200_OK)
 
     def log_driver_action(self, action: str, driver_id, ride_id: str = None):
         """Log driver action for audit trail."""

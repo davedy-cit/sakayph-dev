@@ -17,6 +17,7 @@ urlpatterns = [
     path('<uuid:ride_id>/start/', DriverRideViewSet.as_view({'post': 'start'}), name='driver-start-ride'),
     path('<uuid:ride_id>/end/', DriverRideViewSet.as_view({'post': 'end'}), name='driver-end-ride'),
     path('<uuid:ride_id>/cancel/', DriverRideViewSet.as_view({'post': 'cancel'}), name='driver-cancel-ride'),
+    path('<uuid:ride_id>/rate-passenger/', DriverRideViewSet.as_view({'post': 'rate_passenger'}), name='driver-rate-passenger'),
 
     # Pakyawan share-ride (driver)
     path('pakyawan/groups/', PakyawanGroupViewSet.as_view({'get': 'list'}), name='driver-pakyawan-groups'),

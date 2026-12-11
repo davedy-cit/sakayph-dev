@@ -29,6 +29,22 @@ from rest_framework import permissions
 from rest_framework.permissions import BasePermission
 
 
+class IsAdminUser(permissions.BasePermission):
+    """
+    Allows access only to admin/staff users.
+
+    Single Responsibility: Only checks if user is admin/staff.
+    """
+    message = 'Only admin users can access this resource.'
+
+    def has_permission(self, request, view):
+        return (
+            request.user
+            and request.user.is_authenticated
+            and (request.user.is_staff or request.user.is_superuser)
+        )
+
+
 class IsPassenger(permissions.BasePermission):
     """
     Allows access only to authenticated passengers.

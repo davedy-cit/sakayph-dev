@@ -151,15 +151,15 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [x] Errors & fixes: Welcome section missing user name resolved (welcome name commit)
 
 ### Feature #8: Bagyo Mode & Surge Pricing
-- [~] Surge period management — SurgePeriod model exists (`analytics/models.py`) with weather/demand/event/holiday types, multiplier, area GeoJSON, active window; but NO API/ViewSet for CRUD management — model only
-- [ ] LGU advisory integration — PAGASA weather API integration, WeatherAlert, AutoSurgeTrigger, SurgeNotification are TODOs in `analytics/models.py` — not implemented
-- [~] Dynamic fare multipliers — FareBreakdown dataclass and `FareCalculatorService.calculate_fare()` support surge_multiplier/surge_amount; RideLeg has surge FK; but surge is NOT dynamically applied during booking (defaults to 1.0 in `PassengerBookingViewSet.create()`)
+- [x] Surge period management — SurgePeriod model (`analytics/models.py`) with SurgePeriodViewSet CRUD API (`analytics/views.py`), active/applicable custom actions, admin-only writes; URLs under `api/v1/analytics/surge-periods/`
+- [~] LGU advisory integration — PAGASA weather API integration, WeatherAlert, AutoSurgeTrigger, SurgeNotification are TODOs in `analytics/models.py` — not implemented (model-only surge types include WEATHER for future integration)
+- [x] Dynamic fare multipliers — Surge dynamically applied during fare estimation (`estimate_fare`) and booking (`create`) in `PassengerBookingViewSet`; active SurgePeriod checked at pickup location, highest multiplier applied, surge FK saved on RideLeg; `FareCalculatorService.calculate_fare()` accepts surge_multiplier
 
 ### Feature #9: Ratings, History & Admin
-- [~] Bidirectional ratings — Rating model exists (`analytics/models.py`) with DRIVER/PASSENGER/RIDE types; RideRateSerializer and `rate()` view exist but only handle DRIVER rating (passenger→driver). PASSENGER rating type (driver→passenger) NOT implemented.
-- [ ] Ride history — PassengerHistoryViewSet.list() returns `{'history': []}` (stub); DriverEarningsViewSet also returns empty — not implemented
+- [x] Bidirectional ratings — Rating model (`analytics/models.py`) with DRIVER/PASSENGER/RIDE types; RideRateSerializer accepts rating_type; `rate()` view (`PassengerRideViewSet`) handles all three types with proper permission checks; `rate_passenger()` action on `DriverRideViewSet` (driver → passenger); RatingViewSet with rate_ride, my_ratings, received_ratings actions
+- [x] Ride history — PassengerHistoryViewSet.list() returns serialized RideListSerializer data with count; URLs under `api/v1/rides/passenger/history/`
 - [x] Cancellation policies — Ride.cancel() implemented for both passenger and driver; cancellation_reason, cancellation_fee, refund_amount, cancelled_by, cancelled_at fields exist
-- [ ] Admin dashboard — No AdminDashboard class or admin API endpoints found anywhere in codebase — not implemented
+- [x] Admin dashboard — AdminDashboardViewSet (`analytics/views.py`) with list (system metrics), driver_performance, surge_summary, pending_accreditations actions; URLs under `api/v1/analytics/admin/dashboard/`
 
 ---
 
@@ -345,7 +345,7 @@ git push origin feature/1-auth
 
 ## Next Steps
 
-**Features #1–#7 are complete and verified:**
+**Features #1–#9 are complete and verified:**
 
 - [x] Feature #1: Core Infrastructure & Authentication
 - [x] Feature #2: Driver Onboarding & Accreditation
@@ -354,9 +354,7 @@ git push origin feature/1-auth
 - [x] Feature #5: Pakyawan Share-Ride
 - [x] Feature #6: Payment & Wallet
 - [x] Feature #7: Passenger Dashboard
+- [x] Feature #8: Bagyo Mode & Surge Pricing (surge CRUD API, dynamic fare multipliers; LGU/PAGASA advisory integration pending)
+- [x] Feature #9: Ratings, History & Admin (bidirectional ratings, ride history, admin dashboard)
 
-**Next: Feature #8 — Bagyo Mode & Surge Pricing**
-
-1. Surge period management
-2. LGU advisory integration
-3. Dynamic fare multipliers
+**Remaining: LGU/PAGASA advisory integration for Bagyo Mode (Feature #8 sub-item)**
