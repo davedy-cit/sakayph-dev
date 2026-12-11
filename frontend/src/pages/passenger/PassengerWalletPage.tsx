@@ -153,8 +153,8 @@ export const PassengerWalletPage: React.FC = () => {
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setShowTopupModal(false)} />
         <Card className="w-full max-w-md p-6 bg-white relative z-10">
           <CardHeader title="Top Up Wallet" subtitle="Add funds to your passenger wallet" />
-          <CardContent>
-            <form onSubmit={handleTopUp} className="space-y-4">
+          <form onSubmit={handleTopUp} className="space-y-4">
+            <CardContent>
               <div className="flex flex-col gap-1">
                 <label className="text-sm font-medium text-gray-700">Amount (₱)</label>
                 <Input
@@ -182,24 +182,24 @@ export const PassengerWalletPage: React.FC = () => {
                   {topupError}
                 </div>
               )}
-            </form>
-          </CardContent>
-          <CardFooter>
-            <Button
-              onClick={() => setShowTopupModal(false)}
-              variant="outline"
-              disabled={topupLoading}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={topupLoading || !topupAmount || parseFloat(topupAmount) <= 0}
-              className="w-full"
-            >
-              {topupLoading ? 'Processing...' : 'Top Up'}
-            </Button>
-          </CardFooter>
+            </CardContent>
+            <CardFooter>
+              <Button
+                onClick={() => setShowTopupModal(false)}
+                variant="outline"
+                disabled={topupLoading}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={topupLoading || !topupAmount || parseFloat(topupAmount) <= 0}
+                className="w-full"
+              >
+                {topupLoading ? 'Processing...' : 'Top Up'}
+              </Button>
+            </CardFooter>
+          </form>
         </Card>
       </div>
 
