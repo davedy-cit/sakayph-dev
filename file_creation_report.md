@@ -1,157 +1,848 @@
-# File Creation Report — Passenger Dashboard Navigation Improvements
+# Sakay.ph Ride-Hailing Project - File Creation Report
 
-**Date**: 2026-12-09
-**Commit**: Feature #7 — Navigation buttons and welcome personalization
+**Purpose:** This report lists all project source files in chronological creation order, to enable rebuilding the project from scratch into a new directory.
 
-## Summary
+**Generated:** 2026-12-08
+**Total Files:** ~200 source files (excluding venv, media assets, cache, logs, and binary files)
 
-This report documents all files created and modified as part of the passenger dashboard navigation improvements and the RideBookingPage Pakyawan option fix. Changes include:
+---
 
-1. Added "Back to Dashboard" navigation buttons to all passenger pages missing them
-2. Added "Back to Dashboard" navigation buttons to all driver pages missing them
-3. Added passenger name to the dashboard welcome section
-4. Fixed RideBookingPage missing Pakyawan/Share-Ride option — added Pakyawan toggle, auto-computed Direction/Max Seats, `is_shared` field, auto-create Pakyawan group during ride booking, route to Pakyawan page for shared rides
-5. Removed Create Pakyawan Group form from PakyawanPage (group creation now happens during ride booking)
+## Legend
 
-## Files Modified
+| Column | Description |
+|--------|-------------|
+| **Order** | Chronological sequence number |
+| **File Name** | Name of the file |
+| **Created (Date/Time)** | File creation date and time (from git commit or filesystem) |
+| **Git Commit Hash** | Git commit hash |
+| **Git Commit Date/Time** | Git commit date and time |
+| **Git Commit Message** | Git commit message |
+| **Folder Path** | Relative path from project root |
+| **Purpose / Function / Description** | What the file does |
 
-### Passenger Pages — Navigation Buttons Added
+---
 
-| File | Change |
-|------|--------|
-| `frontend/src/pages/passenger/RideBookingPage.tsx` | Added `ArrowLeft` import from lucide-react; added "Back to Dashboard" button (`/passenger/dashboard`) in page header |
-| `frontend/src/pages/passenger/PakyawanPage.tsx` | Added `ArrowLeft` import from lucide-react; added "Back to Dashboard" button in header area |
-| `frontend/src/pages/passenger/PassengerWalletPage.tsx` | Added `ArrowLeft` import from lucide-react; added "Back to Dashboard" button in header area |
-| `frontend/src/pages/passenger/PaymentPage.tsx` | Added `ArrowLeft` import from lucide-react; added "Back to Dashboard" button alongside existing "Back to Ride Details" |
-| `frontend/src/pages/passenger/ReceiptPage.tsx` | Added `ArrowLeft` import from lucide-react; added "Back to Dashboard" button alongside existing "Back" |
-| `frontend/src/pages/passenger/PassengerDashboardPage.tsx` | Imported `useAuth` from `../../contexts/AuthContext`; destructured `user`; updated welcome heading to `Welcome back, {user?.full_name || 'there'}!` |
+## Phase 1: Initial Project Structure (Feature #0)
 
-### Driver Pages — Navigation Buttons Added
+**Commit:** `ace3dbe` — 2026-11-30 16:22:32 +0800 — "feat: initial project structure with Django backend and comprehensive documentation"
 
-| File | Change |
-|------|--------|
-| `frontend/src/pages/driver/DriverWalletPage.tsx` | Added `ArrowLeft` import from lucide-react; added "Back to Dashboard" button (`/driver/dashboard`) in header area |
-| `frontend/src/pages/driver/PakyawanDashboardPage.tsx` | Added `ArrowLeft` import from lucide-react; added "Back to Dashboard" button in header area |
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 1 | `.gitignore` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./ | Git ignore rules for Python, Django, Node.js, IDE artifacts |
+| 2 | `PROJECT_PLAN.md` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./ | Project roadmap and feature planning document |
+| 3 | `README.md` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./ | Project overview and setup instructions |
+| 4 | `.env.example` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/ | Example environment variables template |
+| 5 | `Dockerfile` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/ | Docker container definition for Django backend |
+| 6 | `__init__.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/accounts/ | Python package marker for accounts app |
+| 7 | `admin.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/accounts/ | Django admin configuration for user models |
+| 8 | `apps.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/accounts/ | Accounts Django app configuration |
+| 9 | `models.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/accounts/ | User, Passenger, Driver database models |
+| 10 | `serializers.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/accounts/ | DRF serializers for account/user data |
+| 11 | `signals.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/accounts/ | Django signals (auto-create driver/passenger profiles) |
+| 12 | `tests.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/accounts/ | Unit tests for accounts app |
+| 13 | `urls.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/accounts/ | URL routing for authentication endpoints |
+| 14 | `views.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/accounts/ | Authentication views (login, register, OTP, etc.) |
+| 15 | `urls.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/analytics/ | URL routing for analytics app |
+| 16 | `conftest.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/ | Pytest configuration and shared fixtures |
+| 17 | `__init__.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/core/ | Python package marker for core app |
+| 18 | `apps.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/core/ | Core Django app configuration |
+| 19 | `exceptions.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/core/ | Custom Django/DRF exceptions |
+| 20 | `models.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/core/ | Core database models (base models, etc.) |
+| 21 | `permissions.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/core/ | Custom DRF permission classes |
+| 22 | `services.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/core/ | Core services: fare calculation, driver matching, service registry |
+| 23 | `docker-compose.yml` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/ | Docker Compose service orchestration |
+| 24 | `urls.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/drivers/ | URL routing for drivers app |
+| 25 | `init.sql` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/ | SQL database initialization script |
+| 26 | `manage.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/ | Django command-line management utility |
+| 27 | `urls.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/payments/ | URL routing for payments app |
+| 28 | `pytest.ini` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/ | Pytest configuration file |
+| 29 | `requirements.txt` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/ | Python package dependencies |
+| 30 | `__init__.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/rides/ | Python package marker for rides app |
+| 31 | `apps.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/rides/ | Rides Django app configuration |
+| 32 | `models.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/rides/ | Ride, RideMode, Location, RideLeg, PakyawanGroup models |
+| 33 | `signals.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/rides/ | Django signals for ride model |
+| 34 | `urls.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/rides/ | URL routing for rides app |
+| 35 | `__init__.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/rides/urls/ | Python package marker for rides URLs |
+| 36 | `driver.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/rides/urls/ | Driver-specific ride URL routes |
+| 37 | `passenger.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/rides/urls/ | Passenger-specific ride URL routes |
+| 38 | `rides.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/rides/urls/ | General ride URL routes |
+| 39 | `views.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/rides/ | Ride views (passenger booking, driver management, tracking) |
+| 40 | `urls.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/safety/ | URL routing for safety app |
+| 41 | `__init__.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/sakayph/ | Python package marker for Django project |
+| 42 | `apps.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/sakayph/ | Sakayph Django project configuration |
+| 43 | `asgi.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/sakayph/ | ASGI entry point for async/WebSocket support |
+| 44 | `settings.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/sakayph/ | Django project settings configuration |
+| 45 | `urls.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/sakayph/ | Root URL routing configuration |
+| 46 | `wsgi.py` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./backend/sakayph/ | WSGI entry point for deployment |
+| 47 | `distance_calculator.md` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./docs/architecture/ | Documentation for distance calculation logic |
+| 48 | `git_implementation.md` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./docs/ | Git workflow and implementation guide |
+| 49 | `sprint-1.md` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./docs/progress/ | Sprint 1 progress tracking document |
+| 50 | `feature-01-auth.md` | 2026-11-30 16:22:32 | ace3dbe | 2026-11-30 16:22:32 +0800 | feat: initial project structure with Django backend and comprehensive documentation | ./docs/steps/ | Feature #1 (Authentication) implementation steps |
 
-### Driver Dashboard — Forward Navigation Added
+---
 
-| File | Change |
-|------|--------|
-| `frontend/src/pages/driver/DriverDashboardPage.tsx` | Added `Users` and `CreditCard` icons to lucide-react import; added "Pakyawan Groups" button (`/driver/pakyawan`) and "Driver Wallet" button (`/driver/wallet`) in Quick Actions section |
+## Phase 2: Feature #1 - Authentication System (Migrations)
 
-### Documentation
+**Commit:** `621532c` — 2026-11-30 17:25:15 +0800 — "feat: complete Feature #1 - Authentication system"
 
-| File | Change |
-|------|--------|
-| `docs/steps/feature-07-passenger-dashboard.md` | Added Error 3 (passenger pages missing navigation), Error 4 (driver pages missing navigation), Error 5 (welcome section missing user name) to Errors & Fixes Log |
-| `PROJECT_PLAN.md` | Updated Feature #7 checklist to include navigation button additions and welcome personalization |
-| `docs/steps/feature-05-pakyawan-share-ride.md` | Added Errors & Fixes entry for RideBookingPage Pakyawan option fix (is_shared field, Pakyawan toggle, route to Pakyawan page) |
-| `docs/steps/feature-05-pakyawan-share-ride.md` | Added Errors & Fixes entry for INTERNAL_SERVER_ERROR on Pakyawan group creation (try/except fix in create_group) |
-| `PROJECT_PLAN.md` | Updated Feature #5 checklist with RideBookingPage Pakyawan option items |
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 51 | `settings.json` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./.claude/ | Claude Code IDE settings and permissions |
+| 52 | `0001_initial.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/accounts/migrations/ | Initial accounts database migration |
+| 53 | `0002_alter_user_gender.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/accounts/migrations/ | Migration: alter user gender field |
+| 54 | `__init__.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/accounts/migrations/ | Python package marker for migrations |
+| 55 | `0001_initial.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/analytics/migrations/ | Initial analytics database migration |
+| 56 | `0002_initial.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/analytics/migrations/ | Second analytics migration |
+| 57 | `__init__.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/analytics/migrations/ | Python package marker for analytics migrations |
+| 58 | `models.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/analytics/ | Analytics database models |
+| 59 | `0001_initial.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/drivers/migrations/ | Initial drivers database migration |
+| 60 | `__init__.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/drivers/migrations/ | Python package marker for driver migrations |
+| 61 | `models.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/drivers/ | Vehicle, DriverAccreditation, DriverDocument models |
+| 62 | `0001_initial.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/payments/migrations/ | Initial payments database migration |
+| 63 | `0002_initial.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/payments/migrations/ | Second payments migration |
+| 64 | `__init__.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/payments/migrations/ | Python package marker for payment migrations |
+| 65 | `models.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/payments/ | Payment database models |
+| 66 | `0001_initial.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/rides/migrations/ | Initial rides database migration |
+| 67 | `__init__.py` | 2026-11-30 17:25:15 | 621532c | 2026-11-30 17:25:15 +0800 | feat: complete Feature #1 - Authentication system | ./backend/rides/migrations/ | Python package marker for ride migrations |
 
-### RideBookingPage Pakyawan Fix — Backend
+---
 
-| File | Change |
-|------|--------|
-| `backend/rides/models.py` | Added `is_shared = models.BooleanField(default=False)` field to Ride model |
-| `backend/rides/migrations/0003_add_is_shared_to_ride.py` | New migration: Add field is_shared to ride |
-| `backend/rides/serializers.py` | Added `is_shared` field to RideCreateSerializer |
-| `backend/rides/views.py` | Pass `is_shared` from validated data in `PassengerBookingViewSet.create()` |
-| `backend/rides/views.py` | Added `import logging` and try/except around `create_group()` method body to catch unhandled exceptions and prevent 500 INTERNAL_SERVER_ERROR |
+## Phase 3: Documentation Updates
 
-### Pakyawan Group Creation INTERNAL_SERVER_ERROR Fix
+**Commit:** `2cdbe36` — 2026-11-30 17:35:54 +0800 — "docs: add GitHub setup guide, error log, and TODO comments for future features"
 
-| File | Change |
-|------|--------|
-| `backend/rides/views.py` | Wrapped `create_group()` method body in try/except to catch unhandled exceptions (TypeError, ValueError, IntegrityError, DataError) and return proper error response instead of generic INTERNAL_SERVER_ERROR |
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 68 | `ERROR_LOG.md` | 2026-11-30 17:35:54 | 2cdbe36 | 2026-11-30 17:35:54 +0800 | docs: add GitHub setup guide, error log, and TODO comments for future features | ./docs/ | Known issues and error tracking log |
+| 69 | `github-setup.md` | 2026-11-30 17:35:54 | 2cdbe36 | 2026-11-30 17:35:54 +0800 | docs: add GitHub setup guide, error log, and TODO comments for future features | ./docs/steps/ | GitHub repository setup instructions |
 
-### RideBookingPage Pakyawan Fix — Frontend
+---
 
-| File | Change |
-|------|--------|
-| `frontend/src/types/index.ts` | Added `is_shared?: boolean` to RideCreateRequest interface |
-| `frontend/src/pages/passenger/RideBookingPage.tsx` | Added Pakyawan toggle button group (Private Ride / Share Ride (Pakyawan)), auto-computed Direction (from pickup → dropoff addresses) and Max Seats (from selected ride mode seat_capacity), `is_shared` in booking request, auto-create Pakyawan group via `pakyawanApi.createGroup()` after ride booking, route to `/passenger/pakyawan?ride_id=<id>` for shared rides |
-| `frontend/src/pages/passenger/PakyawanPage.tsx` | Removed Create Group form (Ride ID, Direction, Max Seats inputs), removed `useSearchParams` and ride_id pre-fill; page now shows Available Groups list and Join flow only |
-| `frontend/src/pages/passenger/PakyawanPage.test.tsx` | Removed tests for removed Create Group form (tests for Ride ID input, Direction input, Create Group button, and createGroup API calls); 4 tests remain, all passing |
+## Phase 4: Feature #2 - Driver Onboarding & Accreditation (Backend)
 
+**Commit:** `4e2e09b` — 2026-11-30 18:34:34 +0800 — "feat: Feature #2 - Driver Onboarding & Accreditation (Sertipikadong Manong) backend implementation"
 
-### Previously Modified (from earlier session, included in this commit)
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 70 | `0002_lguunit_vehicle_cr_image_vehicle_insurance_image_and_more.py` | 2026-11-30 18:34:34 | 4e2e09b | 2026-11-30 18:34:34 +0800 | feat: Feature #2 - Driver Onboarding & Accreditation backend implementation | ./backend/drivers/migrations/ | Migration: add LGU unit, vehicle CR/insurance image fields |
+| 71 | `0003_alter_driveraccreditation_lgu_unit.py` | 2026-11-30 18:34:34 | 4e2e09b | 2026-11-30 18:34:34 +0800 | feat: Feature #2 - Driver Onboarding & Accreditation backend implementation | ./backend/drivers/migrations/ | Migration: alter driver accreditation LGU unit field |
+| 72 | `serializers.py` | 2026-11-30 18:34:34 | 4e2e09b | 2026-11-30 18:34:34 +0800 | feat: Feature #2 - Driver Onboarding & Accreditation backend implementation | ./backend/drivers/ | DRF serializers for driver and vehicle data |
+| 73 | `services.py` | 2026-11-30 18:34:34 | 4e2e09b | 2026-11-30 18:34:34 +0800 | feat: Feature #2 - Driver Onboarding & Accreditation backend implementation | ./backend/drivers/ | Driver business logic services |
+| 74 | `tests.py` | 2026-11-30 18:34:34 | 4e2e09b | 2026-11-30 18:34:34 +0800 | feat: Feature #2 - Driver Onboarding & Accreditation backend implementation | ./backend/drivers/ | Unit tests for drivers app |
+| 75 | `views.py` | 2026-11-30 18:34:34 | 4e2e09b | 2026-11-30 18:34:34 +0800 | feat: Feature #2 - Driver Onboarding & Accreditation backend implementation | ./backend/drivers/ | Driver API views (accreditation, vehicle, documents) |
+| 76 | `feature-02-driver-onboarding.md` | 2026-11-30 18:34:34 | 4e2e09b | 2026-11-30 18:34:34 +0800 | feat: Feature #2 - Driver Onboarding & Accreditation backend implementation | ./docs/steps/ | Feature #2 implementation steps document |
 
-| File | Change |
-|------|--------|
-| `frontend/src/App.tsx` | Added `RoleRedirect` to import; changed default redirect to use `RoleRedirect` for role-based routing; passenger redirected to `/passenger/dashboard` |
-| `frontend/src/components/auth/ProtectedRoute.tsx` | RoleRedirect passenger case changed from `/passenger/book` to `/passenger/dashboard` |
-| `frontend/src/pages/auth/LoginPage.tsx` | `getRedirectPath` passenger case changed from `/passenger/book` to `/passenger/dashboard` |
-| `frontend/src/pages/auth/RegisterPage.tsx` | Updated catch block to extract `error.message` and `error.details` from backend's `{error: {code, message, details}}` format |
+---
 
-## Files Created
+## Phase 5: Feature #2 - Frontend & Complete Backend Implementation
 
-| File | Purpose |
-|------|---------|
-| `file_creation_report.md` | This report — documents all files created/modified in this commit |
+**Commit:** `67ac606` — 2026-12-01 12:48:04 +0800 — "feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests"
 
-## Navigation Coverage Summary
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 77 | `osm_services.py` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./backend/core/ | OpenStreetMap services (geocoding, routing, distance matrix) |
+| 78 | `urls.py` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./backend/core/ | URL routing for core app endpoints |
+| 79 | `views.py` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./backend/core/ | Core API views |
+| 80 | `admin.py` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./backend/drivers/ | Django admin configuration for driver models |
+| 81 | `__init__.py` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./backend/maps/ | Python package marker for maps app |
+| 82 | `urls.py` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./backend/maps/ | URL routing for maps app |
+| 83 | `views.py` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./backend/maps/ | Maps API views |
+| 84 | `github_repo_analysis.md` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./docs/architecture/ | GitHub repository analysis documentation |
+| 85 | `osm_implementation.md` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./docs/architecture/ | OpenStreetMap implementation documentation |
+| 86 | `.gitignore` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | Frontend Git ignore rules |
+| 87 | `.oxlintrc.json` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | Oxlint configuration file |
+| 88 | `README.md` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | Frontend project overview |
+| 89 | `feature2-driver-onboarding.spec.ts` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/e2e/ | E2E tests for driver onboarding flow |
+| 90 | `feature2-ui-flow.spec.ts` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/e2e/ | E2E tests for driver UI flow |
+| 91 | `fixtures.ts` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/e2e/ | Playwright test fixtures and helpers |
+| 92 | `maps-api.spec.ts` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/e2e/ | E2E tests for maps API integration |
+| 93 | `index.html` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | HTML entry point for Vite frontend |
+| 94 | `package-lock.json` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | Locked Node.js dependency versions |
+| 95 | `package.json` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | Node.js dependencies and scripts |
+| 96 | `playwright.config.ts` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | Playwright E2E test configuration |
+| 97 | `postcss.config.js` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | PostCSS configuration |
+| 98 | `App.css` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/ | Main application styles |
+| 99 | `App.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/ | Root React application component |
+| 100 | `ProtectedRoute.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/auth/ | Route protection component (auth guard) |
+| 101 | `AccreditationBadge.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/driver/ | Driver accreditation badge display component |
+| 102 | `DocumentUploader.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/driver/ | File upload component for driver documents |
+| 103 | `VehicleCard.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/driver/ | Driver vehicle information card component |
+| 104 | `OSMMap.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/maps/ | OpenStreetMap map component |
+| 105 | `Badge.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/ui/ | Reusable badge UI component |
+| 106 | `Button.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/ui/ | Reusable button UI component |
+| 107 | `Card.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/ui/ | Reusable card UI component |
+| 108 | `FileUpload.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/ui/ | File upload UI component |
+| 109 | `Input.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/ui/ | Form input UI component |
+| 110 | `Modal.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/ui/ | Modal dialog UI component |
+| 111 | `Select.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/ui/ | Dropdown select UI component |
+| 112 | `Spinner.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/ui/ | Loading spinner UI component |
+| 113 | `Stepper.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/ui/ | Multi-step form stepper UI component |
+| 114 | `Textarea.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/components/ui/ | Textarea UI component |
+| 115 | `AuthContext.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/contexts/ | React context for authentication state |
+| 116 | `ToastContext.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/contexts/ | React context for toast notifications |
+| 117 | `index.ts` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/hooks/ | Custom React hooks barrel export |
+| 118 | `index.css` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/ | Global CSS styles |
+| 119 | `main.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/ | React application entry point |
+| 120 | `LoginPage.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/pages/auth/ | User login page |
+| 121 | `RegisterPage.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/pages/auth/ | User registration page |
+| 122 | `AccreditationStatusPage.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/pages/driver/ | Driver accreditation status page |
+| 123 | `DriverDashboardPage.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/pages/driver/ | Driver dashboard page |
+| 124 | `DriverRegistrationPage.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/pages/driver/ | Driver registration page |
+| 125 | `LGUOfficerDashboardPage.tsx` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/pages/driver/ | LGU officer dashboard page |
+| 126 | `api.ts` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/services/ | Base API service with axios configuration |
+| 127 | `maps.ts` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/services/ | Maps service for geocoding and routing |
+| 128 | `index.ts` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/src/types/ | TypeScript type definitions (User, Ride, Vehicle, etc.) |
+| 129 | `tailwind.config.js` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | Tailwind CSS configuration |
+| 130 | `tsconfig.app.json` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | TypeScript app configuration |
+| 131 | `tsconfig.json` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | Root TypeScript configuration |
+| 132 | `tsconfig.node.json` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | TypeScript Node.js configuration |
+| 133 | `vite.config.ts` | 2026-12-01 12:48:04 | 67ac606 | 2026-12-01 12:48:04 +0800 | feat: Feature #2 Driver Onboarding & Accreditation - complete implementation with comprehensive E2E tests | ./frontend/ | Vite build tool configuration |
 
-### Passenger Pages
-| Page | Has Back to Dashboard | Has Other Navigation |
-|------|----------------------|---------------------|
-| PassengerDashboardPage | N/A (is the dashboard) | Quick actions to all passenger features |
-| RideBookingPage | ✅ Added | — |
-| PakyawanPage | ✅ Added | "Book a New Ride" → `/passenger/book` |
-| PassengerWalletPage | ✅ Added | — |
-| PaymentPage | ✅ Added | "Back to Ride Details" (`navigate(-1)`) |
-| ReceiptPage | ✅ Added | "Back" (`navigate(-1)`) |
-| PassengerRideTrackingPage | — | "Back to Booking" → `/passenger/book` |
+---
 
-### Driver Pages
-| Page | Has Back to Dashboard | Has Other Navigation |
-|------|----------------------|---------------------|
-| DriverDashboardPage | N/A (is the dashboard) | Quick actions to accreditation, documents, vehicles, trainings, earnings, profile |
-| DriverRideTrackingPage | ✅ Already existed | — |
-| DriverWalletPage | ✅ Added | — |
-| PakyawanDashboardPage | ✅ Added | — |
-| AccreditationStatusPage | ✅ Already existed | "Re-apply" / "Apply for Renewal" → `/driver/registration` |
-| DriverRegistrationPage | — | "Back" → `/driver/dashboard` (step 1) or previous step |
+## Phase 6: Feature #2 - Migration Fixes
 
-### Recent Fixes (2026-12-09) — Driver Vehicle Management, QR Code, Ride Request Filtering
+**Commit:** `23da7b0` — 2026-12-01 13:48:18 +0800 — "feat: Complete Feature #2 Driver Onboarding & Accreditation - Backend API and E2E Tests"
 
-| File | Change |
-|------|--------|
-| `frontend/src/components/driver/VehicleCard.tsx` | Added `isLoading` prop, `isDeleting` state, made `confirmDelete` async with `await onDelete?.(vehicle.id)` before closing modal, pass `isLoading={isDeleting}` to `ConfirmModal` and Delete `Button` |
-| `frontend/src/pages/driver/DriverDashboardPage.tsx` | Added `deletingVehicleId`/`settingPrimaryVehicleId` state, try/finally in `handleSetPrimaryVehicle`/`handleDeleteVehicle` to clear loading state, added ride request filtering by primary vehicle type (`r.mode.mode_code === primaryVehicleType`) |
-| `frontend/src/components/driver/AccreditationBadge.tsx` | Import `QRCode` from `qrcode`, added `qrCodeDataUrl` state, `useEffect` generating QR from `badgeData.verification_url`, img src uses `qrCodeDataUrl \|\| badgeData.qr_code_url!` |
-| `frontend/src/pages/driver/AccreditationStatusPage.tsx` | Same QR code generation pattern as AccreditationBadge (client-side QR from verification_url) |
-| `frontend/src/types/index.ts` | Changed `qr_code_url: string` to `qr_code_url?: string` in `BadgeData` interface |
-| `frontend/src/components/auth/ProtectedRoute.tsx` | Added accreditation status check to `DriverRoute` — non-accredited drivers redirected to `/driver/accreditation/status` and blocked from all other driver features until LGU approval |
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 134 | `0004_alter_driveraccreditation_badge_number_and_more.py` | 2026-12-01 13:48:18 | 23da7b0 | 2026-12-01 13:48:18 +0800 | feat: Complete Feature #2 Driver Onboarding & Accreditation - Backend API and E2E Tests | ./backend/drivers/migrations/ | Migration: alter badge number field |
 
-#### Fix Summary
+**Commit:** `213d74b` — 2026-12-01 14:12:07 +0800 — "fix: Implement badge_number nullable fix and test corrections"
 
-1. **Driver Vehicle Delete/Set-Primary Buttons**: Delete modal no longer closes before delete completes; buttons show loading states; double-submission prevented via `isDeleting`/`settingPrimaryVehicleId` loading state tracking.
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 135 | `0005_remove_badge_number_unique.py` | 2026-12-01 14:12:07 | 213d74b | 2026-12-01 14:12:07 +0800 | fix: Implement badge_number nullable fix and test corrections | ./backend/drivers/migrations/ | Migration: remove badge number uniqueness constraint |
 
-2. **QR Code Thumbnail in Driver Badge**: Client-side QR code generation from `badgeData.verification_url` using `QRCode.toDataURL()` works regardless of backend `qr_code_url` availability. "View QR" button now displays the QR code in modal.
+**Commit:** `eab3400` — 2026-12-01 14:33:28 +0800 — "feat: Fix issues #62-64 - verification_url, LGU profile, document fixtures"
 
-3. **Driver Ride Request Pop-up Filtering**: Ride requests are now filtered to match the driver's primary vehicle type (`r.mode.mode_code === profile.primary_vehicle.vehicle_type`), so drivers only see requests for their vehicle type.
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 136 | `test-files.ts` | 2026-12-01 14:33:28 | eab3400 | 2026-12-01 14:33:28 +0800 | feat: Fix issues #62-64 - verification_url, LGU profile, document fixtures | ./frontend/e2e/fixtures/ | E2E test file fixtures |
 
-4. **Driver Accreditation Access Control**: `DriverRoute` now checks driver accreditation status via `driverApi.getAccreditation()`. Distinguishes between two non-accredited states: drivers WITH an accreditation record but not yet verified → redirected to `/driver/accreditation/status`; drivers WITHOUT any accreditation record → redirected to `/driver/registration` (accreditation application form). Both are blocked from accessing dashboard, rides, vehicles, and other driver features until an LGU officer approves their application. Exempts `/driver/accreditation/status`, `/driver/registration`, and `/driver/register` so drivers can still apply. Accredited drivers skip re-check on subsequent navigations.
+---
 
-### Recent Fixes (2026-12-09) — Go Online 500 INTERNAL_SERVER_ERROR Fix
+## Phase 7: Feature #2 - LGU Officer Workflow Fixes
 
-| File | Change |
-|------|--------|
-| `backend/accounts/views.py` | `go_online`, `go_offline`, `update_profile`, `update_location` — moved `driver = request.user.driver_profile` inside try/except; catch `Driver.DoesNotExist` and return HTTP 400 instead of 500 INTERNAL_SERVER_ERROR |
-| `backend/accounts/models.py` | Made `Driver.license_number` nullable (`blank=True, null=True`) so auto-created profiles can exist without a license number |
-| `backend/accounts/signals.py` | Changed `post_save` signal to auto-create Driver profiles for DRIVER users via `Driver.objects.get_or_create(id=instance)` instead of skipping with `pass` |
-| `backend/accounts/migrations/0004_alter_driver_license_number.py` | New migration: Alter field license_number on driver (nullable) |
-| `backend/accounts/tests.py` | Updated `test_driver_created_automatically` — now passes since signal creates Driver profiles |
-| `backend/drivers/tests.py` | Changed `Driver.objects.create()` → `Driver.objects.update_or_create()` in 3 test setUp methods (signal now creates profiles automatically) |
-| `backend/rides/tests.py` | Changed `create_driver_user` helper to use `update_or_create` instead of `create` |
-| `backend/safety/tests.py` | Changed `create_driver_user` helper to use `update_or_create` instead of `create` |
-| `frontend/src/pages/driver/DriverDashboardPage.tsx` | `handleGoOnline` — redirects to `/driver/registration` when goOnline fails with 400 error indicating missing profile or not accredited, instead of just showing error toast |
+**Commit:** `50b6e07` — 2026-12-01 22:08:21 +0800 — "Fix LGU accreditation workflow: complete LGU officer approval flow"
 
-#### Fix Summary
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 137 | `LGU_OFFICER_TEST_GUIDE.md` | 2026-12-01 22:08:21 | 50b6e07 | 2026-12-01 22:08:21 +0800 | Fix LGU accreditation workflow: complete LGU officer approval flow | ./ | LGU officer testing guide document |
+| 138 | `0003_alter_user_user_role.py` | 2026-12-01 22:08:21 | 50b6e07 | 2026-12-01 22:08:21 +0800 | Fix LGU accreditation workflow: complete LGU officer approval flow | ./backend/accounts/migrations/ | Migration: alter user role field |
+| 139 | `lgu-officer-workflow.cjs` | 2026-12-01 22:08:21 | 50b6e07 | 2026-12-01 22:08:21 +0800 | Fix LGU accreditation workflow: complete LGU officer approval flow | ./frontend/e2e/ | LGU officer workflow E2E test script |
+| 140 | `standalone-full-flow.cjs` | 2026-12-01 22:08:21 | 50b6e07 | 2026-12-01 22:08:21 +0800 | Fix LGU accreditation workflow: complete LGU officer approval flow | ./frontend/e2e/ | Standalone full flow E2E test script |
 
-5. **Go Online 500 Error Fix**: Driver accounts without a `Driver` profile (e.g., created without going through `register_driver`) now get a proper HTTP 400 error with message "Driver profile not found." instead of 500 INTERNAL_SERVER_ERROR. Frontend redirects to `/driver/registration` (accreditation application form) on this error. Root cause (signal not creating Driver profiles for DRIVER users) fixed by making `license_number` nullable and updating `post_save` signal to auto-create profiles.
+---
 
-## TypeScript Verification
+## Phase 8: Feature #2 - TypeScript and Debug Fixes
 
-`npx tsc --noEmit` completed with **no errors** after all changes.
+**Commit:** `9119930` — 2026-12-02 10:01:43 +0800 — "Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 141 | `debug_docs.py` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./backend/ | Debug documentation utility |
+| 142 | `setup_lgu_officer.py` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./backend/ | LGU officer setup utility script |
+| 143 | `debug-page.spec.ts` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Debug page E2E test |
+| 144 | `debug-profile.cjs` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Debug profile script |
+| 145 | `debug-profile2.cjs` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Debug profile script v2 |
+| 146 | `debug-profile3.cjs` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Debug profile script v3 |
+| 147 | `driver-login-redirect.spec.ts` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Driver login redirect E2E test |
+| 148 | `registration-step1.spec.ts` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Registration step 1 E2E test |
+| 149 | `registration-test.spec.ts` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Registration E2E test |
+| 150 | `simple-test.spec.ts` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Simple E2E test |
+| 151 | `single-test.spec.ts` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Single E2E test |
+| 152 | `standalone-registration.cjs` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Standalone registration E2E script |
+| 153 | `standalone-test.cjs` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/e2e/ | Standalone test E2E script |
+| 154 | `index.html` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/playwright-report/ | Playwright report HTML |
+| 155 | `playwright.debug.config.ts` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/ | Debug Playwright configuration |
+| 156 | `BadgeVerificationPage.tsx` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/src/pages/public/ | Public badge verification page |
+| 157 | `.last-run.json` | 2026-12-02 10:01:43 | 9119930 | 2026-12-02 10:01:43 +0800 | Fix LGU accreditation workflow: TypeScript errors, logout buttons, form submission error handling | ./frontend/test-results/ | Last test run results |
+
+---
+
+## Phase 9: Feature #3 - Ride Booking & Matching
+
+**Commit:** `355e297` — 2026-12-02 22:35:33 +0800 — "feat: complete Feature #3 Ride Booking & Matching"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 158 | `serializers.py` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./backend/rides/ | Ride serializers (RideSerializer, RideCreateSerializer, etc.) |
+| 159 | `tests.py` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./backend/rides/ | Ride booking and matching unit tests |
+| 160 | `feature-03-ride-booking.md` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./docs/steps/ | Feature #3 implementation steps document |
+| 161 | `ride-booking.spec.ts` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./frontend/e2e/ | Ride booking E2E test |
+| 162 | `FareEstimate.test.tsx` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./frontend/src/components/Ride/ | Fare estimate component test |
+| 163 | `FareEstimate.tsx` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./frontend/src/components/Ride/ | Fare estimate display component |
+| 164 | `RideModeSelector.test.tsx` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./frontend/src/components/Ride/ | Ride mode selector component test |
+| 165 | `RideModeSelector.tsx` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./frontend/src/components/Ride/ | Ride mode selection component |
+| 166 | `RideRequestCard.tsx` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./frontend/src/components/driver/ | Ride request card for drivers |
+| 167 | `RideBookingPage.tsx` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./frontend/src/pages/passenger/ | Passenger ride booking page |
+| 168 | `rideApi.ts` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./frontend/src/services/ | Ride API service client |
+| 169 | `setup.ts` | 2026-12-02 22:35:33 | 355e297 | 2026-12-02 22:35:33 +0800 | feat: complete Feature #3 Ride Booking & Matching | ./frontend/src/test/ | Frontend test setup configuration |
+
+---
+
+## Phase 10: Feature #3 - Additional E2E Tests
+
+**Commit:** `0dd1da6` — 2026-12-07 14:12:19 +0800 — "feat: add comprehensive E2E tests for login (all user types) and Feature #3 ride booking"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 170 | `comprehensive-login-and-ride-booking.spec.ts` | 2026-12-07 14:12:19 | 0dd1da6 | 2026-12-07 14:12:19 +0800 | feat: add comprehensive E2E tests for login (all user types) and Feature #3 ride booking | ./frontend/e2e/ | Comprehensive E2E tests for all user login types and ride booking |
+
+**Commit:** `a91750d` — 2026-12-07 14:43:21 +0800 — "Fix long address street length and base fare update on mode change"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 171 | `0002_alter_location_street.py` | 2026-12-07 14:43:21 | a91750d | 2026-12-07 14:43:21 +0800 | Fix long address street length and base fare update on mode change | ./backend/rides/migrations/ | Migration: alter location street field length |
+
+---
+
+## Phase 11: Feature #4 - Ride Tracking Pages
+
+**Commit:** `44b9095` — 2026-12-07 15:11:40 +0800 — "Add driver and passenger ride tracking pages with start/end/cancel/rate"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 172 | `DriverRideTrackingPage.tsx` | 2026-12-07 15:11:40 | 44b9095 | 2026-12-07 15:11:40 +0800 | Add driver and passenger ride tracking pages with start/end/cancel/rate | ./frontend/src/pages/driver/ | Driver ride tracking page (accept, start, end, cancel) |
+| 173 | `PassengerRideTrackingPage.tsx` | 2026-12-07 15:11:40 | 44b9095 | 2026-12-07 15:11:40 +0800 | Add driver and passenger ride tracking pages with start/end/cancel/rate | ./frontend/src/pages/passenger/ | Passenger ride tracking page (cancel, rate, driver cancel modal) |
+
+---
+
+## Phase 12: Feature #4.2 - WebSocket Consumer and Routing
+
+**Commit:** `842d926` — 2026-12-07 15:37:21 +0800 — "Step 4.2: Add WebSocket consumer and routing for ride tracking"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 174 | `consumers.py` | 2026-12-07 15:37:21 | 842d926 | 2026-12-07 15:37:21 +0800 | Step 4.2: Add WebSocket consumer and routing for ride tracking | ./backend/rides/ | WebSocket consumer for real-time ride tracking |
+| 175 | `routing.py` | 2026-12-07 15:37:21 | 842d926 | 2026-12-07 15:37:21 +0800 | Step 4.2: Add WebSocket consumer and routing for ride tracking | ./backend/rides/ | WebSocket URL routing configuration |
+
+---
+
+## Phase 13: Feature #4.3 - SOS Bantay Emergency Alerts
+
+**Commit:** `6cb605b` — 2026-12-07 16:13:05 +0800 — "Step 4.3: SOS Bantay Emergency Alerts - views, URLs, migrations"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 176 | `0001_initial.py` | 2026-12-07 16:13:05 | 6cb605b | 2026-12-07 16:13:05 +0800 | Step 4.3: SOS Bantay Emergency Alerts - views, URLs, migrations | ./backend/safety/migrations/ | Initial safety database migration |
+| 177 | `__init__.py` | 2026-12-07 16:13:05 | 6cb605b | 2026-12-07 16:13:05 +0800 | Step 4.3: SOS Bantay Emergency Alerts - views, URLs, migrations | ./backend/safety/migrations/ | Python package marker for safety migrations |
+| 178 | `models.py` | 2026-12-07 16:13:05 | 6cb605b | 2026-12-07 16:13:05 +0800 | Step 4.3: SOS Bantay Emergency Alerts - views, URLs, migrations | ./backend/safety/ | SOS Alert database models |
+| 179 | `serializers.py` | 2026-12-07 16:13:05 | 6cb605b | 2026-12-07 16:13:05 +0800 | Step 4.3: SOS Bantay Emergency Alerts - views, URLs, migrations | ./backend/safety/ | Safety alert serializers |
+| 180 | `views.py` | 2026-12-07 16:13:05 | 6cb605b | 2026-12-07 16:13:05 +0800 | Step 4.3: SOS Bantay Emergency Alerts - views, URLs, migrations | ./backend/safety/ | SOS alert API views |
+| 181 | `feature-04-trip-execution.md` | 2026-12-07 16:13:05 | 6cb605b | 2026-12-07 16:13:05 +0800 | Step 4.3: SOS Bantay Emergency Alerts - views, URLs, migrations | ./docs/steps/ | Feature #4 implementation steps document |
+
+---
+
+## Phase 14: Feature #4.6 - Real-time Location Tracking UI
+
+**Commit:** `661222e` — 2026-12-07 16:16:31 +0800 — "Step 4.6: Real-time Location Tracking UI - RideTrackingMap component"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 182 | `RideTrackingMap.tsx` | 2026-12-07 16:16:31 | 661222e | 2026-12-07 16:16:31 +0800 | Step 4.6: Real-time Location Tracking UI - RideTrackingMap component | ./frontend/src/components/maps/ | Real-time ride tracking map component |
+
+---
+
+## Phase 15: Feature #4.7 - SOS Bantay UI
+
+**Commit:** `dc66397` — 2026-12-07 16:31:17 +0800 — "Step 4.7: SOS Bantay UI - SOSButton component, SOSAlertPage page"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 183 | `SOSButton.tsx` | 2026-12-07 16:31:17 | dc66397 | 2026-12-07 16:31:17 +0800 | Step 4.7: SOS Bantay UI - SOSButton component, SOSAlertPage page | ./frontend/src/components/safety/ | SOS emergency button component |
+| 184 | `SOSAlertPage.tsx` | 2026-12-07 16:31:17 | dc66397 | 2026-12-07 16:31:17 +0800 | Step 4.7: SOS Bantay UI - SOSButton component, SOSAlertPage page | ./frontend/src/pages/safety/ | SOS alert page |
+| 185 | `safetyApi.ts` | 2026-12-07 16:31:17 | dc66397 | 2026-12-07 16:31:17 +0800 | Step 4.7: SOS Bantay UI - SOSButton component, SOSAlertPage page | ./frontend/src/services/ | Safety API service client |
+
+---
+
+## Phase 16: Feature #4.8 - Trip Execution Flow E2E Tests
+
+**Commit:** `ec19b80` — 2026-12-07 16:38:31 +0800 — "Step 4.8: Trip Execution Flow Integration - Playwright e2e tests"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 186 | `trip-execution-flow.spec.ts` | 2026-12-07 16:38:31 | ec19b80 | 2026-12-07 16:38:31 +0800 | Step 4.8: Trip Execution Flow Integration - Playwright e2e tests | ./frontend/e2e/ | Trip execution flow E2E test |
+
+---
+
+## Phase 17: Feature #4 - Final Commit (All Previously Untracked Files Now Tracked)
+
+**Commit:** `ce0dbad` — 2026-12-08 14:43:33 +0800 — "feat: Feature #4 trip execution - WebSocket ride tracking, driver/passenger tracking pages, vehicle type validation, SOS alerts, and comprehensive tests"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 187 | `middleware.py` | 2026-12-07 22:16:25 | ce0dbad | 2026-12-08 14:43:33 +0800 | feat: Feature #4 trip execution - WebSocket ride tracking, driver/passenger tracking pages, vehicle type validation, SOS alerts, and comprehensive tests | ./backend/rides/ | Ride middleware - JWT auth middleware for WebSocket connections |
+| 188 | `tests.py` | 2026-12-07 17:18:16 | ce0dbad | 2026-12-08 14:43:33 +0800 | feat: Feature #4 trip execution - WebSocket ride tracking, driver/passenger tracking pages, vehicle type validation, SOS alerts, and comprehensive tests | ./backend/safety/ | Safety app unit tests - SOSAlert model/API, TrustedContact model/API (18 tests) |
+| 189 | `trip-execution-full-flow.spec.ts` | 2026-12-07 21:34:30 | ce0dbad | 2026-12-08 14:43:33 +0800 | feat: Feature #4 trip execution - WebSocket ride tracking, driver/passenger tracking pages, vehicle type validation, SOS alerts, and comprehensive tests | ./frontend/e2e/ | Full trip execution flow E2E test |
+| 190 | `RideTrackingMap.test.tsx` | 2026-12-07 17:27:58 | ce0dbad | 2026-12-08 14:43:33 +0800 | feat: Feature #4 trip execution - WebSocket ride tracking, driver/passenger tracking pages, vehicle type validation, SOS alerts, and comprehensive tests | ./frontend/src/components/maps/ | RideTrackingMap component test (7 tests) |
+| 191 | `SOSButton.test.tsx` | 2026-12-07 17:21:31 | ce0dbad | 2026-12-08 14:43:33 +0800 | feat: Feature #4 trip execution - WebSocket ride tracking, driver/passenger tracking pages, vehicle type validation, SOS alerts, and comprehensive tests | ./frontend/src/components/safety/ | SOSButton component test (10 tests) |
+
+---
+
+## Phase 18: Feature #5 Pakyawan - Step File and Project Plan
+
+**Commit:** `2f9d84a` — 2026-12-08 20:47:57 +0800 — "docs: Add Feature #5 Pakyawan Share-Ride step file and update project plan"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 192 | `PROJECT_PLAN.md` | 2026-12-08 20:47:57 | 2f9d84a | 2026-12-08 20:47:57 +0800 | docs: Add Feature #5 Pakyawan Share-Ride step file and update project plan | ./ | Project development plan updated with Feature #5 next steps |
+| 193 | `README.md` | 2026-12-08 20:47:57 | 2f9d84a | 2026-12-08 20:47:57 +0800 | docs: Add Feature #5 Pakyawan Share-Ride step file and update project plan | ./ | Project README updated with Feature #5 documentation |
+| 194 | `feature-05-pakyawan-share-ride.md` | 2026-12-08 20:47:57 | 2f9d84a | 2026-12-08 20:47:57 +0800 | docs: Add Feature #5 Pakyawan Share-Ride step file and update project plan | ./docs/steps/ | Feature #5 Pakyawan Share-Ride implementation steps document (10 steps) |
+
+---
+
+## Phase 19: Feature #5 Pakyawan - Step 5.1 Group Matching Service
+
+**Commit:** `a95aad9` — 2026-12-08 21:00:32 +0800 — "feat: Feature #5 Pakyawan - Step 5.1 Pakyawan group matching service implementation"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 195 | `services.py` | 2026-12-08 21:00:32 | a95aad9 | 2026-12-08 21:00:32 +0800 | feat: Feature #5 Pakyawan - Step 5.1 Pakyawan group matching service implementation | ./backend/core/ | Core services updated with match_pakyawan_group() for share-ride group matching |
+| 196 | `tests.py` | 2026-12-08 21:00:32 | a95aad9 | 2026-12-08 21:00:32 +0800 | feat: Feature #5 Pakyawan - Step 5.1 Pakyawan group matching service implementation | ./backend/rides/ | Ride tests updated with PakyawanGroupMatchingTest class (6 new tests) |
+| 197 | `feature-05-pakyawan-share-ride.md` | 2026-12-08 21:00:32 | a95aad9 | 2026-12-08 21:00:32 +0800 | feat: Feature #5 Pakyawan - Step 5.1 Pakyawan group matching service implementation | ./docs/steps/ | Feature #5 documentation updated with Errors & Fixes Log and step 5.1 status |
+
+---
+
+## Phase 20: Feature #5 Pakyawan - Step 5.2 Group Views ViewSet
+
+**Commit:** `04fa170` — 2026-12-08 21:15:02 +0800 — "feat: Feature #5 Pakyawan - Step 5.2 Pakyawan group views ViewSet implementation"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 198 | `views.py` | 2026-12-08 21:15:02 | 04fa170 | 2026-12-08 21:15:02 +0800 | feat: Feature #5 Pakyawan - Step 5.2 Pakyawan group views ViewSet implementation | ./backend/rides/ | Added PakyawanGroupViewSet with list, retrieve, join, create_group, match_driver, start, complete actions |
+| 199 | `passenger.py` | 2026-12-08 21:15:02 | 04fa170 | 2026-12-08 21:15:02 +0800 | feat: Feature #5 Pakyawan - Step 5.2 Pakyawan group views ViewSet implementation | ./backend/rides/urls/ | Added pakyawan routes for passenger (groups, detail, join, match-driver, start, complete) |
+| 200 | `driver.py` | 2026-12-08 21:15:02 | 04fa170 | 2026-12-08 21:15:02 +0800 | feat: Feature #5 Pakyawan - Step 5.2 Pakyawan group views ViewSet implementation | ./backend/rides/urls/ | Added pakyawan routes for driver (groups list, match) |
+| 201 | `tests.py` | 2026-12-08 21:15:02 | 04fa170 | 2026-12-08 21:15:02 +0800 | feat: Feature #5 Pakyawan - Step 5.2 Pakyawan group views ViewSet implementation | ./backend/rides/ | Added PakyawanGroupViewSetTests class (9 new test cases) |
+| 202 | `feature-05-pakyawan-share-ride.md` | 2026-12-08 21:15:02 | 04fa170 | 2026-12-08 21:15:02 +0800 | feat: Feature #5 Pakyawan - Step 5.2 Pakyawan group views ViewSet implementation | ./docs/steps/ | Feature #5 documentation updated with Errors & Fixes Log and step 5.2 status |
+
+---
+
+## Phase 21: Feature #5 Pakyawan - Step 5.5 Frontend Group Service
+
+**Commit:** `395e31b` — 2026-12-08 21:30:00 +0800 — "feat: Feature #5 Pakyawan - Step 5.5 Pakyawan group frontend service"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 203 | `pakyawanApi.ts` | 2026-12-08 21:30:00 | 395e31b | 2026-12-08 21:30:00 +0800 | feat: Feature #5 Pakyawan - Step 5.5 Pakyawan group frontend service | ./frontend/src/services/ | Pakyawan share-ride frontend API service with listGroups, createGroup, getGroup, joinGroup, matchDriver, startGroup, completeGroup methods |
+| 204 | `pakyawanApi.test.ts` | 2026-12-08 21:30:00 | 395e31b | 2026-12-08 21:30:00 +0800 | feat: Feature #5 Pakyawan - Step 5.5 Pakyawan group frontend service | ./frontend/src/services/ | Pakyawan frontend service tests (19 test cases) |
+| 205 | `index.ts` | 2026-12-08 21:30:00 | 395e31b | 2026-12-08 21:30:00 +0800 | feat: Feature #5 Pakyawan - Step 5.5 Pakyawan group frontend service | ./frontend/src/types/ | Added PakyawanGroup, FareShare, CreatePakyawanGroupRequest, JoinPakyawanGroupRequest types |
+
+---
+
+## Phase 22: Feature #5 Pakyawan - Step 5.6 Frontend Group UI
+
+**Commit:** `56afd52` — 2026-12-08 22:00:31 +0800 — "feat: Feature #5 Pakyawan - Step 5.6 Pakyawan group frontend UI"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 206 | `PakyawanGroupCard.tsx` | 2026-12-08 22:00:31 | 56afd52 | 2026-12-08 22:00:31 +0800 | feat: Feature #5 Pakyawan - Step 5.6 Pakyawan group frontend UI | ./frontend/src/components/pakyawan/ | Pakyawan group card component showing direction, seats, status badge, and join button |
+| 207 | `PakyawanGroupCard.test.tsx` | 2026-12-08 22:00:31 | 56afd52 | 2026-12-08 22:00:31 +0800 | feat: Feature #5 Pakyawan - Step 5.6 Pakyawan group frontend UI | ./frontend/src/components/pakyawan/ | PakyawanGroupCard component tests (9 test cases) |
+| 208 | `PakyawanGroupList.tsx` | 2026-12-08 22:00:31 | 56afd52 | 2026-12-08 22:00:31 +0800 | feat: Feature #5 Pakyawan - Step 5.6 Pakyawan group frontend UI | ./frontend/src/components/pakyawan/ | Pakyawan group list component with loading/empty states |
+| 209 | `PakyawanGroupList.test.tsx` | 2026-12-08 22:00:31 | 56afd52 | 2026-12-08 22:00:31 +0800 | feat: Feature #5 Pakyawan - Step 5.6 Pakyawan group frontend UI | ./frontend/src/components/pakyawan/ | PakyawanGroupList component tests (5 test cases) |
+| 210 | `PakyawanDashboardPage.tsx` | 2026-12-08 22:00:31 | 56afd52 | 2026-12-08 22:00:31 +0800 | feat: Feature #5 Pakyawan - Step 5.6 Pakyawan group frontend UI | ./frontend/src/pages/driver/ | Driver view of available pakyawan groups to match with |
+| 211 | `PakyawanDashboardPage.test.tsx` | 2026-12-08 22:00:31 | 56afd52 | 2026-12-08 22:00:31 +0800 | feat: Feature #5 Pakyawan - Step 5.6 Pakyawan group frontend UI | ./frontend/src/pages/driver/ | PakyawanDashboardPage component tests (6 test cases) |
+| 212 | `PakyawanPage.tsx` | 2026-12-08 22:00:31 | 56afd52 | 2026-12-08 22:00:31 +0800 | feat: Feature #5 Pakyawan - Step 5.6 Pakyawan group frontend UI | ./frontend/src/pages/passenger/ | Passenger Pakyawan page with create group form and available groups list |
+| 213 | `PakyawanPage.test.tsx` | 2026-12-08 22:00:31 | 56afd52 | 2026-12-08 22:00:31 +0800 | feat: Feature #5 Pakyawan - Step 5.6 Pakyawan group frontend UI | ./frontend/src/pages/passenger/ | PakyawanPage component tests (6 test cases) |
+| 214 | `App.tsx` | 2026-12-08 22:00:31 | 56afd52 | 2026-12-08 22:00:31 +0800 | feat: Feature #5 Pakyawan - Step 5.6 Pakyawan group frontend UI | ./frontend/src/ | Added /passenger/pakyawan (PassengerRoute) and /driver/pakyawan (DriverRoute) routes |
+| 215 | `pakyawan-share-ride.spec.ts` | 2026-12-09 09:57:17 | f17c76e | 2026-12-09 09:57:17 +0800 | feat: Feature #5 Pakyawan - Step 5.10 Pakyawan Share-Ride E2E tests | ./frontend/e2e/ | Pakyawan Share-Ride E2E tests (12 tests covering create, join, match, start, complete flows and error handling) |
+
+---
+
+## Phase 23: Backend Test vs Production Fix - register_driver status code
+
+**Commit:** `2ebe949` — 2026-12-09 10:48:31 +0800 — "fix: accounts register_driver returns 200 when driver profile already exists"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 216 | `views.py` | 2026-12-09 10:48:31 | 2ebe949 | 2026-12-09 10:48:31 +0800 | fix: accounts register_driver returns 200 when driver profile already exists | ./backend/accounts/ | DriverProfileViewSet - register_driver action checks if Driver profile exists (post_save signal) before saving; returns HTTP_200_OK if exists, HTTP_201_CREATED if new |
+| 217 | `feature-01-auth.md` | 2026-12-09 10:48:31 | 2ebe949 | 2026-12-09 10:48:31 +0800 | fix: accounts register_driver returns 200 when driver profile already exists | ./docs/steps/ | Feature #1 documentation - added Backend Test vs Production Comparison (2026-12-09) section documenting the register_driver fix and confirming all other tests match production |
+
+---
+
+## Phase 24: Feature #5 Pakyawan - Step 5.7 Fare Splitting UI
+
+**Commit:** `83dfd96` — 2026-12-09 11:03:32 +0800 — "feat: Feature #5 Pakyawan - Step 5.7 Pakyawan Fare Splitting UI implementation"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 218 | `FareShareBreakdown.tsx` | 2026-12-09 11:03:32 | 83dfd96 | 2026-12-09 11:03:32 +0800 | feat: Feature #5 Pakyawan - Step 5.7 Pakyawan Fare Splitting UI implementation | ./frontend/src/components/pakyawan/ | Fare split summary: total fare, passenger count, per-passenger share, paid/unpaid counts |
+| 219 | `FareShareList.tsx` | 2026-12-09 11:03:32 | 83dfd96 | 2026-12-09 11:03:32 +0800 | feat: Feature #5 Pakyawan - Step 5.7 Pakyawan Fare Splitting UI implementation | ./frontend/src/components/pakyawan/ | List of fare shares with passenger names, share amounts, and payment status badges |
+| 220 | `FareShareBreakdown.test.tsx` | 2026-12-09 11:03:32 | 83dfd96 | 2026-12-09 11:03:32 +0800 | feat: Feature #5 Pakyawan - Step 5.7 Pakyawan Fare Splitting UI implementation | ./frontend/src/components/pakyawan/ | FareShareBreakdown component tests (4 test cases) |
+| 221 | `FareShareList.test.tsx` | 2026-12-09 11:03:32 | 83dfd96 | 2026-12-09 11:03:32 +0800 | feat: Feature #5 Pakyawan - Step 5.7 Pakyawan Fare Splitting UI implementation | ./frontend/src/components/pakyawan/ | FareShareList component tests (5 test cases) |
+| 222 | `PakyawanPage.tsx` | 2026-12-09 11:03:32 | 83dfd96 | 2026-12-09 11:03:32 +0800 | feat: Feature #5 Pakyawan - Step 5.7 Pakyawan Fare Splitting UI implementation | ./frontend/src/pages/passenger/ | Integrated FareShareBreakdown and FareShareList into PakyawanPage |
+| 223 | `feature-05-pakyawan-share-ride.md` | 2026-12-09 11:03:32 | 83dfd96 | 2026-12-09 11:03:32 +0800 | feat: Feature #5 Pakyawan - Step 5.7 Pakyawan Fare Splitting UI implementation | ./docs/steps/ | Feature #5 documentation - added Step 5.7 to Errors & Fixes Log, marked 5.7 as Completed, added FareShareBreakdown/FareShareList to Current State table |
+
+## Phase 25: Feature #6 Payment & Wallet
+
+**Commit:** `5864dc7` — 2026-12-09 — "feat: Feature #6 Payment & Wallet - complete implementation with backend API, frontend UI, and tests"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 224 | `apps.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/payments/ | Payments Django app configuration with ready() importing signals |
+| 225 | `migrations/0003_receipt.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/payments/migrations/ | Migration: add Receipt model |
+| 226 | `migrations/0004_rename_receipts_receipt__c3a8e1_idx_receipts_receipt_0f1a0f_idx_and_more.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/payments/migrations/ | Migration: rename receipts table, add indexes |
+| 227 | `models.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/payments/ | Payment models: Wallet, Payment, Payout, Receipt |
+| 228 | `serializers.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/payments/ | DRF serializers for Wallet, Payment, Payout, Receipt |
+| 229 | `signals.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/payments/ | Post-save signal auto-creating Wallet on User creation |
+| 230 | `tests.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/payments/ | 18 unit tests for payments app |
+| 231 | `urls.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/payments/ | URL routing for wallet, payment, receipt, payout endpoints |
+| 232 | `views.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/payments/ | ViewSets: WalletViewSet, PaymentViewSet, ReceiptViewSet, PayoutViewSet |
+| 233 | `settings.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/sakayph/ | Registered 'payments.apps.PaymentsConfig' in INSTALLED_APPS |
+| 234 | `urls.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/accounts/ | Added driver/accredit/ route for test-only accreditation endpoint |
+| 235 | `views.py` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./backend/accounts/ | Added accredit action to DriverProfileViewSet (DEBUG-guarded) |
+| 236 | `feature-06-payment-wallet.md` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./docs/steps/ | Feature #6 implementation steps document |
+| 237 | `payment-wallet.spec.ts` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/e2e/ | E2E tests for wallet top-up, payment, receipts, driver payout |
+| 238 | `App.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/ | Added routes for PassengerWalletPage, PaymentPage, ReceiptPage, DriverWalletPage |
+| 239 | `types/index.ts` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/ | Added Wallet, Payment, Payout, Receipt types and related enums |
+| 240 | `paymentApi.ts` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/services/ | API service for wallet balance, top-up, payment, receipts, payouts |
+| 241 | `WalletCard.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/components/common/ | Wallet balance display component |
+| 242 | `PaymentMethodSelector.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/components/common/ | Payment method selector component |
+| 243 | `ReceiptCard.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/components/common/ | Receipt display component |
+| 244 | `WalletCard.test.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/components/common/ | WalletCard component tests |
+| 245 | `PaymentMethodSelector.test.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/components/common/ | PaymentMethodSelector component tests |
+| 246 | `ReceiptCard.test.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/components/common/ | ReceiptCard component tests |
+| 247 | `PassengerWalletPage.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/pages/passenger/ | Passenger wallet page with top-up, payment history, receipts |
+| 248 | `DriverWalletPage.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/pages/driver/ | Driver earnings page with payout request, payout history, receipts |
+| 249 | `PaymentPage.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/pages/passenger/ | Payment processing page for completed rides |
+| 250 | `ReceiptPage.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/pages/passenger/ | Receipt generation and viewing page |
+| 251 | `PaymentPage.test.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/pages/passenger/ | PaymentPage component tests |
+| 252 | `ReceiptPage.test.tsx` | 2026-12-09 | 5864dc7 | — | feat: Feature #6 Payment & Wallet - complete implementation | ./frontend/src/pages/passenger/ | ReceiptPage component tests |
+
+**Commit:** `dc4d2d6` — 2026-12-09 12:58:08 +0800 — "docs: Feature #6 payment-wallet - mark all steps complete and add errors/fixes log"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 253 | `feature-06-payment-wallet.md` | 2026-12-09 12:58:08 | dc4d2d6 | 2026-12-09 12:58:08 +0800 | docs: Feature #6 payment-wallet - mark all steps complete and add errors/fixes log | ./docs/steps/ | Feature #6 documentation — marked all implementation steps complete, added Errors & Fixes Log |
+
+---
+
+## Phase 26: Feature #7 Passenger Dashboard
+
+**Commit:** `9659a23` — 2026-12-09 13:22:54 +0800 — "feat: Feature #7 Passenger Dashboard - complete implementation with Vitest tests"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 254 | `PassengerDashboardPage.tsx` | 2026-12-09 13:22:54 | 9659a23 | 2026-12-09 13:22:54 +0800 | feat: Feature #7 Passenger Dashboard - complete implementation with Vitest tests | ./frontend/src/pages/passenger/ | Passenger dashboard page with wallet balance, recent rides, pending payments, pakyawan groups, quick actions, safety/SOS, and ride statistics/reporting |
+| 255 | `PassengerDashboardPage.test.tsx` | 2026-12-09 13:22:54 | 9659a23 | 2026-12-09 13:22:54 +0800 | feat: Feature #7 Passenger Dashboard - complete implementation with Vitest tests | ./frontend/src/pages/passenger/ | Passenger dashboard component tests (Vitest) |
+| 256 | `App.tsx` | 2026-12-09 13:22:54 | 9659a23 | 2026-12-09 13:22:54 +0800 | feat: Feature #7 Passenger Dashboard - complete implementation with Vitest tests | ./frontend/src/ | Added /passenger/dashboard route under PassengerRoute |
+| 257 | `feature-07-passenger-dashboard.md` | 2026-12-09 13:22:54 | 9659a23 | 2026-12-09 13:22:54 +0800 | feat: Feature #7 Passenger Dashboard - complete implementation with Vitest tests | ./docs/steps/ | Feature #7 implementation steps document |
+
+---
+
+## Phase 27: Fix Wallet type naming conflict in PassengerDashboardPage
+
+**Commit:** `d23bd0b` — 2026-12-09 13:46:29 +0800 — "fix: resolve Wallet type naming conflict in PassengerDashboardPage"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 258 | `PassengerDashboardPage.tsx` | 2026-12-09 13:46:29 | d23bd0b | 2026-12-09 13:46:29 +0800 | fix: resolve Wallet type naming conflict in PassengerDashboardPage | ./frontend/src/pages/passenger/ | Fixed TypeScript naming conflict between lucide-react `Wallet` icon import and `Wallet` type import by aliasing the type |
+
+---
+
+## Phase 28: Fix Receipt type naming conflict in PassengerDashboardPage
+
+**Commit:** `6c54fbd` — 2026-12-09 13:48:53 +0800 — "fix: resolve Receipt type naming conflict in PassengerDashboardPage"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 259 | `PassengerDashboardPage.tsx` | 2026-12-09 13:48:53 | 6c54fbd | 2026-12-09 13:48:53 +0800 | fix: resolve Receipt type naming conflict in PassengerDashboardPage | ./frontend/src/pages/passenger/ | Fixed TypeScript naming conflict between lucide-react `Receipt` icon import and `Receipt` type import by aliasing the type |
+
+---
+
+## Phase 29: Feature #7 navigation improvements — Back to Dashboard buttons and welcome personalization
+
+**Commit:** `9ac5d70` — 2026-12-09 14:45:44 +0800 — "feat: add back-to-dashboard navigation and personalize passenger dashboard welcome"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 260 | `frontend/src/App.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/ | Minor route adjustment |
+| 261 | `frontend/src/components/auth/ProtectedRoute.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/components/auth/ | RoleRedirect passenger case redirect path adjustment |
+| 262 | `frontend/src/pages/auth/LoginPage.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/pages/auth/ | Passenger redirect path changed to /passenger/dashboard |
+| 263 | `frontend/src/pages/auth/RegisterPage.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/pages/auth/ | Updated catch block to extract error.message and error.details from backend error format |
+| 264 | `frontend/src/pages/driver/DriverWalletPage.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/pages/driver/ | Added Back to Dashboard button |
+| 265 | `frontend/src/pages/driver/PakyawanDashboardPage.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/pages/driver/ | Added Back to Dashboard button |
+| 266 | `frontend/src/pages/passenger/PakyawanPage.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/pages/passenger/ | Added Back to Dashboard button |
+| 267 | `frontend/src/pages/passenger/PassengerDashboardPage.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/pages/passenger/ | Welcome section updated with user name |
+| 268 | `frontend/src/pages/passenger/PassengerWalletPage.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/pages/passenger/ | Added Back to Dashboard button |
+| 269 | `frontend/src/pages/passenger/PaymentPage.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/pages/passenger/ | Added Back to Dashboard button |
+| 270 | `frontend/src/pages/passenger/ReceiptPage.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/pages/passenger/ | Added Back to Dashboard button |
+| 271 | `frontend/src/pages/passenger/RideBookingPage.tsx` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/src/pages/passenger/ | Added Back to Dashboard button |
+| 272 | `PROJECT_PLAN.md` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./ | Project plan updated with navigation improvements |
+| 273 | `docs/steps/feature-07-passenger-dashboard.md` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./docs/steps/ | Added Errors & Fixes Log entries for navigation and welcome personalization |
+| 274 | `frontend/e2e/passenger-dashboard.spec.ts` | 2026-12-09 14:45:44 | 9ac5d70 | 2026-12-09 14:45:44 +0800 | feat: add back-to-dashboard navigation and personalize passenger dashboard welcome | ./frontend/e2e/ | E2E tests for passenger dashboard |
+
+---
+
+## Phase 30: Driver dashboard forward navigation — Pakyawan Groups and Driver Wallet buttons
+
+**Commit:** `5cf7719` — 2026-12-09 15:15:47 +0800 — "feat: add nav to pakyawan and wallet from driver dashboard"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 275 | `frontend/src/pages/driver/DriverDashboardPage.tsx` | 2026-12-09 15:15:47 | 5cf7719 | 2026-12-09 15:15:47 +0800 | feat: add nav to pakyawan and wallet from driver dashboard | ./frontend/src/pages/driver/ | Added Pakyawan Groups and Driver Wallet buttons in Quick Actions section |
+| 276 | `docs/steps/feature-07-passenger-dashboard.md` | 2026-12-09 15:15:47 | 5cf7719 | 2026-12-09 15:15:47 +0800 | feat: add nav to pakyawan and wallet from driver dashboard | ./docs/steps/ | Added Error 6 (driver dashboard missing navigation) to Errors & Fixes Log |
+| 277 | `PROJECT_PLAN.md` | 2026-12-09 15:15:47 | 5cf7719 | 2026-12-09 15:15:47 +0800 | feat: add nav to pakyawan and wallet from driver dashboard | ./ | Project plan updated with driver dashboard navigation items |
+
+---
+
+## Phase 31: PakyawanDashboardPage Back to Dashboard button fix
+
+**Commit:** `9cfd013` — 2026-12-09 15:22:36 +0800 — "fix: PakyawanDashboardPage Back to Dashboard button not working"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 278 | `frontend/src/pages/driver/PakyawanDashboardPage.tsx` | 2026-12-09 15:22:36 | 9cfd013 | 2026-12-09 15:22:36 +0800 | fix: PakyawanDashboardPage Back to Dashboard button not working | ./frontend/src/pages/driver/ | Fixed Back to Dashboard button navigation |
+
+---
+
+## Phase 32: Pakyawan share-ride option in RideBookingPage
+
+**Commit:** `3c00e3b` — 2026-12-09 15:46:28 +0800 — "fix: add Pakyawan share-ride option to RideBookingPage"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 279 | `backend/rides/migrations/0003_add_is_shared_to_ride.py` | 2026-12-09 15:46:28 | 3c00e3b | 2026-12-09 15:46:28 +0800 | fix: add Pakyawan share-ride option to RideBookingPage | ./backend/rides/migrations/ | New migration: Add is_shared field to Ride model |
+| 280 | `backend/rides/models.py` | 2026-12-09 15:46:28 | 3c00e3b | 2026-12-09 15:46:28 +0800 | fix: add Pakyawan share-ride option to RideBookingPage | ./backend/rides/ | Added `is_shared = models.BooleanField(default=False)` field to Ride model |
+| 281 | `backend/rides/serializers.py` | 2026-12-09 15:46:28 | 3c00e3b | 2026-12-09 15:46:28 +0800 | fix: add Pakyawan share-ride option to RideBookingPage | ./backend/rides/ | Added `is_shared` field to RideCreateSerializer |
+| 282 | `backend/rides/views.py` | 2026-12-09 15:46:28 | 3c00e3b | 2026-12-09 15:46:28 +0800 | fix: add Pakyawan share-ride option to RideBookingPage | ./backend/rides/ | Pass `is_shared` from validated data in PassengerBookingViewSet.create() |
+| 283 | `frontend/src/pages/passenger/PakyawanPage.tsx` | 2026-12-09 15:46:28 | 3c00e3b | 2026-12-09 15:46:28 +0800 | fix: add Pakyawan share-ride option to RideBookingPage | ./frontend/src/pages/passenger/ | PakyawanPage updated for shared ride flow |
+| 284 | `frontend/src/pages/passenger/RideBookingPage.tsx` | 2026-12-09 15:46:28 | 3c00e3b | 2026-12-09 15:46:28 +0800 | fix: add Pakyawan share-ride option to RideBookingPage | ./frontend/src/pages/passenger/ | Added Pakyawan toggle (Private Ride / Share Ride) and shared ride booking flow |
+| 285 | `frontend/src/types/index.ts` | 2026-12-09 15:46:28 | 3c00e3b | 2026-12-09 15:46:28 +0800 | fix: add Pakyawan share-ride option to RideBookingPage | ./frontend/src/ | Added `is_shared?: boolean` to RideCreateRequest interface |
+| 286 | `docs/steps/feature-05-pakyawan-share-ride.md` | 2026-12-09 15:46:28 | 3c00e3b | 2026-12-09 15:46:28 +0800 | fix: add Pakyawan share-ride option to RideBookingPage | ./docs/steps/ | Added Errors & Fixes entry for RideBookingPage Pakyawan option |
+| 287 | `PROJECT_PLAN.md` | 2026-12-09 15:46:28 | 3c00e3b | 2026-12-09 15:46:28 +0800 | fix: add Pakyawan share-ride option to RideBookingPage | ./ | Project plan updated with Pakyawan share-ride items |
+| 288 | `file_creation_report.md` | 2026-12-09 15:46:28 | 3c00e3b | 2026-12-09 15:46:28 +0800 | fix: add Pakyawan share-ride option to RideBookingPage | ./ | File creation report updated |
+
+---
+
+## Phase 33: Pakyawan UI simplification — auto-compute direction/max seats, auto-create group during booking
+
+**Commit:** `a39d5b9` — 2026-12-09 16:31:41 +0800 — "fix: Pakyawan UI simplification - auto-compute direction/max seats, auto-create group during booking"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 289 | `frontend/src/pages/passenger/PakyawanPage.test.tsx` | 2026-12-09 16:31:41 | a39d5b9 | 2026-12-09 16:31:41 +0800 | fix: Pakyawan UI simplification | ./frontend/src/pages/passenger/ | Removed tests for removed Create Group form |
+| 290 | `frontend/src/pages/passenger/PakyawanPage.tsx` | 2026-12-09 16:31:41 | a39d5b9 | 2026-12-09 16:31:41 +0800 | fix: Pakyawan UI simplification | ./frontend/src/pages/passenger/ | Removed Create Group form (Ride ID, Direction, Max Seats inputs); page now shows Available Groups list and Join flow only |
+| 291 | `frontend/src/pages/passenger/RideBookingPage.tsx` | 2026-12-09 16:31:41 | a39d5b9 | 2026-12-09 16:31:41 +0800 | fix: Pakyawan UI simplification | ./frontend/src/pages/passenger/ | Auto-computed Direction and Max Seats, auto-create Pakyawan group during booking |
+| 292 | `docs/steps/feature-05-pakyawan-share-ride.md` | 2026-12-09 16:31:41 | a39d5b9 | 2026-12-09 16:31:41 +0800 | fix: Pakyawan UI simplification | ./docs/steps/ | Updated Errors & Fixes Log |
+| 293 | `file_creation_report.md` | 2026-12-09 16:31:41 | a39d5b9 | 2026-12-09 16:31:41 +0800 | fix: Pakyawan UI simplification | ./ | File creation report updated |
+
+---
+
+## Phase 34: Prevent INTERNAL_SERVER_ERROR on Pakyawan group creation
+
+**Commit:** `e36dfc9` — 2026-12-09 17:53:08 +0800 — "fix: Prevent INTERNAL_SERVER_ERROR on Pakyawan group creation"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 294 | `backend/rides/views.py` | 2026-12-09 17:53:08 | e36dfc9 | 2026-12-09 17:53:08 +0800 | fix: Prevent INTERNAL_SERVER_ERROR on Pakyawan group creation | ./backend/rides/ | Added try/except around create_group() method body to catch unhandled exceptions and return proper error response |
+| 295 | `docs/steps/feature-05-pakyawan-share-ride.md` | 2026-12-09 17:53:08 | e36dfc9 | 2026-12-09 17:53:08 +0800 | fix: Prevent INTERNAL_SERVER_ERROR on Pakyawan group creation | ./docs/steps/ | Added Errors & Fixes entry for INTERNAL_SERVER_ERROR on Pakyawan group creation |
+| 296 | `file_creation_report.md` | 2026-12-09 17:53:08 | e36dfc9 | 2026-12-09 17:53:08 +0800 | fix: Prevent INTERNAL_SERVER_ERROR on Pakyawan group creation | ./ | File creation report updated |
+| 297 | `frontend/e2e/pakyawan-share-ride.spec.ts` | 2026-12-09 17:53:08 | e36dfc9 | 2026-12-09 17:53:08 +0800 | fix: Prevent INTERNAL_SERVER_ERROR on Pakyawan group creation | ./frontend/e2e/ | Updated Pakyawan E2E tests |
+
+---
+
+## Phase 35: Group ride modes by type and restrict Ride Type by mode in RideBookingPage
+
+**Commit:** `7cb87f8` — 2026-12-09 18:07:36 +0800 — "feat: Group ride modes by type and restrict Ride Type by mode in RideBookingPage"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 298 | `frontend/src/components/Ride/RideModeSelector.tsx` | 2026-12-09 18:07:36 | 7cb87f8 | 2026-12-09 18:07:36 +0800 | feat: Group ride modes by type and restrict Ride Type by mode in RideBookingPage | ./frontend/src/components/Ride/ | Group ride modes by type and restrict ride type selection by mode |
+| 299 | `frontend/src/pages/passenger/RideBookingPage.tsx` | 2026-12-09 18:07:36 | 7cb87f8 | 2026-12-09 18:07:36 +0800 | feat: Group ride modes by type and restrict Ride Type by mode in RideBookingPage | ./frontend/src/pages/passenger/ | Restrict Ride Type by selected mode |
+
+---
+
+## Phase 36: Add detailed fare sharing breakdown for shared rides in Fare Estimate
+
+**Commit:** `988ddf2` — 2026-12-09 18:11:24 +0800 — "feat: Add detailed fare sharing breakdown for shared rides in Fare Estimate"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 300 | `frontend/src/pages/passenger/RideBookingPage.tsx` | 2026-12-09 18:11:24 | 988ddf2 | 2026-12-09 18:11:24 +0800 | feat: Add detailed fare sharing breakdown for shared rides in Fare Estimate | ./frontend/src/pages/passenger/ | Added detailed fare sharing breakdown display for shared rides |
+
+---
+
+## Phase 37: Add loading states and await delete confirmation in driver vehicle management
+
+**Commit:** `e6cc9b4` — 2026-12-09 18:21:49 +0800 — "fix: add loading states and await delete confirmation in driver vehicle management"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 301 | `frontend/src/components/driver/VehicleCard.tsx` | 2026-12-09 18:21:49 | e6cc9b4 | 2026-12-09 18:21:49 +0800 | fix: add loading states and await delete confirmation in driver vehicle management | ./frontend/src/components/driver/ | Added isLoading prop, isDeleting state, async confirmDelete with loading state tracking |
+| 302 | `frontend/src/pages/driver/DriverDashboardPage.tsx` | 2026-12-09 18:21:49 | e6cc9b4 | 2026-12-09 18:21:49 +0800 | fix: add loading states and await delete confirmation in driver vehicle management | ./frontend/src/pages/driver/ | Added deletingVehicleId/settingPrimaryVehicleId state, try/finally in handleSetPrimaryVehicle/handleDeleteVehicle |
+
+---
+
+## Phase 38: Generate QR code on frontend when backend qr_code_url is unavailable
+
+**Commit:** `d7059f0` — 2026-12-09 21:07:24 +0800 — "fix: generate QR code on frontend when backend qr_code_url is unavailable"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 303 | `frontend/package.json` | 2026-12-09 21:07:24 | d7059f0 | 2026-12-09 21:07:24 +0800 | fix: generate QR code on frontend when backend qr_code_url is unavailable | ./frontend/ | Added qrcode dependency |
+| 304 | `frontend/package-lock.json` | 2026-12-09 21:07:24 | d7059f0 | 2026-12-09 21:07:24 +0800 | fix: generate QR code on frontend when backend qr_code_url is unavailable | ./frontend/ | Updated lock file for qrcode dependency |
+| 305 | `frontend/src/components/driver/AccreditationBadge.tsx` | 2026-12-09 21:07:24 | d7059f0 | 2026-12-09 21:07:24 +0800 | fix: generate QR code on frontend when backend qr_code_url is unavailable | ./frontend/src/components/driver/ | Client-side QR code generation from badgeData.verification_url using QRCode.toDataURL() |
+| 306 | `frontend/src/pages/driver/AccreditationStatusPage.tsx` | 2026-12-09 21:07:24 | d7059f0 | 2026-12-09 21:07:24 +0800 | fix: generate QR code on frontend when backend qr_code_url is unavailable | ./frontend/src/pages/driver/ | Client-side QR code generation pattern same as AccreditationBadge |
+| 307 | `frontend/src/types/index.ts` | 2026-12-09 21:07:24 | d7059f0 | 2026-12-09 21:07:24 +0800 | fix: generate QR code on frontend when backend qr_code_url is unavailable | ./frontend/src/ | Changed qr_code_url to optional (qr_code_url?: string) in BadgeData interface |
+
+---
+
+## Phase 39: Filter ride requests by driver's primary vehicle type
+
+**Commit:** `412a7ee` — 2026-12-09 21:20:39 +0800 — "fix: filter ride requests by driver's primary vehicle type"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 308 | `frontend/src/pages/driver/DriverDashboardPage.tsx` | 2026-12-09 21:20:39 | 412a7ee | 2026-12-09 21:20:39 +0800 | fix: filter ride requests by driver's primary vehicle type | ./frontend/src/pages/driver/ | Added ride request filtering by primary vehicle type (r.mode.mode_code === primaryVehicleType) |
+
+---
+
+## Phase 40: Docs — log driver vehicle, QR code, and ride request filtering fixes
+
+**Commit:** `1e80b9d` — 2026-12-09 21:36:19 +0800 — "docs: log driver vehicle, QR code, and ride request filtering fixes"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 309 | `docs/ERROR_LOG.md` | 2026-12-09 21:36:19 | 1e80b9d | 2026-12-09 21:36:19 +0800 | docs: log driver vehicle, QR code, and ride request filtering fixes | ./docs/ | Added error log entries for driver vehicle management, QR code generation, and ride request filtering fixes |
+| 310 | `file_creation_report.md` | 2026-12-09 21:36:19 | 1e80b9d | 2026-12-09 21:36:19 +0800 | docs: log driver vehicle, QR code, and ride request filtering fixes | ./ | File creation report updated |
+
+---
+
+## Phase 41: Restrict driver features until LGU accreditation approval
+
+**Commit:** `8d2128e` — 2026-12-09 21:45:01 +0800 — "fix: restrict driver features until LGU accreditation approval"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 311 | `frontend/src/components/auth/ProtectedRoute.tsx` | 2026-12-09 21:45:01 | 8d2128e | 2026-12-09 21:45:01 +0800 | fix: restrict driver features until LGU accreditation approval | ./frontend/src/components/auth/ | Added accreditation status check to DriverRoute — non-accredited drivers redirected to accreditation status or registration |
+| 312 | `docs/ERROR_LOG.md` | 2026-12-09 21:45:01 | 8d2128e | 2026-12-09 21:45:01 +0800 | fix: restrict driver features until LGU accreditation approval | ./docs/ | Added error log entry for driver accreditation access control |
+| 313 | `file_creation_report.md` | 2026-12-09 21:45:01 | 8d2128e | 2026-12-09 21:45:01 +0800 | fix: restrict driver features until LGU accreditation approval | ./ | File creation report updated |
+
+---
+
+## Phase 42: Auto-fill seat capacity based on vehicle type in driver registration
+
+**Commit:** `04a0f31` — 2026-12-09 22:09:12 +0800 — "fix: auto-fill seat capacity based on vehicle type in driver registration and document accreditation redirect refinement"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 314 | `frontend/src/components/auth/ProtectedRoute.tsx` | 2026-12-09 22:09:12 | 04a0f31 | 2026-12-09 22:09:12 +0800 | fix: auto-fill seat capacity based on vehicle type in driver registration | ./frontend/src/components/auth/ | Document accreditation redirect refinement |
+| 315 | `frontend/src/pages/driver/DriverRegistrationPage.tsx` | 2026-12-09 22:09:12 | 04a0f31 | 2026-12-09 22:09:12 +0800 | fix: auto-fill seat capacity based on vehicle type in driver registration | ./frontend/src/pages/driver/ | Auto-fill seat capacity based on selected vehicle type |
+| 316 | `docs/ERROR_LOG.md` | 2026-12-09 22:09:12 | 04a0f31 | 2026-12-09 22:09:12 +0800 | fix: auto-fill seat capacity based on vehicle type in driver registration | ./docs/ | Added error log entries for seat capacity auto-fill and accreditation redirect |
+| 317 | `file_creation_report.md` | 2026-12-09 22:09:12 | 04a0f31 | 2026-12-09 22:09:12 +0800 | fix: auto-fill seat capacity based on vehicle type in driver registration | ./ | File creation report updated |
+
+---
+
+## Phase 43: Go Online 500 INTERNAL_SERVER_ERROR fix for driver without profile
+
+**Commit:** `fef42c5` — 2026-12-09 22:38:55 +0800 — "fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 318 | `backend/accounts/migrations/0004_alter_driver_license_number.py` | 2026-12-09 22:38:55 | fef42c5 | 2026-12-09 22:38:55 +0800 | fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile | ./backend/accounts/migrations/ | New migration: Alter field license_number on driver (nullable) |
+| 319 | `backend/accounts/models.py` | 2026-12-09 22:38:55 | fef42c5 | 2026-12-09 22:38:55 +0800 | fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile | ./backend/accounts/ | Made Driver.license_number nullable (blank=True, null=True) |
+| 320 | `backend/accounts/signals.py` | 2026-12-09 22:38:55 | fef42c5 | 2026-12-09 22:38:55 +0800 | fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile | ./backend/accounts/ | Changed post_save signal to auto-create Driver profiles via Driver.objects.get_or_create(id=instance) |
+| 321 | `backend/accounts/views.py` | 2026-12-09 22:38:55 | fef42c5 | 2026-12-09 22:38:55 +0800 | fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile | ./backend/accounts/ | Moved driver = request.user.driver_profile inside try/except; catch Driver.DoesNotExist → return HTTP 400 |
+| 322 | `backend/drivers/tests.py` | 2026-12-09 22:38:55 | fef42c5 | 2026-12-09 22:38:55 +0800 | fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile | ./backend/drivers/ | Changed Driver.objects.create() → update_or_create() in 3 test setUp methods |
+| 323 | `backend/rides/tests.py` | 2026-12-09 22:38:55 | fef42c5 | 2026-12-09 22:38:55 +0800 | fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile | ./backend/rides/ | Changed create_driver_user helper to use update_or_create |
+| 324 | `backend/safety/tests.py` | 2026-12-09 22:38:55 | fef42c5 | 2026-12-09 22:38:55 +0800 | fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile | ./backend/safety/ | Changed create_driver_user helper to use update_or_create |
+| 325 | `docs/ERROR_LOG.md` | 2026-12-09 22:38:55 | fef42c5 | 2026-12-09 22:38:55 +0800 | fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile | ./docs/ | Added entry #77 for Go Online 500 error fix |
+| 326 | `file_creation_report.md` | 2026-12-09 22:38:55 | fef42c5 | 2026-12-09 22:38:55 +0800 | fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile | ./ | File creation report updated |
+| 327 | `frontend/src/pages/driver/DriverDashboardPage.tsx` | 2026-12-09 22:38:55 | fef42c5 | 2026-12-09 22:38:55 +0800 | fix: Go Online 500 INTERNAL_SERVER_ERROR for driver without profile | ./frontend/src/pages/driver/ | handleGoOnline redirects to /driver/registration on 400 error |
+
+---
+
+To recreate this project into a new directory and build it from scratch, create files in this order:
+
+### Step 1: Project Foundation (2026-11-30 16:22:32)
+Create configuration files, Django project settings, all app directories with `__init__.py`, `models.py`, `views.py`, `urls.py`, `serializers.py`, `apps.py`, `admin.py`, `tests.py`, `signals.py`, plus documentation and `manage.py`, `requirements.txt`, `Dockerfile`, `docker-compose.yml`.
+
+### Step 2: Feature #1 - Authentication Migrations (2026-11-30 17:25:15)
+Create all migration files (`0001_initial.py`, `0002_*.py`) for accounts, analytics, drivers, payments, rides apps plus `.claude/settings.json`.
+
+### Step 3: Documentation (2026-11-30 17:35:54)
+Create `ERROR_LOG.md` and `github-setup.md`.
+
+### Step 4: Feature #2 Backend - Driver Onboarding (2026-11-30 18:34:34)
+Create driver migrations 0002-0003, `serializers.py`, `services.py`, `tests.py`, `views.py`, and documentation.
+
+### Step 5: Feature #2 Frontend & Complete Backend (2026-12-01 12:48:04)
+Create OSM services, core URLs/views, driver admin, maps app, all frontend files (React components, pages, services, types, configs), and E2E test infrastructure.
+
+### Step 6: Feature #2 Migration Fixes (2026-12-01 13:48:18 - 14:12:07)
+Create migration 0004 and 0005 for driver accreditation badge number fixes.
+
+### Step 7: Feature #2 E2E Test Fixtures (2026-12-01 14:33:28)
+Create `test-files.ts` fixture.
+
+### Step 8: Feature #2 LGU Officer Workflow (2026-12-01 22:08:21)
+Create LGU officer test guide, user role migration, and E2E workflow scripts.
+
+### Step 9: Feature #2 TypeScript/Debug Fixes (2026-12-02 10:01:43)
+Create debug docs, setup scripts, additional E2E tests, BadgeVerificationPage, and Playwright debug config.
+
+### Step 10: Feature #3 - Ride Booking & Matching (2026-12-02 22:35:33)
+Create ride serializers, tests, documentation, E2E tests, frontend ride components (FareEstimate, RideModeSelector, RideRequestCard), RideBookingPage, rideApi service, and test setup.
+
+### Step 11: Feature #3 - Additional E2E Tests & Fixes (2026-12-07 14:12:19 - 14:43:21)
+Create comprehensive E2E tests and location street migration.
+
+### Step 12: Feature #4 - Ride Tracking Pages (2026-12-07 15:11:40)
+Create DriverRideTrackingPage and PassengerRideTrackingPage.
+
+### Step 13: Feature #4.2 - WebSocket (2026-12-07 15:37:21)
+Create WebSocket consumer and routing.
+
+### Step 14: Feature #4.3 - SOS Bantay (2026-12-07 16:13:05)
+Create safety migrations, models, serializers, views, and documentation.
+
+### Step 15: Feature #4.6 - Tracking Map UI (2026-12-07 16:16:31)
+Create RideTrackingMap component.
+
+### Step 16: Feature #4.7 - SOS UI (2026-12-07 16:31:17)
+Create SOSButton, SOSAlertPage, safetyApi service.
+
+### Step 17: Feature #4.8 - Trip Execution E2E (2026-12-07 16:38:31)
+Create trip execution flow E2E test.
+
+### Step 18: Final Commit - All Previously Untracked Files Now Tracked (2026-12-08 14:43:33)
+Commit middleware.py, safety tests.py, trip-execution-full-flow.spec.ts, RideTrackingMap.test.tsx, SOSButton.test.tsx (all now tracked under commit ce0dbad).
+
+### Step 19: Feature #5 Pakyawan - Step File and Project Plan (2026-12-08 20:47:57)
+Create docs/steps/feature-05-pakyawan-share-ride.md (Feature #5 implementation steps), update PROJECT_PLAN.md and README.md.
+
+### Step 20: Feature #5 Pakyawan - Step 5.1 Group Matching Service (2026-12-08 21:00:32)
+Add match_pakyawan_group() to backend/core/services.py, add PakyawanGroupMatchingTest to backend/rides/tests.py, update feature-05-pakyawan-share-ride.md documentation.
+
+### Step 21: Feature #6 - Type naming fixes in PassengerDashboardPage (2026-12-09 13:46:29 - 13:48:53)
+Fix Wallet and Receipt type naming conflicts by aliasing lucide-react icon imports (d23bd0b, 6c54fbd).
+
+### Step 22: Feature #7 - Navigation improvements & Back to Dashboard buttons (2026-12-09 14:45:44)
+Add Back to Dashboard buttons across driver/passenger pages, personalize dashboard welcome, update redirect paths (9ac5d70).
+
+### Step 23: Feature #8 - Driver dashboard forward navigation & Pakyawan button fix (2026-12-09 15:15:47 - 15:22:36)
+Add Pakyawan Groups and Driver Wallet buttons to driver dashboard, fix PakyawanDashboardPage Back button (5cf7719, 9cfd013).
+
+### Step 24: Feature #9 - Pakyawan share-ride option & UI simplification (2026-12-09 15:46:28 - 16:31:41)
+Add is_shared field to Ride model, Pakyawan toggle in booking page, auto-compute direction/seats, remove Create Group form (3c00e3b, a39d5b9).
+
+### Step 25: Feature #9 - Pakyawan error fixes & ride mode grouping (2026-12-09 17:53:08 - 18:11:24)
+Prevent INTERNAL_SERVER_ERROR on group creation, group ride modes by type, add fare sharing breakdown (e36dfc9, 7cb87f8, 988ddf2).
+
+### Step 26: Feature #10 - Driver vehicle management improvements (2026-12-09 18:21:49 - 21:20:39)
+Add loading states and delete confirmation to VehicleCard, filter ride requests by primary vehicle type (e6cc9b4, 412a7ee).
+
+### Step 27: Feature #11 - QR code generation on frontend (2026-12-09 21:07:24)
+Generate QR code client-side when backend qr_code_url unavailable, add qrcode dependency (d7059f0).
+
+### Step 28: Feature #12 - Driver accreditation access control & seat capacity (2026-12-09 21:36:19 - 22:09:12)
+Restrict driver features until LGU accreditation, auto-fill seat capacity by vehicle type, document accreditation redirect (1e80b9d, 8d2128e, 04a0f31).
+
+### Step 29: Feature #13 - Go Online 500 INTERNAL_SERVER_ERROR fix (2026-12-09 22:38:55)
+Fix Go Online 500 error for driver without profile: nullable license_number, get_or_create driver profile, try/except in views, redirect on 400 (fef42c5).
+
+---
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
