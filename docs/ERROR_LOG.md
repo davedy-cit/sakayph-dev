@@ -1886,6 +1886,32 @@ Daphne handles both HTTP (via `django_asgi_app`) and WebSocket (via `JWTAuthMidd
 
 **Commit**: pending
 
+---
+
+### 95. Submit Rating Returns 500 INTERNAL_SERVER_ERROR
+
+**Error**: After payment of a trip, the passenger is redirected to ride details to rate the ride. Clicking "Submit Rating" returns `{"success": false, "error": {"code": "INTERNAL_SERVER_ERROR", "message": "An unexpected error occurred", "details": {}}}` (HTTP 500).
+
+**Root Cause**: Two issues found:
+
+1. **Missing `ride_id` in `RideRateSerializer`** (`backend/rides/serializers.py`): The `RideRateSerializer` used by `RatingViewSet.rate_ride` (`analytics/views.py:201`) did not include `ride_id` as a field. The frontend sends `ride_id` in the request body, but since it wasn't a serializer field, DRF stripped it from `validated_data`. `data.get('ride_id')` returned `None`, and `Ride.objects.get(id=None)` raised an unhandled `ValueError` → 500 INTERNAL_SERVER_ERROR.
+
+2. **`Driver.objects.get(user=ratee)` uses non-existent field** (`backend/rides/views.py:473`, `backend/analytics/views.py:291`): The `Driver` model's primary key is a OneToOneField to `User` (field name `id`, not `user`). `Driver.objects.get(user=ratee)` raises `FieldError: Cannot resolve keyword 'user' into field` → 500 INTERNAL_SERVER_ERROR. This occurs when updating the driver's average rating after a successful rating submission.
+
+**Fix**:
+1. Added `ride_id = serializers.UUIDField(required=False)` to `RideRateSerializer` so `ride_id` is included in `validated_data`
+2. Added explicit `ride_id` presence check in `analytics/views.py` `rate_ride` — returns `HTTP 400_BAD_REQUEST` if `ride_id` is missing
+3. Changed `Driver.objects.get(user=ratee)` → `Driver.objects.get(id=ratee)` in both `rides/views.py` and `analytics/views.py`
+
+**Files**:
+- `backend/rides/serializers.py` — added `ride_id` field to `RideRateSerializer`
+- `backend/analytics/views.py` — added `ride_id` validation + fixed `Driver.objects.get()`
+- `backend/rides/views.py` — fixed `Driver.objects.get()`
+
+**Verification**: Django system check passes (0 issues). All 57 rides tests pass including `test_passenger_rate_ride` and `test_passenger_rate_ride_not_completed`.
+
+**Commit**: pending
+
 ## Last updated: 2026-12-12
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
@@ -1898,3 +1924,4 @@ Daphne handles both HTTP (via `django_asgi_app`) and WebSocket (via `JWTAuthMidd
 *Fixed: Issue #92 (WebSocket 404 — backend running Daphne ASGI instead of WSGI runserver)*
 *Fixed: Issue #93 (UV Express is_shared redirecting to Pakyawan instead of ride tracking)*
 *Investigation: Issue #94 (Pakyawan groups not visible for Julia Montez — likely auth-related, no code fix)*
+*Fixed: Issue #95 (Submit Rating 500 INTERNAL_SERVER_ERROR — missing ride_id in serializer + Driver.user field bug)*

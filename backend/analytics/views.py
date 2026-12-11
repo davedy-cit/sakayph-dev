@@ -221,9 +221,16 @@ class RatingViewSet(viewsets.ModelViewSet):
         rating_type = data.get('rating_type', 'driver')
         score = data['rating']
         comment = data.get('comment', '')
+        ride_id = data.get('ride_id')
+
+        if not ride_id:
+            return Response(
+                {'error': 'ride_id is required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         try:
-            ride = Ride.objects.get(id=data.get('ride_id'))
+            ride = Ride.objects.get(id=ride_id)
         except Ride.DoesNotExist:
             return Response(
                 {'error': 'Ride not found.'},
@@ -281,7 +288,7 @@ class RatingViewSet(viewsets.ModelViewSet):
         # Update driver/passenger average rating
         if rating_type == Rating.RatingType.DRIVER and ratee:
             try:
-                driver_profile = Driver.objects.get(user=ratee)
+                driver_profile = Driver.objects.get(id=ratee)
                 avg = Rating.objects.filter(
                     ratee=ratee, rating_type=Rating.RatingType.DRIVER
                 ).aggregate(avg=Avg('score'))['avg']

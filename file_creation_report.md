@@ -872,6 +872,18 @@
 |-------|-----------|---------|-----------------|----------------------|--------------------|--------------------|-------------|----------------------------------|
 | 366 | N/A | 2026-12-12 | — | — | investigate: Pakyawan groups not visible for Julia Montez | N/A | Investigated why passenger 09921146616 cannot see groups on Pakyawan page. Found 3 available groups in DB, API endpoint registered, frontend types match backend serializer, frontend code correct. Root cause likely authentication-related (Julia not logged in with valid JWT). No code fix applied — verify user is authenticated when accessing /passenger/pakyawan |
 
+---
+
+## Phase 53: Submit Rating 500 INTERNAL_SERVER_ERROR Fix
+
+**Commit:** pending
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 367 | `backend/rides/serializers.py` | 2026-12-12 | — | — | fix: Submit Rating returns 500 INTERNAL_SERVER_ERROR — add ride_id to serializer + fix Driver.query | ./backend/rides/ | Added `ride_id = serializers.UUIDField(required=False)` to RideRateSerializer so `ride_id` from request body is included in validated_data for analytics `rate_ride` endpoint |
+| 368 | `backend/analytics/views.py` | 2026-12-12 | — | — | fix: Submit Rating returns 500 INTERNAL_SERVER_ERROR — add ride_id validation + fix Driver.query | ./backend/analytics/ | Added explicit `ride_id` presence check returning HTTP 400 if missing; changed `Driver.objects.get(user=ratee)` → `Driver.objects.get(id=ratee)` |
+| 369 | `backend/rides/views.py` | 2026-12-12 | — | — | fix: Submit Rating returns 500 INTERNAL_SERVER_ERROR — fix Driver.query | ./backend/rides/ | Changed `Driver.objects.get(user=ratee)` → `Driver.objects.get(id=ratee)` when updating driver average rating |
+
 To recreate this project into a new directory and build it from scratch, create files in this order:
 
 ### Step 1: Project Foundation (2026-11-30 16:22:32)

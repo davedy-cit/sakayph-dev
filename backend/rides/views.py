@@ -470,7 +470,7 @@ class PassengerRideViewSet(viewsets.GenericViewSet):
         from django.db.models import Avg
         if rating_type == Rating.RatingType.DRIVER and ratee:
             try:
-                driver_profile = Driver.objects.get(user=ratee)
+                driver_profile = Driver.objects.get(id=ratee)
                 avg = Rating.objects.filter(
                     ratee=ratee, rating_type=Rating.RatingType.DRIVER
                 ).aggregate(avg=Avg('score'))['avg']

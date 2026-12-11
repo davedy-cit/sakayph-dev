@@ -350,6 +350,7 @@ class RideCancelSerializer(serializers.Serializer):
 class RideRateSerializer(serializers.Serializer):
     """Serializer for rating a completed ride."""
 
+    ride_id = serializers.UUIDField(required=False)
     rating = serializers.IntegerField(min_value=1, max_value=5, required=True)
     comment = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
     rating_type = serializers.ChoiceField(
