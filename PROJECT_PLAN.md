@@ -118,9 +118,9 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [x] SOS Bantay emergency alerts
 
 ### Feature #5: Pakyawan Share-Ride
-- [ ] Group matching algorithm
-- [ ] Fare splitting (FareShare)
-- [ ] Group status management
+- [x] Group matching algorithm (`match_pakyawan_group` in `core/services.py` — filters REQUESTED shared rides, proximity match, driver matching, creates PakyawanGroup)
+- [x] Fare splitting (FareShare model, `calculate_pakyawan_share` in `core/services.py`, `group.split_fare()` in `rides/models.py`, fare share creation in `PakyawanGroupViewSet`)
+- [x] Group status management (`PakyawanGroup.GroupStatus`: FORMING/MATCHED/ONGOING/COMPLETED/CANCELLED, viewset actions: join, create_group, match_driver, start, complete)
 - [x] RideBookingPage Pakyawan/Share-Ride option (toggle, direction, max seats inputs, `is_shared` field, route to Pakyawan page after shared booking)
 - [x] Ride model `is_shared` field + migration
 - [x] RideCreateSerializer `is_shared` field
@@ -151,15 +151,15 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [x] Errors & fixes: Welcome section missing user name resolved (welcome name commit)
 
 ### Feature #8: Bagyo Mode & Surge Pricing
-- [ ] Surge period management
-- [ ] LGU advisory integration
-- [ ] Dynamic fare multipliers
+- [~] Surge period management — SurgePeriod model exists (`analytics/models.py`) with weather/demand/event/holiday types, multiplier, area GeoJSON, active window; but NO API/ViewSet for CRUD management — model only
+- [ ] LGU advisory integration — PAGASA weather API integration, WeatherAlert, AutoSurgeTrigger, SurgeNotification are TODOs in `analytics/models.py` — not implemented
+- [~] Dynamic fare multipliers — FareBreakdown dataclass and `FareCalculatorService.calculate_fare()` support surge_multiplier/surge_amount; RideLeg has surge FK; but surge is NOT dynamically applied during booking (defaults to 1.0 in `PassengerBookingViewSet.create()`)
 
 ### Feature #9: Ratings, History & Admin
-- [ ] Bidirectional ratings
-- [ ] Ride history
-- [ ] Cancellation policies
-- [ ] Admin dashboard
+- [~] Bidirectional ratings — Rating model exists (`analytics/models.py`) with DRIVER/PASSENGER/RIDE types; RideRateSerializer and `rate()` view exist but only handle DRIVER rating (passenger→driver). PASSENGER rating type (driver→passenger) NOT implemented.
+- [ ] Ride history — PassengerHistoryViewSet.list() returns `{'history': []}` (stub); DriverEarningsViewSet also returns empty — not implemented
+- [x] Cancellation policies — Ride.cancel() implemented for both passenger and driver; cancellation_reason, cancellation_fee, refund_amount, cancelled_by, cancelled_at fields exist
+- [ ] Admin dashboard — No AdminDashboard class or admin API endpoints found anywhere in codebase — not implemented
 
 ---
 
