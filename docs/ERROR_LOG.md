@@ -1559,3 +1559,40 @@ Two contributing factors:
 **Files**: `backend/accounts/views.py`, `backend/accounts/models.py`, `backend/accounts/signals.py`, `backend/accounts/migrations/0004_alter_driver_license_number.py`, `backend/accounts/tests.py`, `backend/drivers/tests.py`, `backend/rides/tests.py`, `backend/safety/tests.py`, `frontend/src/pages/driver/DriverDashboardPage.tsx`
 
 **Test Results**: All 152 Django backend tests pass (accounts: 30, drivers: 29, rides: 57, payments: 18, safety: 18). TypeScript compiles cleanly (0 errors).
+
+---
+
+### 78. Root Route `/` Shows Perpetual Spinner Instead of Redirecting to Login
+
+**Error**: Visiting `http://localhost:5173/` (root) shows a "Loading..." spinner forever instead of redirecting to `/login`. Users cannot reach the login page from the root URL.
+
+**Root Cause**: `frontend/src/components/auth/ProtectedRoute.tsx` `RoleRedirect` component used condition `if (isLoading || !userLoaded || !isAuthenticated)` which returns a Spinner. When no auth token exists, `isAuthenticated` is `false`, so `!isAuthenticated` is `true`, making the condition always true for unauthenticated (but loaded) users. The component never reached `if (!user) { return <Navigate to="/login" replace />; }`.
+
+**Fix Applied**: Changed the guard so the spinner only shows while actually loading (`isLoading || !userLoaded`), and unauthenticated users redirect to `/login` once loaded (`!user || !isAuthenticated`):
+
+```tsx
+// Before:
+if (isLoading || !userLoaded || !isAuthenticated) {
+  return <Spinner />;
+}
+if (!user) {
+  return <Navigate to="/login" replace />;
+}
+
+// After:
+if (isLoading || !userLoaded) {
+  return <Spinner />;
+}
+if (!user || !isAuthenticated) {
+  return <Navigate to="/login" replace />;
+}
+```
+
+**Files**: `frontend/src/components/auth/ProtectedRoute.tsx`
+
+**Verification**: Real browser test with Playwright on `http://localhost:5173`:
+- Before fix: root `/` → stuck on "Loading..." spinner (spinnerCount: 1), URL stayed at `/`, no redirect
+- After fix: root `/` → redirects to `http://localhost:5173/login`, login form renders ("Welcome to Sakay.ph", phone input present)
+- No console errors in either case
+
+**Commit**: `1643553 fix: root route now redirects unauthenticated users to login`
