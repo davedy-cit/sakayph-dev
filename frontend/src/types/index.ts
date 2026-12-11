@@ -636,6 +636,7 @@ export interface RideCancelRequest {
 
 export interface RideRateRequest {
   rating: number;
+  rating_type?: 'driver' | 'passenger' | 'ride';
   comment?: string;
 }
 
@@ -847,4 +848,116 @@ export interface Receipt {
   user_name?: string;
   issued_at: string;
   download_url?: string;
+}
+
+// ==================== SURGE PRICING / BAGYO MODE TYPES (Feature #8) ====================
+
+export type SurgeType = 'weather' | 'demand' | 'event' | 'holiday';
+
+export interface SurgePeriod {
+  id: string;
+  name: string;
+  surge_type: SurgeType;
+  surge_type_display: string;
+  multiplier: string;
+  area_geojson: Record<string, unknown>;
+  start_time: string;
+  end_time: string;
+  is_active: boolean;
+  is_currently_active: boolean;
+  created_by: string | null;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateSurgePeriodRequest {
+  name: string;
+  surge_type: SurgeType;
+  multiplier: number;
+  area_geojson?: Record<string, unknown>;
+  start_time: string;
+  end_time: string;
+  is_active?: boolean;
+}
+
+export interface UpdateSurgePeriodRequest {
+  name?: string;
+  surge_type?: SurgeType;
+  multiplier?: number;
+  area_geojson?: Record<string, unknown>;
+  start_time?: string;
+  end_time?: string;
+  is_active?: boolean;
+}
+
+export interface SurgeApplicableResponse {
+  applicable_surges: SurgePeriod[];
+  max_multiplier: string;
+}
+
+export interface SurgePeriodSummary {
+  surge_type: string;
+  active_count: number;
+  average_multiplier: string;
+  total_affected_rides: number;
+}
+
+// ==================== RATING TYPES (Feature #9) ====================
+
+export type RatingType = 'driver' | 'passenger' | 'ride';
+
+export interface Rating {
+  id: string;
+  ride: string;
+  ride_id: string;
+  rater: string;
+  rater_name: string;
+  ratee: string;
+  ratee_name: string;
+  rating_type: RatingType;
+  rating_type_display: string;
+  score: number;
+  comment: string;
+  tags: string[];
+  created_at: string;
+}
+
+export interface CreateRatingRequest {
+  ride_id: string;
+  rating_type: RatingType;
+  rating: number;
+  comment?: string;
+}
+
+// ==================== ADMIN DASHBOARD TYPES (Feature #9) ====================
+
+export interface SystemMetrics {
+  total_users: number;
+  total_drivers: number;
+  total_passengers: number;
+  total_rides: number;
+  completed_rides: number;
+  cancelled_rides: number;
+  active_surge_periods: number;
+  total_revenue: string;
+  platform_fee_revenue: string;
+}
+
+export interface DriverPerformance {
+  driver_id: string;
+  driver_name: string;
+  total_trips: number;
+  average_rating: string;
+  total_earnings: string;
+  online_hours: string;
+  accreditation_status: string;
+}
+
+export interface PendingAccreditation {
+  id: string;
+  driver_name: string;
+  lgu_code: string | null;
+  badge_number: string;
+  submitted_at: string;
 }

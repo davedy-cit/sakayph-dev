@@ -754,6 +754,23 @@
 
 ---
 
+## Phase 44: Feature #8 & #9 E2E Browser Tests (Bagyo Mode, Surge Pricing, Ratings, History & Admin)
+
+**Commit:** pending — 2026-12-11 — "feat: Feature #8 & #9 E2E browser tests with fixes"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 328 | `frontend/e2e/feature8-surge-pricing.spec.ts` | 2026-12-11 | — | — | feat: Feature #8 E2E surge pricing browser tests | ./frontend/e2e/ | E2E tests for Bagyo Mode surge pricing: page load, create, edit, delete surge periods |
+| 329 | `frontend/e2e/feature9-ratings-history-admin.spec.ts` | 2026-12-11 | — | — | feat: Feature #9 E2E ratings, history, admin browser tests | ./frontend/e2e/ | E2E tests for bidirectional ratings, ride history, admin dashboard |
+| 330 | `frontend/src/pages/admin/SurgeManagementPage.tsx` | 2026-12-11 | — | — | fix: SurgeManagementPage showToast format and ConfirmModal loading state | ./frontend/src/pages/admin/ | Fixed showToast multi-arg calls to object format; separated deleting state from deletingId |
+| 331 | `frontend/src/pages/admin/AdminDashboardPage.tsx` | 2026-12-11 | — | — | feat: Feature #9 admin dashboard page | ./frontend/src/pages/admin/ | Admin dashboard with system metrics and surge management |
+| 332 | `frontend/src/pages/passenger/RideHistoryPage.tsx` | 2026-12-11 | — | — | feat: Feature #9 passenger ride history page | ./frontend/src/pages/passenger/ | Passenger ride history with ratings |
+| 333 | `frontend/src/components/Ride/RatingModal.tsx` | 2026-12-11 | — | — | feat: Feature #9 rating modal component | ./frontend/src/components/Ride/ | Bidirectional rating modal for drivers and passengers |
+| 334 | `frontend/src/services/analyticsApi.ts` | 2026-12-11 | — | — | feat: Feature #8/#9 analytics API service | ./frontend/src/services/ | API service for surge periods and admin analytics |
+| 335 | `backend/analytics/views.py` | 2026-12-11 | — | — | fix: SurgePeriodViewSet.get_queryset excludes soft-deleted records | ./backend/analytics/ | Changed get_queryset to filter(is_deleted=False) so deleted surge periods don't appear |
+| 336 | `PROJECT_PLAN.md` | 2026-12-11 | — | — | docs: update PROJECT_PLAN.md with Feature #8 & #9 E2E test results | ./ | Added E2E test results and error/fix entries for Features #8 and #9 |
+| 337 | `file_creation_report.md` | 2026-12-11 | — | — | docs: add Feature #8 & #9 E2E test entries to file creation report | ./ | Added Phase 44 entries for Feature #8 and #9 E2E tests |
+
 To recreate this project into a new directory and build it from scratch, create files in this order:
 
 ### Step 1: Project Foundation (2026-11-30 16:22:32)

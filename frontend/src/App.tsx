@@ -22,7 +22,10 @@ import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage'
 import { LGUOfficerDashboardPage } from './pages/driver/LGUOfficerDashboardPage';
 import { BadgeVerificationPage } from './pages/public/BadgeVerificationPage';
 import { SOSAlertPage } from './pages/safety/SOSAlertPage';
-import { PrivateRoute, DriverRoute, LGUOfficerRoute, PassengerRoute, RoleRedirect } from './components/auth/ProtectedRoute';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { SurgeManagementPage } from './pages/admin/SurgeManagementPage';
+import { RideHistoryPage } from './pages/passenger/RideHistoryPage';
+import { PrivateRoute, DriverRoute, LGUOfficerRoute, PassengerRoute, AdminRoute, RoleRedirect } from './components/auth/ProtectedRoute';
 import './index.css';
 
 // Create QueryClient
@@ -48,6 +51,7 @@ const AppRoutes: React.FC = () => {
         <Route element={<PassengerRoute />}>
           <Route path="/passenger/book" element={<RideBookingPage />} />
           <Route path="/passenger/dashboard" element={<PassengerDashboardPage />} />
+          <Route path="/passenger/history" element={<RideHistoryPage />} />
           <Route path="/passenger/rides/:rideId" element={<PassengerRideTrackingPage />} />
           <Route path="/passenger/pakyawan" element={<PakyawanPage />} />
           <Route path="/passenger/wallet" element={<PassengerWalletPage />} />
@@ -80,6 +84,12 @@ const AppRoutes: React.FC = () => {
           <Route path="/lgu/dashboard" element={<LGUOfficerDashboardPage />} />
           <Route path="/lgu/applications/:id" element={<div className="p-8 text-center">Application Detail - Coming Soon</div>} />
         </Route>
+      </Route>
+
+      {/* Admin Routes (Protected - Admin/Staff only) */}
+      <Route element={<AdminRoute />}>
+        <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+        <Route path="/admin/surge-management" element={<SurgeManagementPage />} />
       </Route>
 
       {/* Public Routes */}

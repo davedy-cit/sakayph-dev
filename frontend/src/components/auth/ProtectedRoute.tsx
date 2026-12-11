@@ -148,6 +148,24 @@ export const PassengerRoute: React.FC = () => {
   return <Outlet />;
 };
 
+export const AdminRoute: React.FC = () => {
+  const { user, isLoading, isAuthenticated, userLoaded } = useAuth();
+
+  if (isLoading || !userLoaded) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated || !user || (user.user_role !== 'admin' && !user.is_staff)) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
+};
+
 // Role-based redirect component
 export const RoleRedirect: React.FC = () => {
   const { user, isLoading, isAuthenticated, userLoaded } = useAuth();
@@ -165,6 +183,8 @@ export const RoleRedirect: React.FC = () => {
   }
 
   switch (user.user_role) {
+    case 'admin':
+      return <Navigate to="/admin/dashboard" replace />;
     case 'driver':
       return <Navigate to="/driver/dashboard" replace />;
     case 'lgu_officer':

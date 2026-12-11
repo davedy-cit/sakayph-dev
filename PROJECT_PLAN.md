@@ -154,12 +154,18 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [x] Surge period management — SurgePeriod model (`analytics/models.py`) with SurgePeriodViewSet CRUD API (`analytics/views.py`), active/applicable custom actions, admin-only writes; URLs under `api/v1/analytics/surge-periods/`
 - [~] LGU advisory integration — PAGASA weather API integration, WeatherAlert, AutoSurgeTrigger, SurgeNotification are TODOs in `analytics/models.py` — not implemented (model-only surge types include WEATHER for future integration)
 - [x] Dynamic fare multipliers — Surge dynamically applied during fare estimation (`estimate_fare`) and booking (`create`) in `PassengerBookingViewSet`; active SurgePeriod checked at pickup location, highest multiplier applied, surge FK saved on RideLeg; `FareCalculatorService.calculate_fare()` accepts surge_multiplier
+- [x] Playwright E2E tests — `frontend/e2e/feature8-surge-pricing.spec.ts` (5 tests, all passing): admin surge period CRUD (load, create, edit, delete) and passenger surge fare estimate
+- [x] Errors & fixes: `Select.Option` undefined — custom Select renders native `<select>`, replaced with `options` prop
+- [x] Errors & fixes: `showToast` called with multiple string arguments instead of single Toast object — changed all 6 calls to `showToast({ type, title, message })` format
+- [x] Errors & fixes: ConfirmModal `isLoading={deletingId !== null}` disabled confirm button immediately on modal open — separated `deleting` state from `deletingId`
+- [x] Errors & fixes: Backend soft-delete — `SurgePeriod` inherits `SoftDeleteModel`, `get_queryset` returned soft-deleted records — changed to `filter(is_deleted=False)`
 
 ### Feature #9: Ratings, History & Admin
 - [x] Bidirectional ratings — Rating model (`analytics/models.py`) with DRIVER/PASSENGER/RIDE types; RideRateSerializer accepts rating_type; `rate()` view (`PassengerRideViewSet`) handles all three types with proper permission checks; `rate_passenger()` action on `DriverRideViewSet` (driver → passenger); RatingViewSet with rate_ride, my_ratings, received_ratings actions
 - [x] Ride history — PassengerHistoryViewSet.list() returns serialized RideListSerializer data with count; URLs under `api/v1/rides/passenger/history/`
 - [x] Cancellation policies — Ride.cancel() implemented for both passenger and driver; cancellation_reason, cancellation_fee, refund_amount, cancelled_by, cancelled_at fields exist
 - [x] Admin dashboard — AdminDashboardViewSet (`analytics/views.py`) with list (system metrics), driver_performance, surge_summary, pending_accreditations actions; URLs under `api/v1/analytics/admin/dashboard/`
+- [x] Playwright E2E tests — `frontend/e2e/feature9-ratings-history-admin.spec.ts` (5 tests, all passing): ratings CRUD, ride history, admin dashboard (driver performance, pending accreditations)
 
 ---
 

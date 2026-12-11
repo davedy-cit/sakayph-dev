@@ -42,7 +42,7 @@ class SurgePeriodViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         """Filter surge periods based on query params."""
-        queryset = SurgePeriod.objects.all()
+        queryset = SurgePeriod.objects.filter(is_deleted=False)
 
         # Filter by active status
         is_active = self.request.query_params.get('is_active')
@@ -323,7 +323,7 @@ class AdminDashboardViewSet(viewsets.ViewSet):
         total_users = User.objects.count()
         total_drivers = Driver.objects.count()
         total_passengers = User.objects.filter(
-            Q(id__in=User.objects.exclude(id__in=Driver.objects.values_list('user_id', flat=True)))
+            Q(id__in=User.objects.exclude(id__in=Driver.objects.values_list('id', flat=True)))
         ).count()
         total_rides = Ride.objects.count()
         completed_rides = Ride.objects.filter(status=Ride.RideStatus.COMPLETED).count()
@@ -360,21 +360,21 @@ class AdminDashboardViewSet(viewsets.ViewSet):
     @action(detail=False, methods=['get'])
     def driver_performance(self, request):
         """Get driver performance metrics."""
-        drivers = Driver.objects.select_related('user').all()
+        drivers = Driver.objects.all()
         data = []
         for driver in drivers:
-            total_trips = Ride.objects.filter(driver=driver.user, status=Ride.RideStatus.COMPLETED).count()
+            total_trips = Ride.objects.filter(driver=driver.id, status=Ride.RideStatus.COMPLETED).count()
             avg_rating = Rating.objects.filter(
-                ratee=driver.user, rating_type=Rating.RatingType.DRIVER
+                ratee=driver.id, rating_type=Rating.RatingType.DRIVER
             ).aggregate(avg=Avg('score'))['avg']
             total_earnings = (
-                Ride.objects.filter(driver=driver.user, status=Ride.RideStatus.COMPLETED)
+                Ride.objects.filter(driver=driver.id, status=Ride.RideStatus.COMPLETED)
                 .aggregate(total=Sum('final_fare'))['total'] or Decimal('0.00')
             )
 
             data.append(DriverPerformanceSerializer({
-                'driver_id': driver.user.id,
-                'driver_name': driver.user.full_name,
+                'driver_id': driver.pk,
+                'driver_name': driver.id.full_name,
                 'total_trips': total_trips,
                 'average_rating': round(avg_rating, 2) if avg_rating else Decimal('0.00'),
                 'total_earnings': total_earnings,
