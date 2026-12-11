@@ -170,7 +170,7 @@ export const AdminRoute: React.FC = () => {
 export const RoleRedirect: React.FC = () => {
   const { user, isLoading, isAuthenticated, userLoaded } = useAuth();
 
-  if (isLoading || !userLoaded || !isAuthenticated) {
+  if (isLoading || !userLoaded) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <Spinner size="lg" />
@@ -178,7 +178,7 @@ export const RoleRedirect: React.FC = () => {
     );
   }
 
-  if (!user) {
+  if (!user || !isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
