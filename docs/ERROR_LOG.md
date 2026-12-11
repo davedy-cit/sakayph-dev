@@ -1634,3 +1634,31 @@ if (!user || !isAuthenticated) {
 **Files**: `frontend/src/pages/driver/DriverEarningsPayoutsPage.tsx` (new), `frontend/src/pages/driver/DriverWalletPage.tsx` (rewritten), `frontend/src/App.tsx`, `backend/payments/views.py`
 
 **Test Results**: TypeScript compiles cleanly (0 errors). Django `python manage.py check` passes.
+
+---
+
+### 82. Map Route Calculation API Returning 404 → Straight Lines Instead of Road-Following Routes
+
+**Error**: Pickup → dropoff polylines on passenger and driver tracking maps rendered as straight lines instead of following actual roads.
+
+**Root Cause**: `frontend/src/services/maps.ts` used `MAPS_API_BASE = '/api/v1/core'`, but the `api` axios instance already has `baseURL: '/api/v1'`. Every map API call (calculate-route, geocode, etc.) was sent to `/api/v1/api/v1/core/...` → 404 → frontend fell back to a straight line `[pickup, dropoff]`.
+
+**Fix**: Changed `MAPS_API_BASE` from `/api/v1/core` to `/core` so axios correctly resolves to `/api/v1/core/calculate-route/` etc. The OSRM-backed backend endpoint returns road-following polyline geometry which is decoded via `decodePolyline()` and rendered as a `Polyline` on the map.
+
+**Files**: `frontend/src/services/maps.ts`
+
+**Test Results**: TypeScript compiles cleanly (0 errors).
+
+---
+
+### 83. WebSocket Connections Failing on Vite Dev Server (Port 5173)
+
+**Error**: WebSocket connections to `ws://localhost:5173/ws/ride/{rideId}/` failed with "WebSocket is closed before the connection is established." Real-time driver location updates not working.
+
+**Root Cause**: `frontend/vite.config.ts` only proxied `/api` to `http://localhost:8000` but not `/ws/`. WebSocket traffic to the Vite dev server had no route to Django's WebSocket endpoint on port 8000.
+
+**Fix**: Added `/ws` proxy with `ws: true` to `frontend/vite.config.ts` so WebSocket connections are forwarded to `http://localhost:8000`.
+
+**Files**: `frontend/vite.config.ts`
+
+**Note**: Vite config changes require restarting the frontend dev server (`npm run dev`) to take effect.

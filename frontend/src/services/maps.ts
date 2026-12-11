@@ -5,7 +5,7 @@ import api from './api';
 import type { LatLng, GeocodeResult, ReverseGeocodeResult, PlacePrediction, RouteResponse, DistanceMatrixResponse, SnappedPoint, MapTilesConfig, MapsHealth } from '../types';
 
 // API Base URL
-const MAPS_API_BASE = '/api/v1/core';
+const MAPS_API_BASE = '/core';
 
 // =============================================================================
 // MAP SERVICE CLASS

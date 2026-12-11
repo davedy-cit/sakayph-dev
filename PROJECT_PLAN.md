@@ -110,6 +110,7 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [x] Fare estimation
 - [x] Driver matching algorithm
 - [x] Booking confirmation
+- [x] Road-following map routes: pickup→dropoff polylines now use OSRM-calculated driving geometry instead of straight lines; Vite proxies WebSocket (`/ws`) to Django on port 8000 for real-time tracking; fixed double `/api/v1` prefix in `maps.ts` that caused all map API calls to return 404
 
 ### Feature #4: Trip Execution & Tracking
 - [x] Trip start/end

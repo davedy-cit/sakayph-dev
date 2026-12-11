@@ -807,6 +807,20 @@
 | 354 | `frontend/src/App.tsx` | 2026-12-11 | — | — | refactor: update /driver/wallet and /driver/earnings routes | ./frontend/src/ | /driver/wallet → new DriverWalletPage (balance+topup); /driver/earnings → DriverEarningsPayoutsPage (full earnings & payouts); added ComingSoonPage for 5 remaining placeholders |
 | 355 | `backend/payments/views.py` | 2026-12-11 | — | — | fix: filter wallet balance by wallet_type=DRIVER | ./backend/payments/ | WalletViewSet.balance now filters by wallet_type=Wallet.WalletType.DRIVER to return correct driver wallet; prevents 500 errors from MultipleObjectsReturned |
 
+---
+
+## Phase 47: Driver/Passenger Map Route Fix (road-following polylines)
+
+**Commit:** pending — 2026-12-11 — "fix: map routes now use OSRM road-following geometry; add Vite /ws proxy; fix double /api/v1 prefix in maps.ts"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 356 | `frontend/src/pages/passenger/PassengerRideTrackingPage.tsx` | 2026-12-11 | — | — | fix: calculate road-following route for passenger tracking map | ./frontend/src/pages/passenger/ | Replaced straight-line polyline [pickup, dropoff] with OSRM-calculated driving route; graceful straight-line fallback on API error |
+| 357 | `frontend/src/pages/driver/DriverRideTrackingPage.tsx` | 2026-12-11 | — | — | fix: calculate road-following route for driver tracking map | ./frontend/src/pages/driver/ | Replaced straight-line polyline [pickup, dropoff] with OSRM-calculated driving route; graceful straight-line fallback on API error |
+| 358 | `frontend/src/pages/passenger/RideBookingPage.tsx` | 2026-12-11 | — | — | fix: add route polyline to booking map | ./frontend/src/pages/passenger/ | Calculates road-following route between pickup/dropoff; displays polyline on both map instances during booking and after ride confirmation |
+| 359 | `frontend/src/services/maps.ts` | 2026-12-11 | — | — | fix: double /api/v1 prefix causing map API 404s | ./frontend/src/services/ | Changed MAPS_API_BASE from /api/v1/core to /core to match axios baseURL /api/v1; all map API calls now resolve correctly |
+| 360 | `frontend/vite.config.ts` | 2026-12-11 | — | — | fix: add /ws proxy for WebSocket connections | ./frontend/ | Added /ws proxy with ws: true to forward WebSocket connections to Django on port 8000; real-time driver location now works |
+
 To recreate this project into a new directory and build it from scratch, create files in this order:
 
 ### Step 1: Project Foundation (2026-11-30 16:22:32)

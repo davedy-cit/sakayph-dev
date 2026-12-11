@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { Ride, LatLng } from '../../types';
 import { rideApi } from '../../services/rideApi';
+import { mapsService, decodePolyline } from '../../services/maps';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
@@ -48,9 +49,35 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
     if (!ride?.dropoff_location) return null;
     return [ride.dropoff_location.latitude, ride.dropoff_location.longitude];
   }, [ride]);
-  const mapRoutePolyline = useMemo<LatLng[] | null>(() => {
-    if (!mapPassengerPosition || !mapDropoffPosition) return null;
-    return [mapPassengerPosition, mapDropoffPosition];
+  const [mapRoutePolyline, setMapRoutePolyline] = useState<LatLng[] | null>(null);
+
+  // Calculate road-following route when pickup/dropoff are available
+  useEffect(() => {
+    let cancelled = false;
+    const fetchRoute = async () => {
+      if (!mapPassengerPosition || !mapDropoffPosition) {
+        setMapRoutePolyline(null);
+        return;
+      }
+      try {
+        const route = await mapsService.calculateRoute(
+          mapPassengerPosition,
+          mapDropoffPosition,
+          'driving'
+        );
+        if (!cancelled && route.polyline) {
+          setMapRoutePolyline(decodePolyline(route.polyline));
+        } else if (!cancelled) {
+          setMapRoutePolyline([mapPassengerPosition, mapDropoffPosition]);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMapRoutePolyline([mapPassengerPosition, mapDropoffPosition]);
+        }
+      }
+    };
+    fetchRoute();
+    return () => { cancelled = true; };
   }, [mapPassengerPosition, mapDropoffPosition]);
 
   // Load ride details
