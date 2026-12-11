@@ -93,10 +93,10 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 ## Feature Breakdown & Implementation Order
 
 ### Feature #1: Core Infrastructure & Authentication
-- [ ] Django project setup with MySQL
-- [ ] User model (custom) with Passenger/Driver subtypes
-- [ ] JWT authentication (register, login, OTP verification)
-- [ ] Basic API structure & permissions
+- [x] Django project setup with MySQL
+- [x] User model (custom) with Passenger/Driver subtypes
+- [x] JWT authentication (register, login, OTP verification)
+- [x] Basic API structure & permissions
 
 ### Feature #2: Driver Onboarding & Accreditation
 - [x] Driver registration flow
@@ -105,17 +105,17 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [x] Badge display (verified: badge shows driver name, LGU info, verification URL)
 
 ### Feature #3: Ride Booking & Matching
-- [ ] Location/geocoding (OpenStreetMap/Nominatim primary; Google Maps optional for future scale-up)
-- [ ] Ride mode selection
-- [ ] Fare estimation
-- [ ] Driver matching algorithm
-- [ ] Booking confirmation
+- [x] Location/geocoding (OpenStreetMap/Nominatim primary; Google Maps optional for future scale-up)
+- [x] Ride mode selection
+- [x] Fare estimation
+- [x] Driver matching algorithm
+- [x] Booking confirmation
 
 ### Feature #4: Trip Execution & Tracking
-- [ ] Trip start/end
-- [ ] Real-time location tracking (WebSocket)
-- [ ] Isang Biyahe (multi-leg) support
-- [ ] SOS Bantay emergency alerts
+- [x] Trip start/end
+- [x] Real-time location tracking (WebSocket)
+- [x] Isang Biyahe (multi-leg) support
+- [x] SOS Bantay emergency alerts
 
 ### Feature #5: Pakyawan Share-Ride
 - [ ] Group matching algorithm
@@ -128,10 +128,10 @@ The complete EER diagram is in `uml/er-diagram/eer_development.puml`. Key entiti
 - [x] PakyawanPage pre-fills ride_id from query params
 
 ### Feature #6: Payment & Wallet
-- [ ] Digital wallet (GCash/Maya integration)
-- [ ] Cash payment handling
-- [ ] Receipt generation
-- [ ] Driver payout system
+- [x] Digital wallet (GCash/Maya integration)
+- [x] Cash payment handling
+- [x] Receipt generation
+- [x] Driver payout system
 
 ### Feature #7: Passenger Dashboard
 - [x] Centralized passenger dashboard (`frontend/src/pages/passenger/PassengerDashboardPage.tsx`)
