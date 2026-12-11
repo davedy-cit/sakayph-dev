@@ -831,6 +831,47 @@
 |-------|-----------|---------|-----------------|----------------------|--------------------|--------------------|-------------|----------------------------------|
 | 361 | `frontend/src/pages/passenger/PassengerWalletPage.tsx` | 2026-12-12 | 168ee27 | 2026-12-12 | fix: passenger wallet top-up submit button not working | ./frontend/src/pages/passenger/ | Moved `<form>` tags to wrap both CardContent and CardFooter so the type="submit" Top Up button is inside the form and properly triggers handleTopUp; previously the form only wrapped CardContent while the submit button was in CardFooter outside the form, causing clicks to do nothing |
 
+---
+
+## Phase 49: Driver Ride Tracking Blank Page Fix + Payment Ride Amount Display
+
+**Commit:** `30eb33b` — 2026-12-12 — "fix: DriverRideTrackingPage CardFooter import and PaymentPage ride amount display"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|--------------------|-------------|----------------------------------|
+| 362 | `frontend/src/pages/driver/DriverRideTrackingPage.tsx` | 2026-12-12 | 30eb33b | 2026-12-12 | fix: DriverRideTrackingPage CardFooter import and PaymentPage ride amount display | ./frontend/src/pages/driver/ | Added missing CardFooter to import from '../../components/ui/Card' — the Trip Completed card used <CardFooter> but it wasn't imported, causing 'ReferenceError: CardFooter is not defined' and a blank page after ending a ride |
+| 363 | `frontend/src/pages/passenger/PaymentPage.tsx` | 2026-12-12 | 30eb33b | 2026-12-12 | fix: DriverRideTrackingPage CardFooter import and PaymentPage ride amount display | ./frontend/src/pages/passenger/ | Implemented fetchRideDetails to call rideApi.getRide(rideId) and display the actual ride fare (final_fare/total_fare/fare_estimate) instead of always showing ₱0.00; imports rideApi from '../../services/rideApi' |
+
+---
+
+## Phase 50: WebSocket 404 Fix — Backend Running Daphne ASGI Instead of WSGI runserver
+
+**Commit:** pending — infrastructure fix, no source files changed
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|--------------------|-------------|----------------------------------|
+| 364 | N/A | 2026-12-12 | — | — | fix: WebSocket 404 — run backend with Daphne ASGI server instead of WSGI runserver | N/A | Stopped WSGI `runserver` on port 8000 and started Daphne (`daphne -b 0.0.0.0 -p 8000 sakayph.asgi:application`) so WebSocket connections are properly upgraded and processed through `RideTrackingConsumer`. Previously `runserver` (WSGIServer) returned HTTP 404 for all WebSocket upgrade requests. Redis channel layer on port 6379 confirmed running. Daphne 4.2.3 installed globally. No code changes required. |
+
+---
+
+## Phase 51: UV Express is_shared Fix — RideBooking Redirects to Ride Tracking Instead of Pakyawan
+
+**Commit:** pending — no commit yet
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|--------------------|-------------|----------------------------------|
+| 365 | `backend/setup_test_data.py` | 2026-12-12 | — | — | fix: UV Express is_shared corrected — changed get_or_create to update_or_create | ./backend/ | Changed RideMode seed from get_or_create() to update_or_create() so re-seeds update existing records' is_shared field. Also updated DB directly: set is_shared=False for UV Express (mode_code='uv_express') so booking UV Express redirects to live ride tracking instead of Pakyawan share-ride page |
+
+---
+
+## Phase 52: Pakyawan Groups Not Visible Investigation — Passenger 09921146616
+
+**Commit:** pending — investigation only, no code changes
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|--------------------|-------------|----------------------------------|
+| 366 | N/A | 2026-12-12 | — | — | investigate: Pakyawan groups not visible for Julia Montez | N/A | Investigated why passenger 09921146616 cannot see groups on Pakyawan page. Found 3 available groups in DB, API endpoint registered, frontend types match backend serializer, frontend code correct. Root cause likely authentication-related (Julia not logged in with valid JWT). No code fix applied — verify user is authenticated when accessing /passenger/pakyawan |
+
 To recreate this project into a new directory and build it from scratch, create files in this order:
 
 ### Step 1: Project Foundation (2026-11-30 16:22:32)

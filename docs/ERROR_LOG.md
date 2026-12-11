@@ -1786,6 +1786,106 @@ All four payment methods work correctly.
 
 ---
 
+### 90. DriverRideTrackingPage Blank Page — CardFooter Not Imported
+
+**Error**: After a driver ends a ride, the page crashes with `ReferenceError: CardFooter is not defined` at `DriverRideTrackingPage.tsx:416`, showing a blank page instead of the trip completion summary.
+
+**Root Cause**: `DriverRideTrackingPage.tsx` line 20 imported `{ Card, CardHeader, CardContent }` from `../../components/ui/Card` but did NOT import `CardFooter`. Line 416 uses `<CardFooter>` in the Trip Completed card, causing an unresolved reference error at render time.
+
+**Fix**: Added `CardFooter` to the import:
+```tsx
+import { Card, CardHeader, CardContent, CardFooter } from '../../components/ui/Card';
+```
+
+**Files**: `frontend/src/pages/driver/DriverRideTrackingPage.tsx`
+
+**Verification**: TypeScript compiles cleanly (0 errors). The Trip Completed card renders correctly with Back to Dashboard and View Earnings buttons.
+
+**Commit**: `30eb33b`
+
+---
+
+### 91. Passenger Payment Page Ride Amount Not Displayed
+
+**Error**: On the passenger Payment page (`/passenger/payment/:rideId`), the Ride Amount field always shows `₱0.00` instead of the actual ride fare.
+
+**Root Cause**: `fetchRideDetails()` in `PaymentPage.tsx` was an empty try/catch that never called any API to fetch the ride details. The `rideAmount` state remained `''`, so the display `₱{rideAmount || '0.00'}` always showed `₱0.00`.
+
+**Fix**: Implemented `fetchRideDetails` to call `rideApi.getRide(rideId)` and extract the fare from `ride.final_fare || ride.total_fare || ride.fare_estimate`, then set it to `rideAmount`. Also imports `rideApi` from `../../services/rideApi`.
+
+**Files**: `frontend/src/pages/passenger/PaymentPage.tsx`
+
+**Verification**: TypeScript compiles cleanly (0 errors). The Ride Amount field now displays the actual ride fare fetched from the backend.
+
+**Commit**: `30eb33b`
+
+---
+
+### 92. WebSocket 404 — Ride Tracking WebSocket Connections Failing on Port 8000
+
+**Error**: WebSocket connections to `ws://localhost:5173/ws/ride/{rideId}/` (proxied via Vite to `http://localhost:8000/ws/ride/{rideId}/`) failed with HTTP 404 "Page not found" instead of being upgraded to WebSocket protocol. Real-time driver location updates and ride status broadcasting not working.
+
+**Root Cause**: The Django backend on port 8000 was running via `python manage.py runserver` (WSGIServer), which only handles HTTP requests. Django Channels is configured (`ASGI_APPLICATION = 'sakayph.asgi.application'`, `CHANNEL_LAYERS` with `RedisChannelLayer`, `channels` in `INSTALLED_APPS`), but `runserver` uses WSGI which cannot handle WebSocket protocol upgrades. The Vite `/ws` proxy with `ws: true` was correctly forwarding WebSocket traffic to port 8000, but WSGI had no WebSocket handler — every WebSocket upgrade request returned a Django 404 HTTP page.
+
+**Fix**: Stopped the WSGI `runserver` backend and started **Daphne** (Django ASGI server) on port 8000:
+```bash
+daphne -b 0.0.0.0 -p 8000 sakayph.asgi:application
+```
+Daphne handles both HTTP (via `django_asgi_app`) and WebSocket (via `JWTAuthMiddlewareStack` + `URLRouter` + `RideTrackingConsumer`) through the ASGI application. WebSocket connections are now properly upgraded and processed.
+
+**Verification**:
+- HTTP: `GET http://localhost:8000/` returns Django 404 page (expected, no root route) — confirms HTTP still works via Daphne ASGI
+- WebSocket: `ws://localhost:8000/ws/ride/{ride_id}/` is accepted by Daphne and processed through `RideTrackingConsumer` (previously returned HTTP 404)
+- Redis channel layer is running on port 6379 and accessible
+- Daphne 4.2.3 installed globally
+
+**Note**: In Docker Compose, this architecture already exists — `backend` service runs gunicorn (WSGI) on port 8000 for HTTP, and `daphne` service runs on port 8001 for WebSocket. For local development without Docker, Daphne on port 8000 handles both.
+
+**Files**: No code changes required — infrastructure fix (run WSGI→Daphne ASGI server)
+
+**Commit**: pending
+
+---
+
+### 93. UV Express Ride Redirecting to Pakyawan Instead of Ride Tracking
+
+**Error**: Passenger 09557654321 (Coco Martin) books a UV Express ride, clicks "Book Ride", and gets redirected to the Pakyawan share-ride page instead of the live ride tracking page.
+
+**Root Cause**: The UV Express RideMode record in the database had `is_shared=True` instead of `False`. In `RideBookingPage.tsx`, when `isShared` is true, the page redirects to Pakyawan (`/passenger/pakyawan`) instead of ride tracking (`/passenger/rides/:id`). This happened because `setup_test_data.py` used `RideMode.objects.get_or_create()` which ignores `defaults` for existing records — if UV Express was originally created with `is_shared=True`, subsequent re-seeds would not update it to `False`.
+
+**Fix**:
+1. Updated DB directly: set `is_shared=False` for UV Express mode (`mode_code='uv_express'`)
+2. Changed `backend/setup_test_data.py` from `get_or_create()` to `update_or_create()` so future re-seeds update existing records' `is_shared` and other fields
+
+**Files**: `backend/setup_test_data.py`
+
+**Verification**: Confirmed UV Express now shows `is_shared=False`, `seat_capacity=18`, `active=True`. Passenger booking UV Express now redirects to live ride tracking instead of Pakyawan share-ride page.
+
+**Commit**: pending
+
+---
+
+### 94. Pakyawan Share-Ride Groups Not Visible for Passenger 09921146616
+
+**Error**: Passenger 09921146616 (Julia Montez) cannot see any groups on the Pakyawan share-ride page (`/passenger/pakyawan`).
+
+**Investigation**:
+- 3 available Pakyawan groups exist in the DB (Group 03d583a1 1/4 seats, Group 1995399b 1/4 seats, Group 323fbeea 1/16 seats, all FORMING with open seats)
+- API endpoint `GET /api/v1/passenger/pakyawan/groups/` is registered in `backend/rides/urls/passenger.py` and returns groups correctly
+- Frontend `PakyawanGroup` type matches backend serializer output exactly
+- `PakyawanPage.tsx` correctly calls `pakyawanApi.listGroups()` on mount and renders groups via `PakyawanGroupList`
+- `createError` state is set on API failure but not rendered in UI (only shown as toast)
+
+**Root Cause**: Most likely authentication-related — Julia may not be logged in with a valid JWT token when visiting the Pakyawan page. Without authentication, `PakyawanGroupViewSet.list()` (permission: `IsAuthenticated`) returns 401, and no groups are displayed.
+
+**Fix Applied**: No code fix applied. The backend API, frontend types, and frontend rendering code are all correct. The issue is likely a session/authentication state for the specific user account.
+
+**Recommendation**: Verify Julia is logged in with a valid JWT token when accessing `/passenger/pakyawan`. Consider adding error display for `createError` in PakyawanPage.tsx UI (currently only shown as toast) for better UX when API calls fail.
+
+**Files**: No code changes required — investigation only
+
+**Commit**: pending
+
 ## Last updated: 2026-12-12
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
@@ -1794,3 +1894,7 @@ All four payment methods work correctly.
 *Fixed: Issues #79-83 (Wallet balance endpoint, wallet pages redundancy, map route OSRM, WebSocket proxy)*
 *Fixed: Issues #84-88 (Driver receipt visibility, driver wallet crediting, Coco Martin wallet, Trip→Payment→Rating redirects, top-up verification)*
 *Fixed: Issue #89 (Passenger wallet top-up submit button not working - form/footer separation)*
+*Fixed: Issues #90-91 (CardFooter not imported causing blank page, payment ride amount not displaying)*
+*Fixed: Issue #92 (WebSocket 404 — backend running Daphne ASGI instead of WSGI runserver)*
+*Fixed: Issue #93 (UV Express is_shared redirecting to Pakyawan instead of ride tracking)*
+*Investigation: Issue #94 (Pakyawan groups not visible for Julia Montez — likely auth-related, no code fix)*

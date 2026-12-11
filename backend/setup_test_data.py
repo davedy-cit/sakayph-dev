@@ -89,7 +89,7 @@ def create_test_data():
     ]
 
     for mode_code, mode_name, base_fare, per_km_rate, seat_capacity, is_shared, booking_fee, display_order in modes:
-        mode, created = RideMode.objects.get_or_create(
+        mode, created = RideMode.objects.update_or_create(
             mode_code=mode_code,
             defaults={
                 'mode_name': mode_name,
