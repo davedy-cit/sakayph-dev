@@ -169,7 +169,33 @@ class AccreditationService(BaseService, IAccreditationService):
             return self.handle_error(e, 'review_application')
 
     def _approve_application(self, accreditation: DriverAccreditation, officer: User, notes: str) -> dict:
-        """Approve accreditation application."""
+        """Approve accreditation application.
+
+        If the driver's primary vehicle is a public utility vehicle mode,
+        an active franchise is required before approval.
+        """
+        # Franchise requirement check for public vehicle modes
+        public_modes = {'tricycle', 'jeepney', 'uv_express', 'habal_habal', 'etrike'}
+        primary_vehicle = Vehicle.objects.filter(
+            driver=accreditation.driver, is_primary=True
+        ).first()
+
+        if primary_vehicle and primary_vehicle.vehicle_type in public_modes:
+            has_active_franchise = Franchise.objects.filter(
+                vehicle=primary_vehicle,
+                status=Franchise.FranchiseStatus.ACTIVE,
+                expires_at__gte=timezone.now().date(),
+            ).exists()
+            if not has_active_franchise:
+                return self.handle_error(
+                    ValueError(
+                        f'Cannot accredit driver for public vehicle type "{primary_vehicle.vehicle_type}" '
+                        f'without an active franchise. Please register a franchise for vehicle '
+                        f'{primary_vehicle.plate_number} first.'
+                    ),
+                    '_approve_application'
+                )
+
         # Generate badge number
         badge_number = accreditation.generate_badge_number()
 
@@ -489,7 +515,11 @@ class VehicleService(BaseService):
     """Service for vehicle management."""
 
     def register_vehicle(self, driver_id: str, vehicle_data: dict) -> dict:
-        """Register a new vehicle for driver."""
+        """Register a new vehicle for driver.
+
+        Public utility vehicle modes (tricycle, jeepney, uv_express, habal_habal, etrike)
+        require a franchise. Private modes (car) do not.
+        """
         try:
             driver = User.objects.get(id=driver_id, user_role=User.UserRole.DRIVER)
 
@@ -497,6 +527,23 @@ class VehicleService(BaseService):
             plate_number = vehicle_data.get('plate_number', '').upper().replace(' ', '')
             if Vehicle.objects.filter(plate_number=plate_number).exists():
                 return self.handle_error(ValueError('Plate number already registered'), 'register_vehicle')
+
+            vehicle_type = vehicle_data.get('vehicle_type', '')
+            public_modes = {'tricycle', 'jeepney', 'uv_express', 'habal_habal', 'etrike'}
+
+            # For public modes, franchise is mandatory
+            if vehicle_type in public_modes:
+                required_franchise_fields = ['franchise_number', 'lgu_unit', 'issued_at', 'expires_at', 'route_covered']
+                missing = [f for f in required_franchise_fields if not vehicle_data.get(f)]
+                if missing:
+                    return self.handle_error(
+                        ValueError(f'Franchise required for public vehicle type "{vehicle_type}". Missing: {", ".join(missing)}'),
+                        'register_vehicle'
+                    )
+                try:
+                    lgu_unit = LGUUnit.objects.get(id=vehicle_data['lgu_unit'], is_active=True)
+                except LGUUnit.DoesNotExist:
+                    return self.handle_error(ValueError('Invalid or inactive LGU unit for franchise'), 'register_vehicle')
 
             # Create vehicle
             is_first = not Vehicle.objects.filter(driver=driver).exists()
@@ -523,15 +570,35 @@ class VehicleService(BaseService):
                     setattr(vehicle, field, vehicle_data[field])
             vehicle.save()
 
+            # Create franchise record for public modes
+            if vehicle_type in public_modes:
+                Franchise.objects.create(
+                    vehicle=vehicle,
+                    lgu_unit=lgu_unit,
+                    franchise_number=vehicle_data['franchise_number'],
+                    issued_at=vehicle_data['issued_at'],
+                    expires_at=vehicle_data['expires_at'],
+                    route_covered=vehicle_data.get('route_covered', ''),
+                    status=Franchise.FranchiseStatus.ACTIVE,
+                )
+                if 'franchise_image' in vehicle_data and vehicle_data['franchise_image']:
+                    franchise = vehicle.franchises.first()
+                    if franchise:
+                        franchise.franchise_image = vehicle_data['franchise_image']
+                        franchise.save()
+
             self.log_action('register_vehicle', driver_id, {
                 'vehicle_id': str(vehicle.id),
-                'plate_number': plate_number
+                'plate_number': plate_number,
+                'vehicle_type': vehicle_type,
+                'category': 'public' if vehicle_type in public_modes else 'private',
             })
 
             return {
                 'success': True,
                 'message': 'Vehicle registered successfully',
-                'vehicle_id': str(vehicle.id)
+                'vehicle_id': str(vehicle.id),
+                'franchise_required': vehicle_type in public_modes,
             }
 
         except User.DoesNotExist:

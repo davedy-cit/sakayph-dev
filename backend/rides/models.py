@@ -51,6 +51,13 @@ class RideMode(models.Model):
     per_km_rate = models.DecimalField(_('per km rate'), max_digits=8, decimal_places=2)
     seat_capacity = models.PositiveSmallIntegerField(_('seat capacity'))
     is_shared = models.BooleanField(_('is shared'), default=False)
+    category = models.CharField(
+        _('category'),
+        max_length=10,
+        choices=[('public', 'Public'), ('private', 'Private')],
+        default='private',
+        help_text=_('Public = PUV/franchise required; Private = ride-hailing, no franchise required'),
+    )
     booking_fee = models.DecimalField(_('booking fee'), max_digits=8, decimal_places=2, default=0)
     is_active = models.BooleanField(_('is active'), default=True)
     display_order = models.PositiveSmallIntegerField(_('display order'), default=0)

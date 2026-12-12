@@ -125,6 +125,10 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
           loadRide();
         }
 
+        if (data.type === 'driver_location') {
+          setMapDriverPosition([data.lat, data.lng]);
+        }
+
         if (data.type === 'sos_triggered') {
           console.warn(`[DriverRideTrackingPage] SOS alert received: ${data.alert_id}`);
         }
@@ -146,6 +150,25 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
       ws.close();
     };
   }, [loadRide, rideId]);
+
+  // Poll for status updates as fallback when WebSocket is unavailable
+  // Only re-renders when status actually changes to avoid defeating animations (e.g. driver marker)
+  useEffect(() => {
+    if (!ride || ride.status === 'completed' || ride.status === 'cancelled') return;
+
+    const interval = setInterval(async () => {
+      try {
+        const response = await rideApi.getRideRequest(rideId);
+        if (response.request.status !== ride.status) {
+          setRide(response.request);
+        }
+      } catch {
+        // Silently fail on polling errors to avoid noisy toasts
+      }
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [ride, rideId]);
 
   const handleStartRide = async () => {
     if (!rideId) return;
@@ -258,6 +281,8 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
                 dropoffPosition={mapDropoffPosition}
                 routePolyline={mapRoutePolyline}
                 height="400px"
+                rideStatus={ride.status}
+                etaMinutes={eta}
               />
             </CardContent>
           </Card>

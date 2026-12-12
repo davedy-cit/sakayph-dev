@@ -56,8 +56,8 @@ export const RideModeSelector: React.FC<RideModeSelectorProps> = ({
     );
   }
 
-  const privateModes = modes.filter((m) => !m.is_shared);
-  const sharedModes = modes.filter((m) => m.is_shared);
+  const publicModes = modes.filter((m) => m.category === 'public');
+  const privateModes = modes.filter((m) => m.category === 'private');
 
   const renderModeGroup = (title: string, modesList: RideMode[], icon: React.ComponentType<{ className?: string }>) => {
     if (modesList.length === 0) return null;
@@ -68,7 +68,7 @@ export const RideModeSelector: React.FC<RideModeSelectorProps> = ({
           <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{title}</span>
           <div className="w-px h-4 bg-gray-300" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
           {modesList.map((mode) => {
             const Icon = modeIcons[mode.mode_code] || Car;
             const isSelected = selectedMode?.mode_code === mode.mode_code;
@@ -78,29 +78,29 @@ export const RideModeSelector: React.FC<RideModeSelectorProps> = ({
               <Card
                 key={mode.mode_code}
                 hover
-                padding="md"
-                className={`cursor-pointer transition-all duration-200 ${isSelected ? 'border-2 border-sakay-green bg-sakay-green/5' : 'border-gray-100'}`}
+                padding="sm"
+                className={`cursor-pointer transition-all duration-200 max-w-full ${isSelected ? 'border-2 border-sakay-green bg-sakay-green/5' : 'border-gray-100'}`}
                 onClick={() => handleSelect(mode)}
               >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-xl ${colorClass} flex items-center justify-center flex-shrink-0`}>
-                      <Icon className="w-5 h-5 text-white" />
+                <div className="flex items-start justify-between gap-3 sm:gap-4 min-w-0">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <div className={`w-8 h-8 rounded-xl ${colorClass} flex items-center justify-center flex-shrink-0`}>
+                      <Icon className="w-4 h-4 text-white" />
                     </div>
-                    <div>
-                      <h3 className="font-semibold text-gray-900">{mode.mode_name}</h3>
-                      <p className="text-xs text-gray-500">
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold text-gray-900 truncate max-w-full">{mode.mode_name}</h3>
+                      <p className="text-xs text-gray-500 truncate max-w-full">
                         {mode.seat_capacity} seat{mode.seat_capacity !== 1 ? 's' : ''} • {mode.is_shared ? 'Shared' : 'Private'}
                       </p>
                     </div>
                   </div>
-                  <div className="text-right flex-shrink-0">
-                    <span className="block font-bold text-gray-900">₱{parseFloat(mode.base_fare).toFixed(2)}</span>
-                    <span className="text-xs text-gray-500">base fare</span>
-                    <span className="block text-xs text-gray-500 mt-1">
+                  <div className="text-right min-w-0">
+                    <span className="block font-bold text-gray-900 truncate max-w-full">₱{parseFloat(mode.base_fare).toFixed(2)}</span>
+                    <span className="text-xs text-gray-500 truncate max-w-full">base fare</span>
+                    <span className="block text-xs text-gray-500 mt-1 truncate max-w-full">
                       ₱{parseFloat(mode.per_km_rate).toFixed(2)} / km
                     </span>
-                    <span className="block text-xs text-gray-500 mt-0.5">
+                    <span className="block text-xs text-gray-500 mt-0.5 truncate max-w-full">
                       ₱{parseFloat(mode.booking_fee).toFixed(2)} booking fee
                     </span>
                   </div>
@@ -121,8 +121,8 @@ export const RideModeSelector: React.FC<RideModeSelectorProps> = ({
 
   return (
     <div className={`${className} space-y-6`}>
+      {renderModeGroup('Public Modes (PUV)', publicModes, User)}
       {renderModeGroup('Private Modes', privateModes, Car)}
-      {renderModeGroup('Shared Modes', sharedModes, User)}
     </div>
   );
 };

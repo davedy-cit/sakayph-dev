@@ -28,6 +28,7 @@ class RideModeSerializer(serializers.ModelSerializer):
             'per_km_rate',
             'seat_capacity',
             'is_shared',
+            'category',
             'booking_fee',
             'is_active',
             'display_order',

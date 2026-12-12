@@ -520,6 +520,7 @@ export interface RideMode {
   per_km_rate: string;
   seat_capacity: number;
   is_shared: boolean;
+  category: 'public' | 'private';
   booking_fee: string;
   is_active: boolean;
   display_order: number;

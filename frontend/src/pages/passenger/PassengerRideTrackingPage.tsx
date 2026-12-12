@@ -137,6 +137,10 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
           }
         }
 
+        if (data.type === 'driver_location') {
+          setMapDriverPosition([data.lat, data.lng]);
+        }
+
         if (data.type === 'sos_triggered') {
           console.warn(`[PassengerRideTrackingPage] SOS alert received: ${data.alert_id}`);
           showToast({ type: 'error', title: 'Emergency Alert', message: 'The driver has triggered an SOS alert.' });
@@ -159,6 +163,25 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
       ws.close();
     };
   }, [loadRide, rideId, showToast, fromPayment]);
+
+  // Poll for status updates as fallback when WebSocket is unavailable
+  // Only re-renders when status actually changes to avoid defeating animations (e.g. driver marker)
+  useEffect(() => {
+    if (!ride || ride.status === 'completed' || ride.status === 'cancelled') return;
+
+    const interval = setInterval(async () => {
+      try {
+        const response = await rideApi.getRide(rideId);
+        if (response.ride.status !== ride.status) {
+          setRide(response.ride);
+        }
+      } catch {
+        // Silently fail on polling errors to avoid noisy toasts
+      }
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, [ride, rideId]);
 
   // Redirect to payment when the ride is already completed (e.g. page refresh after trip end)
   useEffect(() => {
@@ -268,6 +291,8 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
                 dropoffPosition={mapDropoffPosition}
                 routePolyline={mapRoutePolyline}
                 height="400px"
+                rideStatus={ride.status}
+                etaMinutes={eta}
               />
             </CardContent>
           </Card>

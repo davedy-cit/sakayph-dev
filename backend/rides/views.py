@@ -315,6 +315,7 @@ class PassengerBookingViewSet(viewsets.GenericViewSet):
                 'per_km_rate': str(m.per_km_rate),
                 'seat_capacity': m.seat_capacity,
                 'is_shared': m.is_shared,
+                'category': m.category,
                 'booking_fee': str(m.booking_fee),
             }
             for m in modes
@@ -533,13 +534,29 @@ class DriverRideViewSet(viewsets.GenericViewSet):
         """List incoming ride requests for driver."""
         # Lazy import to avoid circular import
         from rides.models import Ride
+        from drivers.models import Vehicle
 
         driver = request.user  # User is the Driver subtype
+
+        # Get driver's primary active vehicle
+        primary_vehicle = Vehicle.objects.filter(
+            driver=driver, status='active', is_primary=True
+        ).first()
+
+        # Base queryset: requested rides without a driver
         rides = Ride.objects.filter(
             status=Ride.RideStatus.REQUESTED,
         ).exclude(
             driver__isnull=False
         ).select_related('passenger', 'mode', 'pickup_location', 'dropoff_location').order_by('-request_time')
+
+        # Filter by driver's primary vehicle type so drivers only see
+        # requests matching the vehicle they are set to drive
+        if primary_vehicle:
+            rides = rides.filter(mode__mode_code=primary_vehicle.vehicle_type)
+        else:
+            # Driver has no primary vehicle — they cannot accept any rides
+            rides = rides.none()
 
         serializer = RideSerializer(rides, many=True)
         return Response({'requests': serializer.data})

@@ -983,6 +983,16 @@ Restrict driver features until LGU accreditation, auto-fill seat capacity by veh
 ### Step 29: Feature #13 - Go Online 500 INTERNAL_SERVER_ERROR fix (2026-12-09 22:38:55)
 Fix Go Online 500 error for driver without profile: nullable license_number, get_or_create driver profile, try/except in views, redirect on 400 (fef42c5).
 
+### Step 30: Driver & Passenger Profile Pages (2026-12-12 — pending commit)
+Create DriverProfilePage.tsx and PassengerProfilePage.tsx, link them from their respective dashboards via App.tsx routes and PassengerDashboardPage Account Settings button navigation.
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 371 | `frontend/src/pages/driver/DriverProfilePage.tsx` | 2026-12-12 | — | — | feat: add driver profile page with credentials, vehicles, payout settings | ./frontend/src/pages/driver/ | Driver profile page with account info, driver credentials (license, accreditation, ratings), primary vehicle card (green gradient), active vehicles list, other vehicles list, payout settings, documents & trainings, logout confirm modal. Uses driverApi.getProfile(), driverApi.setPrimaryVehicle(), driverApi.deleteVehicle(). |
+| 372 | `frontend/src/pages/passenger/PassengerProfilePage.tsx` | 2026-12-12 | — | — | feat: add passenger profile page with account info, wallet, ride stats | ./frontend/src/pages/passenger/ | Passenger profile page with account overview (name, status, wallet balance), personal information, ride statistics, account actions, change password modal, logout confirm modal. Uses authApi.getProfile(), paymentApi.getWalletBalance(), rideApi.listRides(). |
+| 373 | `frontend/src/App.tsx` | 2026-12-12 | — | — | feat: add /driver/profile and /passenger/profile routes | ./frontend/src/ | Added imports for DriverProfilePage and PassengerProfilePage. Changed /driver/profile route from ComingSoonPage to DriverProfilePage. Changed /passenger/profile route from ComingSoonPage to PassengerProfilePage. |
+| 374 | `frontend/src/pages/passenger/PassengerDashboardPage.tsx` | 2026-12-12 | — | — | fix: passenger Account Settings button navigates to profile page | ./frontend/src/pages/passenger/ | Changed Account Settings button in Support & Safety section from toast placeholder (onClick showToast "Profile page coming soon") to navigate('/passenger/profile') with Settings icon. |
+
 ---
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.

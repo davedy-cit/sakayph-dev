@@ -1978,3 +1978,111 @@ Daphne now starts cleanly with no Redis timeout errors.
 **Note**: No code changes to `consumers.py`, `middleware.py`, or frontend WebSocket code were needed — all were correct. The issue was purely infrastructure (Redis dependency).
 
 **Note about RedisChannelLayer**: The `RedisChannelLayer` backend requires a separate Redis server process on port 6379 for inter-process communication via the channel layer. In this single-process development environment (one Daphne process), `InMemoryChannelLayer` is sufficient and eliminates the Redis dependency. If the project later scales to multiple Daphne workers behind a load balancer, Redis must be reintroduced and `RedisChannelLayer` restored.
+
+---
+
+### 97. Passenger Profile Page Blank Page — `Gender` Icon Not Found in lucide-react
+
+**Error**: `SyntaxError: does not provide an export named 'Gender'` when loading `/passenger/profile`. The page rendered blank because `Gender` was imported from `lucide-react` but that library does not export a `Gender` icon, causing the entire module to fail at runtime.
+
+**Root Cause**: `PassengerProfilePage.tsx` imported `Gender` from `lucide-react` for the personal information section, but `Gender` is not a valid lucide-react icon name.
+
+**Fix Applied**: Removed `Gender` and other unused icons (`Phone`, `Mail`, `Calendar`, `AlertTriangle`, `CheckCircle`, `Star`) from the lucide-react import in `PassengerProfilePage.tsx`. The personal information section displays gender as plain text instead of an icon.
+
+**Files**: `frontend/src/pages/passenger/PassengerProfilePage.tsx`
+
+---
+
+### 98. Passenger Profile Page — `User` Naming Conflict Between lucide-react Icon and TypeScript Type
+
+**Error**: `Identifier 'User' has already been declared` in `PassengerProfilePage.tsx`. The lucide-react `User` icon import conflicted with the `type { User }` import from `../../types` (the User type definition).
+
+**Root Cause**: Both the lucide-react icon `User` and the TypeScript type `User` were imported with the same name in the same file, causing a duplicate identifier error.
+
+**Fix Applied**: Aliased the lucide-react icon import as `User as UserIcon` so it doesn't conflict with the `User` type:
+```tsx
+import { User as UserIcon, ... } from 'lucide-react';
+```
+
+**Files**: `frontend/src/pages/passenger/PassengerProfilePage.tsx`
+
+---
+
+### 99. Passenger Profile Page — `Uncaught ReferenceError: User is not defined` at Line 119
+
+**Error**: `Uncaught ReferenceError: User is not defined` at `PassengerProfilePage.tsx:119`. The page crashed at runtime because `<User />` was used as JSX, but `User` was only imported as a type (`type { User }` from types), which is erased at compile time. At runtime, `User` was `undefined`.
+
+**Root Cause**: After fixing the naming conflict by aliasing `User as UserIcon`, the JSX usage `<User />` on line 119 still referenced the now-nonexistent `User` value instead of `UserIcon`.
+
+**Fix Applied**: Changed `<User />` to `<UserIcon />` on line 119 of `PassengerProfilePage.tsx` so the lucide-react icon component is rendered instead of the erased type.
+
+**Files**: `frontend/src/pages/passenger/PassengerProfilePage.tsx`
+
+---
+
+### 100. Driver Profile Page — `accreditation.is_expired` and `accreditation.days_until_expiry` Don't Exist
+
+**Error**: TypeScript errors that `accreditation.is_expired` and `accreditation.days_until_expiry` do not exist on the `DriverAccreditation` type.
+
+**Root Cause**: `DriverProfilePage.tsx` referenced `accreditation.is_expired` and `accreditation.days_until_expiry` properties that are not defined on the `DriverAccreditation` interface in `types/index.ts`.
+
+**Fix Applied**: Removed references to `is_expired` and `days_until_expiry`. The accreditation section now displays only the expiry date as plain text without computed status fields.
+
+**Files**: `frontend/src/pages/driver/DriverProfilePage.tsx`
+
+---
+
+### 101. Driver & Passenger Profile Pages — Unused Imports and Missing React Import
+
+**Error**: TypeScript errors for unused imports (`CardFooter`, `Phone`, `Mail`, `Calendar`, `AlertTriangle`, `CheckCircle`, `Star`) and missing `useEffect` from the React import.
+
+**Root Cause**: `DriverProfilePage.tsx` imported `CardFooter` but never used it, and both profile pages imported icons from lucide-react that weren't used. `PassengerProfilePage.tsx` used `useEffect` but didn't import it from React.
+
+**Fix Applied**: Removed unused imports (`CardFooter` from Card, unused lucide-react icons) and added `useEffect` to the React import in `PassengerProfilePage.tsx`.
+
+**Files**: `frontend/src/pages/driver/DriverProfilePage.tsx`, `frontend/src/pages/passenger/PassengerProfilePage.tsx`
+
+---
+
+### 102. Passenger Profile Button Not Redirecting — Blank Page Instead of Profile
+
+**Error**: Clicking the "Account Settings" button on the passenger dashboard's Support & Safety section showed a toast "Profile page coming soon" instead of navigating to the passenger profile page.
+
+**Root Cause**: The Account Settings button in `PassengerDashboardPage.tsx` had `onClick={() => showToast({ type: 'info', title: 'Profile page coming soon' })}` with a `CheckCircle2` icon — it was a toast placeholder, not linked to any actual page.
+
+**Fix Applied**: Changed the button's `onClick` to `navigate('/passenger/profile')` and replaced the `CheckCircle2` icon with `Settings`. The button now correctly navigates to `/passenger/profile` which renders `PassengerProfilePage`.
+
+**Files**: `frontend/src/pages/passenger/PassengerDashboardPage.tsx`
+
+**Verification**: `tsc --noEmit` passes cleanly. `vite build` builds successfully (~8.7s, 2482 modules). Both `/driver/profile` and `/passenger/profile` routes load correctly with dev server on port 5173 responding HTTP 200.
+
+---
+
+## Summary Statistics (Updated)
+
+| Category | Count |
+|----------|-------|
+| Missing Dependencies | 5 |
+| Missing URL Modules | 5 |
+| Import Errors | 1 |
+| Port/Config Conflicts | 2 |
+| Database Schema Issues | 4 |
+| Model/Field Issues | 5 |
+| Signal/Logic Conflicts | 2 |
+| JWT/Auth Config | 1 |
+| Test Fixes | 6 |
+| **Frontend TypeScript Errors** | **24** |
+| **Playwright/E2E Testing Errors** | **13** |
+| **Total** | **66** |
+
+---
+
+**Last updated: 2026-12-12**
+*Feature #1: Authentication - Complete*
+*Feature #2: Driver Onboarding & Accreditation - Complete*
+*Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*
+*Feature #7: Passenger Dashboard - Complete (with profile page navigation)*
+*Feature #8: Surge Pricing - Complete (surge CRUD API, dynamic fare multipliers; LGU/PAGASA advisory pending)*
+*Feature #9: Ratings & History - Complete (bidirectional ratings, ride history, admin dashboard)*
+*Trip → Payment → Rating flow - Complete (frontend redirects implemented)*
+*Fixed: Issues #77-102 (Go Online 500, root route redirect, wallet balance, wallet pages redundancy, map routes, WebSocket proxy, driver receipt visibility, driver wallet crediting, Coco Martin wallet, Trip→Payment→Rating redirects, top-up verification, CardFooter import, payment ride amount, WebSocket 404/Daphne, UV Express is_shared, Pakyawan groups investigation, Submit Rating 500, RedisChannelLayer→InMemoryChannelLayer, Driver & Passenger profile pages, profile button redirect)*

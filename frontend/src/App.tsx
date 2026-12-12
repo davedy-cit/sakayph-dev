@@ -13,9 +13,11 @@ import { PassengerWalletPage } from './pages/passenger/PassengerWalletPage';
 import { PaymentPage } from './pages/passenger/PaymentPage';
 import { ReceiptPage } from './pages/passenger/ReceiptPage';
 import { PassengerDashboardPage } from './pages/passenger/PassengerDashboardPage';
+import { PassengerProfilePage } from './pages/passenger/PassengerProfilePage';
 import { DriverRegistrationPage } from './pages/driver/DriverRegistrationPage';
 import { DriverWalletPage } from './pages/driver/DriverWalletPage';
 import { DriverDashboardPage } from './pages/driver/DriverDashboardPage';
+import { DriverProfilePage } from './pages/driver/DriverProfilePage';
 import { DriverRideTrackingPage } from './pages/driver/DriverRideTrackingPage';
 import { PakyawanDashboardPage } from './pages/driver/PakyawanDashboardPage';
 import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage';
@@ -66,7 +68,7 @@ const AppRoutes: React.FC = () => {
         <Route element={<PassengerRoute />}>
           <Route path="/passenger/book" element={<RideBookingPage />} />
           <Route path="/passenger/dashboard" element={<PassengerDashboardPage />} />
-          <Route path="/passenger/profile" element={<ComingSoonPage title="Profile" />} />
+          <Route path="/passenger/profile" element={<PassengerProfilePage />} />
           <Route path="/passenger/history" element={<RideHistoryPage />} />
           <Route path="/passenger/rides/:rideId" element={<PassengerRideTrackingPage />} />
           <Route path="/passenger/pakyawan" element={<PakyawanPage />} />
@@ -84,7 +86,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/driver/registration" element={<DriverRegistrationPage />} />
           <Route path="/driver/register" element={<Navigate to="/driver/registration" replace />} />
           <Route path="/driver/accreditation/status" element={<AccreditationStatusPage />} />
-          <Route path="/driver/profile" element={<ComingSoonPage title="Profile" />} />
+          <Route path="/driver/profile" element={<DriverProfilePage />} />
           <Route path="/driver/documents" element={<ComingSoonPage title="Documents" />} />
           <Route path="/driver/vehicles" element={<ComingSoonPage title="Vehicles" />} />
           <Route path="/driver/trainings" element={<ComingSoonPage title="Trainings" />} />

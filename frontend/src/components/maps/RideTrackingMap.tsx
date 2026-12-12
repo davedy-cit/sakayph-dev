@@ -26,6 +26,10 @@ export interface RideTrackingMapProps {
   routePolyline: [number, number][] | null;
   /** Map height */
   height?: string;
+  /** Current ride status - animation only runs when 'ongoing' */
+  rideStatus?: string;
+  /** ETA in minutes - determines animation duration */
+  etaMinutes?: number;
 }
 
 /** Fix default marker icon for Leaflet in Vite */
@@ -43,97 +47,174 @@ L.Marker.prototype.options.icon = DefaultIcon;
 
 export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
   rideId,
-  driverPosition: initialDriverPosition,
+  driverPosition,
   passengerPosition,
   dropoffPosition,
   routePolyline,
   height = '500px',
+  rideStatus,
+  etaMinutes,
 }) => {
-  const [driverPos, setDriverPos] = useState<[number, number] | null>(initialDriverPosition);
-  const [bearing, setBearing] = useState(0);
+  const [vehiclePos, setVehiclePos] = useState<[number, number] | null>(null);
+  const [vehicleBearing, setVehicleBearing] = useState(0);
   const mapRef = useRef<L.Map | null>(null);
   const driverMarkerRef = useRef<L.Marker | null>(null);
-  const wsRef = useRef<WebSocket | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+  const animationStartTimeRef = useRef<number>(0);
+  const isAnimatingRef = useRef(false);
 
-  // WebSocket connection for real-time driver location
-  useEffect(() => {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
-    const token = localStorage.getItem('access_token');
-    const wsUrl = token
-      ? `${protocol}//${host}/ws/ride/${rideId}/?token=${token}`
-      : `${protocol}//${host}/ws/ride/${rideId}/`;
-    const ws = new WebSocket(wsUrl);
-    wsRef.current = ws;
+  // Helper: linear interpolate between two lat/lng points
+  const lerpLatLng = useCallback(
+    (from: [number, number], to: [number, number], t: number): [number, number] => [
+      from[0] + (to[0] - from[0]) * t,
+      from[1] + (to[1] - from[1]) * t,
+    ],
+    []
+  );
 
-    ws.onopen = () => {
-      console.log(`[RideTrackingMap] WebSocket connected: ride ${rideId}`);
-    };
+  // Helper: get position at progress (0-1) along polyline or straight line fallback
+  const getPositionAtProgress = useCallback(
+    (progress: number): [number, number] => {
+      if (!passengerPosition || !dropoffPosition) return [0, 0];
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-
-        if (data.type === 'driver_location') {
-          const newPos: [number, number] = [data.lat, data.lng];
-          setDriverPos(newPos);
-
-          if (driverMarkerRef.current) {
-            driverMarkerRef.current.setLatLng(newPos);
-            if (data.bearing !== undefined) {
-              driverMarkerRef.current.setRotationAngle(data.bearing);
-              setBearing(data.bearing);
-            }
-          }
-
-          if (mapRef.current) {
-            mapRef.current.panTo(newPos);
-          }
-        }
-
-        if (data.type === 'sos_triggered') {
-          console.warn(`[RideTrackingMap] SOS alert received: ${data.alert_id}`);
-        }
-      } catch (err) {
-        console.error('[RideTrackingMap] Failed to parse WebSocket message:', err);
+      if (!routePolyline || routePolyline.length < 2) {
+        return lerpLatLng(passengerPosition, dropoffPosition, progress);
       }
-    };
 
-    ws.onclose = () => {
-      console.log(`[RideTrackingMap] WebSocket disconnected: ride ${rideId}`);
-    };
+      // Build segments with distances along the polyline
+      let totalDistance = 0;
+      const segments: Array<{
+        from: [number, number];
+        to: [number, number];
+        dist: number;
+      }> = [];
 
-    ws.onerror = (err) => {
-      console.error(`[RideTrackingMap] WebSocket error:`, err);
-    };
+      for (let i = 1; i < routePolyline.length; i++) {
+        const from = routePolyline[i - 1];
+        const to = routePolyline[i];
+        const dist = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        segments.push({ from, to, dist });
+        totalDistance += dist;
+      }
+
+      if (totalDistance === 0) return dropoffPosition;
+
+      const targetDistance = totalDistance * progress;
+      let accumulated = 0;
+
+      for (const segment of segments) {
+        if (accumulated + segment.dist >= targetDistance) {
+          const segmentProgress =
+            segment.dist === 0 ? 0 : (targetDistance - accumulated) / segment.dist;
+          return lerpLatLng(segment.from, segment.to, segmentProgress);
+        }
+        accumulated += segment.dist;
+      }
+
+      return dropoffPosition;
+    },
+    [routePolyline, passengerPosition, dropoffPosition, lerpLatLng]
+  );
+
+  // Helper: calculate bearing (degrees) between two points
+  const getBearing = useCallback(
+    (from: [number, number], to: [number, number]): number => {
+      const dx = to[1] - from[1];
+      const dy = to[0] - from[0];
+      return ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+    },
+    []
+  );
+
+  // Animation effect: move vehicle from pickup to dropoff based on ETA.
+  // Only runs while ride is ongoing and no real-time WebSocket driver position is available.
+  useEffect(() => {
+    const shouldAnimate =
+      rideStatus === 'ongoing' &&
+      !!passengerPosition &&
+      !!dropoffPosition &&
+      !!etaMinutes &&
+      etaMinutes > 0 &&
+      !driverPosition; // Yield to real-time driver position
+
+    if (shouldAnimate && !isAnimatingRef.current) {
+      isAnimatingRef.current = true;
+      animationStartTimeRef.current = Date.now();
+
+      const animate = () => {
+        if (!isAnimatingRef.current) return;
+
+        const elapsed = Date.now() - animationStartTimeRef.current;
+        const duration = etaMinutes * 60 * 1000;
+        const progress = Math.min(elapsed / duration, 1);
+
+        const pos = getPositionAtProgress(progress);
+        setVehiclePos(pos);
+
+        // Rotate vehicle toward direction of travel
+        const nextProgress = Math.min(progress + 0.005, 1);
+        const nextPos = getPositionAtProgress(nextProgress);
+        if (nextPos[0] !== pos[0] || nextPos[1] !== pos[1]) {
+          setVehicleBearing(getBearing(pos, nextPos));
+        }
+
+        if (progress < 1) {
+          animationFrameRef.current = requestAnimationFrame(animate);
+        } else {
+          isAnimatingRef.current = false;
+          setVehiclePos(null); // Hide vehicle once it reaches dropoff
+        }
+      };
+
+      animationFrameRef.current = requestAnimationFrame(animate);
+    } else if (!shouldAnimate && isAnimatingRef.current) {
+      // Stop animation when conditions no longer met
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+      isAnimatingRef.current = false;
+      setVehiclePos(null);
+    }
 
     return () => {
-      ws.close();
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
+      }
+      isAnimatingRef.current = false;
     };
-  }, [rideId]);
+  }, [
+    rideStatus,
+    driverPosition,
+    passengerPosition,
+    dropoffPosition,
+    etaMinutes,
+    getPositionAtProgress,
+    getBearing,
+  ]);
 
   // Initialize driver marker on mount
   useEffect(() => {
-    if (driverPos && mapRef.current && !driverMarkerRef.current) {
+    if (driverPosition && mapRef.current && !driverMarkerRef.current) {
       const driverIcon = L.icon({
         iconUrl: MAP_ICONS.driver.options.iconUrl,
         iconSize: MAP_ICONS.driver.options.iconSize,
         iconAnchor: MAP_ICONS.driver.options.iconAnchor,
-        rotationAngle: bearing,
       });
-      driverMarkerRef.current = L.marker(driverPos, { icon: driverIcon });
+      driverMarkerRef.current = L.marker(driverPosition, { icon: driverIcon });
     }
-  }, [driverPos, bearing]);
+  }, [driverPosition]);
 
-  // Update driver marker position (bearing stored for future rotated-marker support)
+  // Update driver marker position
   useEffect(() => {
-    if (driverPos && driverMarkerRef.current) {
-      driverMarkerRef.current.setLatLng(driverPos);
+    if (driverPosition && driverMarkerRef.current) {
+      driverMarkerRef.current.setLatLng(driverPosition);
     }
-  }, [driverPos]);
+  }, [driverPosition]);
 
   // Determine map center
-  const center = driverPos ?? passengerPosition ?? dropoffPosition ?? DEFAULT_CENTER;
+  const center = driverPosition ?? passengerPosition ?? dropoffPosition ?? DEFAULT_CENTER;
 
   return (
     <div className="relative w-full h-full rounded-xl overflow-hidden border border-gray-200 shadow-sm" style={{ height }}>
@@ -155,10 +236,17 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
           maxZoom={19}
         />
 
-        {/* Driver marker with bearing */}
-        {driverPos && (
-          <Marker position={driverPos} icon={MAP_ICONS.driver}>
+        {/* Driver marker (real-time position from WebSocket via parent) */}
+        {driverPosition && (
+          <Marker position={driverPosition} icon={MAP_ICONS.driver}>
             <Popup>Driver</Popup>
+          </Marker>
+        )}
+
+        {/* Animated vehicle icon (ETA-based estimate, shown when no real-time position yet) */}
+        {vehiclePos && (
+          <Marker position={vehiclePos} icon={MAP_ICONS.vehicle}>
+            <Popup>Ride Vehicle</Popup>
           </Marker>
         )}
 

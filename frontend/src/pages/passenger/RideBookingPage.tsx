@@ -406,8 +406,8 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
         )}
 
         <div className="lg:grid lg:grid-cols-12 gap-8">
-          {/* Map Column - spans 7 columns */}
-          <div className="lg:col-span-7 space-y-6">
+          {/* Map Column - spans 6 columns */}
+          <div className="lg:col-span-6 space-y-6">
             <Card>
               <CardContent className="p-0">
                 <div className="relative">
@@ -434,8 +434,8 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
             </Card>
           </div>
 
-          {/* Form Column - spans 5 columns */}
-          <div className="lg:col-span-5 space-y-6">
+          {/* Form Column - spans 6 columns */}
+          <div className="lg:col-span-6 space-y-6">
             {/* Pickup & Dropoff Form */}
             <Card>
               <CardHeader title="Trip Details" subtitle="Where are you going?" />
