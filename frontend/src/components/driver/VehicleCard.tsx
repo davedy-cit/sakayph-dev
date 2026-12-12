@@ -44,7 +44,6 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({
   isLoading = false,
 }) => {
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
-  const [isDeleting, setIsDeleting] = React.useState(false);
 
   const Icon = vehicleTypeIcons[vehicle.vehicle_type] || Car;
 
@@ -55,11 +54,9 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({
   };
 
   const confirmDelete = async () => {
-    setIsDeleting(true);
     try {
       await onDelete?.(vehicle.id);
     } finally {
-      setIsDeleting(false);
       setShowDeleteConfirm(false);
     }
   };
@@ -74,7 +71,7 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({
         message={`Are you sure you want to delete ${vehicle.plate_number}? This action cannot be undone.`}
         confirmText="Delete"
         variant="danger"
-        isLoading={isDeleting}
+        isLoading={isLoading}
       />
 
       <div className="p-4 sm:p-6">
@@ -186,7 +183,7 @@ export const VehicleCard: React.FC<VehicleCardProps> = ({
                 <Button
                   variant="danger"
                   size="sm"
-                  isLoading={isDeleting}
+                  isLoading={isLoading}
                   leftIcon={<Trash2 className="w-4 h-4" />}
                   onClick={handleDelete}
                 >

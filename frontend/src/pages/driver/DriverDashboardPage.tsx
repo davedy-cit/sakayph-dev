@@ -201,7 +201,7 @@ export const DriverDashboardPage: React.FC = () => {
     try {
       await driverApi.setPrimaryVehicle(vehicleId);
       showToast({ type: 'success', title: 'Primary vehicle updated' });
-      loadProfile();
+      await loadProfile();
     } catch (error) {
       showToast({ type: 'error', title: 'Failed to set primary vehicle' });
     } finally {
@@ -214,7 +214,7 @@ export const DriverDashboardPage: React.FC = () => {
     try {
       await driverApi.deleteVehicle(vehicleId);
       showToast({ type: 'success', title: 'Vehicle deleted' });
-      loadProfile();
+      await loadProfile();
     } catch (error) {
       showToast({ type: 'error', title: 'Failed to delete vehicle' });
     } finally {
@@ -455,7 +455,8 @@ export const DriverDashboardPage: React.FC = () => {
                   primaryVehicleId={primaryVehicle?.id}
                   onSetPrimary={handleSetPrimaryVehicle}
                   onDelete={handleDeleteVehicle}
-                  isLoading={deletingVehicleId !== null || settingPrimaryVehicleId !== null}
+                  isLoading={(id: string) =>
+                    id === deletingVehicleId || id === settingPrimaryVehicleId}
                 />
               </CardContent>
             </Card>
@@ -875,8 +876,8 @@ const VehicleList: React.FC<{
   primaryVehicleId?: string;
   onSetPrimary: (id: string) => void;
   onDelete: (id: string) => void;
-  isLoading?: boolean;
-}> = ({ vehicles, primaryVehicleId, onSetPrimary, onDelete, isLoading = false }) => {
+  isLoading?: (id: string) => boolean;
+}> = ({ vehicles, primaryVehicleId, onSetPrimary, onDelete, isLoading }) => {
   if (vehicles.length === 0) {
     return (
       <div className="text-center py-8">
@@ -897,7 +898,7 @@ const VehicleList: React.FC<{
           onSetPrimary={onSetPrimary}
           onDelete={onDelete}
           showActions={true}
-          isLoading={isLoading}
+          isLoading={isLoading ? isLoading(vehicle.id) : false}
         />
       ))}
     </div>
