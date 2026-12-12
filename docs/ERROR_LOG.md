@@ -2058,6 +2058,28 @@ import { User as UserIcon, ... } from 'lucide-react';
 
 ---
 
+### 103. Request Payout Button — No Payout Approval Mechanism Exists
+
+**Error**: Clicking "Request Payout" on the Driver Earnings & Payouts page (`/driver/earnings`) opens a modal that submits a payout request to the backend (`POST /api/v1/payments/payouts/request/`). However, there is no payout approval/processing mechanism — payouts are created with status `PENDING`, the driver's wallet balance is deducted immediately, and nothing transitions them to `COMPLETED` or `FAILED`. This exposes a broken flow where drivers can request payouts that never get processed.
+
+**Root Cause**: `PayoutViewSet.request_payout()` (backend/payments/views.py) creates a Payout record with status PENDING and deducts from wallet immediately. Only two payout routes exist (list and request) — no approve/process endpoint exists anywhere in the system.
+
+**Fix Applied**: Changed the Request Payout button and WalletCard's `onPayoutRequest` handler in `DriverEarningsPayoutsPage.tsx` to redirect to `/driver/payouts/coming-soon` instead of opening the payout request modal. Added route `/driver/payouts/coming-soon` → `<ComingSoonPage title="Driver Payouts" />` in `frontend/src/App.tsx`.
+
+**Files**: `frontend/src/pages/driver/DriverEarningsPayoutsPage.tsx`, `frontend/src/App.tsx`
+
+---
+
+### 104. Account Settings Button — Feature Not Implemented
+
+**Error**: Clicking "Account Settings" in the Support & Safety section of the passenger dashboard navigates to `/passenger/profile`, but the profile page functionality is not yet implemented for account settings management.
+
+**Fix Applied**: Changed the Account Settings button's `onClick` from `navigate('/passenger/profile')` to `showToast({ type: 'info', title: 'Account settings coming soon' })` in `frontend/src/pages/passenger/PassengerDashboardPage.tsx`, matching the existing Help Center button pattern.
+
+**Files**: `frontend/src/pages/passenger/PassengerDashboardPage.tsx`
+
+---
+
 ## Summary Statistics (Updated)
 
 | Category | Count |
@@ -2085,4 +2107,4 @@ import { User as UserIcon, ... } from 'lucide-react';
 *Feature #8: Surge Pricing - Complete (surge CRUD API, dynamic fare multipliers; LGU/PAGASA advisory pending)*
 *Feature #9: Ratings & History - Complete (bidirectional ratings, ride history, admin dashboard)*
 *Trip → Payment → Rating flow - Complete (frontend redirects implemented)*
-*Fixed: Issues #77-102 (Go Online 500, root route redirect, wallet balance, wallet pages redundancy, map routes, WebSocket proxy, driver receipt visibility, driver wallet crediting, Coco Martin wallet, Trip→Payment→Rating redirects, top-up verification, CardFooter import, payment ride amount, WebSocket 404/Daphne, UV Express is_shared, Pakyawan groups investigation, Submit Rating 500, RedisChannelLayer→InMemoryChannelLayer, Driver & Passenger profile pages, profile button redirect)*
+*Fixed: Issues #77-104 (Go Online 500, root route redirect, wallet balance, wallet pages redundancy, map routes, WebSocket proxy, driver receipt visibility, driver wallet crediting, Coco Martin wallet, Trip→Payment→Rating redirects, top-up verification, CardFooter import, payment ride amount, WebSocket 404/Daphne, UV Express is_shared, Pakyawan groups investigation, Submit Rating 500, RedisChannelLayer→InMemoryChannelLayer, Driver & Passenger profile pages, profile button redirect, Request Payout coming soon redirect, Account Settings coming soon toast)*

@@ -993,6 +993,16 @@ Create DriverProfilePage.tsx and PassengerProfilePage.tsx, link them from their 
 | 373 | `frontend/src/App.tsx` | 2026-12-12 | — | — | feat: add /driver/profile and /passenger/profile routes | ./frontend/src/ | Added imports for DriverProfilePage and PassengerProfilePage. Changed /driver/profile route from ComingSoonPage to DriverProfilePage. Changed /passenger/profile route from ComingSoonPage to PassengerProfilePage. |
 | 374 | `frontend/src/pages/passenger/PassengerDashboardPage.tsx` | 2026-12-12 | — | — | fix: passenger Account Settings button navigates to profile page | ./frontend/src/pages/passenger/ | Changed Account Settings button in Support & Safety section from toast placeholder (onClick showToast "Profile page coming soon") to navigate('/passenger/profile') with Settings icon. |
 
+### Step 31: Mark Payout & Account Settings as Coming Soon (2026-12-12 — pending commit)
+
+Redirect Request Payout button and WalletCard payout request to `/driver/payouts/coming-soon` ComingSoonPage route instead of opening the payout request modal (no payout approval mechanism exists — payouts stuck in PENDING forever). Add `/driver/payouts/coming-soon` route to App.tsx. Change Account Settings button to show "Account settings coming soon" toast instead of navigating to `/passenger/profile` (feature not yet implemented).
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 375 | `frontend/src/App.tsx` | 2026-12-12 | fe6c58f | 2026-12-12 | feat: mark payout and account settings as coming soon | ./frontend/src/ | Added `/driver/payouts/coming-soon` route using `ComingSoonPage title="Driver Payouts"` after `/driver/earnings` route. |
+| 376 | `frontend/src/pages/driver/DriverEarningsPayoutsPage.tsx` | 2026-12-12 | fe6c58f | 2026-12-12 | feat: mark payout and account settings as coming soon | ./frontend/src/pages/driver/ | Changed Request Payout button onClick from `setShowPayoutModal(true)` to `navigate('/driver/payouts/coming-soon')`. Changed WalletCard `onPayoutRequest` from `setShowPayoutModal(true)` to `navigate('/driver/payouts/coming-soon')`. |
+| 377 | `frontend/src/pages/passenger/PassengerDashboardPage.tsx` | 2026-12-12 | fe6c58f | 2026-12-12 | feat: mark payout and account settings as coming soon | ./frontend/src/pages/passenger/ | Changed Account Settings button `onClick` from `navigate('/passenger/profile')` to `showToast({ type: 'info', title: 'Account settings coming soon' })`, matching Help Center button pattern. |
+
 ---
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
