@@ -884,6 +884,16 @@
 | 368 | `backend/analytics/views.py` | 2026-12-12 | — | — | fix: Submit Rating returns 500 INTERNAL_SERVER_ERROR — add ride_id validation + fix Driver.query | ./backend/analytics/ | Added explicit `ride_id` presence check returning HTTP 400 if missing; changed `Driver.objects.get(user=ratee)` → `Driver.objects.get(id=ratee)` |
 | 369 | `backend/rides/views.py` | 2026-12-12 | — | — | fix: Submit Rating returns 500 INTERNAL_SERVER_ERROR — fix Driver.query | ./backend/rides/ | Changed `Driver.objects.get(user=ratee)` → `Driver.objects.get(id=ratee)` when updating driver average rating |
 
+---
+
+## Phase 54: RedisChannelLayer → InMemoryChannelLayer WebSocket Fix
+
+**Commit:** pending
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 370 | `backend/sakayph/settings.py` | 2026-12-12 | — | — | fix: WebSocket connections failing — RedisChannelLayer requires Redis (not installed); switch to InMemoryChannelLayer | ./backend/sakayph/ | Changed CHANNEL_LAYERS from `channels_redis.core.RedisChannelLayer` (requires Redis server on port 6379) to `channels.layers.InMemoryChannelLayer` (works without Redis for single-process dev). Redis was not installed on this system, causing Daphne `Timeout reading from localhost:6379` errors and WebSocket connection failures ("WebSocket is closed before the connection is established"). Restarted Daphne on port 8000 after the change. |
+
 To recreate this project into a new directory and build it from scratch, create files in this order:
 
 ### Step 1: Project Foundation (2026-11-30 16:22:32)

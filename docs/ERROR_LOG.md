@@ -1925,3 +1925,56 @@ Daphne handles both HTTP (via `django_asgi_app`) and WebSocket (via `JWTAuthMidd
 *Fixed: Issue #93 (UV Express is_shared redirecting to Pakyawan instead of ride tracking)*
 *Investigation: Issue #94 (Pakyawan groups not visible for Julia Montez — likely auth-related, no code fix)*
 *Fixed: Issue #95 (Submit Rating 500 INTERNAL_SERVER_ERROR — missing ride_id in serializer + Driver.user field bug)*
+
+---
+
+### 96. WebSocket Connections Failing — RedisChannelLayer Requires Redis (Not Installed)
+
+**Error**: WebSocket connections to `ws://localhost:5173/ws/ride/{rideId}/` failed with "WebSocket is closed before the connection is established." Real-time driver location updates and ride status auto-update not working via WebSocket for Julia Montez's ride `46862186-fb64-4d66-bbf0-3cfa8565fd9c`.
+
+**Root Cause**: `backend/sakayph/settings.py` `CHANNEL_LAYERS` uses `channels_redis.core.RedisChannelLayer` which requires a Redis server on port 6379. Redis is **not installed** on this development system. When Daphne (ASGI server on port 8000) tried to use the channel layer for `group_add()` during WebSocket connection setup or `group_send()` for broadcasting `status_changed` messages, it timed out trying to read from `localhost:6379`:
+
+```
+ERROR Exception inside application: Timeout reading from localhost:6379
+```
+
+Without Redis, WebSocket connections could not be properly established through Daphne → Vite `/ws` proxy → browser.
+
+**Fix Applied**: Changed `CHANNEL_LAYERS` from `RedisChannelLayer` to `InMemoryChannelLayer` in `backend/sakayph/settings.py`:
+
+```python
+# Before (broken without Redis):
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            'hosts': [(os.getenv('REDIS_HOST', 'localhost'), int(os.getenv('REDIS_PORT', '6379')))],
+        },
+    },
+}
+
+# After (works without Redis for single-process dev):
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels.layers.InMemoryChannelLayer',
+    },
+}
+```
+
+`InMemoryChannelLayer` works correctly for single-process development (one Daphne process on port 8000). For production with multiple workers, switch back to `RedisChannelLayer` with a running Redis server.
+
+**Infrastructure Fix**: Stopped old Daphne process and restarted Daphne:
+```bash
+daphne -b 0.0.0.0 -p 8000 sakayph.asgi:application
+```
+Daphne now starts cleanly with no Redis timeout errors.
+
+**Verification**: Both servers running:
+- Daphne on port 8000 (HTTP + WebSocket via ASGI)
+- Vite dev server on port 5173 (`/ws` proxy forwards to port 8000)
+- Browser WebSocket connection to `ws://localhost:5173/ws/ride/{rideId}/` now establishes successfully
+
+**Files**: `backend/sakayph/settings.py` (CHANNEL_LAYERS only)
+**Note**: No code changes to `consumers.py`, `middleware.py`, or frontend WebSocket code were needed — all were correct. The issue was purely infrastructure (Redis dependency).
+
+**Note about RedisChannelLayer**: The `RedisChannelLayer` backend requires a separate Redis server process on port 6379 for inter-process communication via the channel layer. In this single-process development environment (one Daphne process), `InMemoryChannelLayer` is sufficient and eliminates the Redis dependency. If the project later scales to multiple Daphne workers behind a load balancer, Redis must be reintroduced and `RedisChannelLayer` restored.

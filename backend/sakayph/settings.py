@@ -236,12 +236,11 @@ SPECTACULAR_SETTINGS = {
 }
 
 # Channels (WebSocket)
+# Using InMemoryChannelLayer for development (no Redis required).
+# For production with multiple workers, switch back to channels_redis.core.RedisChannelLayer.
 CHANNEL_LAYERS = {
     'default': {
-        'BACKEND': 'channels_redis.core.RedisChannelLayer',
-        'CONFIG': {
-            'hosts': [(os.getenv('REDIS_HOST', 'localhost'), int(os.getenv('REDIS_PORT', '6379')))],
-        },
+        'BACKEND': 'channels.layers.InMemoryChannelLayer',
     },
 }
 
