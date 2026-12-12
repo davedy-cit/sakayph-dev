@@ -17,6 +17,8 @@ import {
   ArrowRight,
   CheckCircle2,
   RefreshCw,
+  Settings,
+  LogOut,
 } from 'lucide-react';
 import type {
   Wallet as WalletType,
@@ -31,12 +33,13 @@ import { pakyawanApi } from '../../services/pakyawanApi';
 import { Card, CardHeader, CardContent, CardFooter } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
+import { Modal, ConfirmModal } from '../../components/ui/Modal';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 
 export const PassengerDashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { showToast } = useToast();
 
   // State
@@ -47,6 +50,7 @@ export const PassengerDashboardPage: React.FC = () => {
   const [pakyawanGroups, setPakyawanGroups] = useState<PakyawanGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   // --- Data Fetching ---
 
@@ -111,6 +115,11 @@ export const PassengerDashboardPage: React.FC = () => {
     await loadAllData();
     setRefreshing(false);
     setLoading(false);
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
   };
 
   useEffect(() => {
@@ -182,6 +191,20 @@ export const PassengerDashboardPage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate('/passenger/profile')}
+              >
+                <Settings className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowLogoutConfirm(true)}
+              >
+                <LogOut className="w-4 h-4" />
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -738,6 +761,18 @@ export const PassengerDashboardPage: React.FC = () => {
           </Card>
         </div>
       </main>
+
+      {/* Logout Confirm */}
+      <ConfirmModal
+        isOpen={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        onConfirm={handleLogout}
+        title="Log Out"
+        message="Are you sure you want to log out?"
+        confirmText="Log Out"
+        variant="danger"
+      />
+
     </div>
   );
 };
