@@ -749,7 +749,7 @@ export const PassengerDashboardPage: React.FC = () => {
                     <Button
                       variant="outline"
                       fullWidth
-                      onClick={() => navigate('/passenger/profile')}
+                      onClick={() => showToast({ type: 'info', title: 'Account settings coming soon' })}
                       leftIcon={<Settings className="w-4 h-4" />}
                     >
                       Account Settings

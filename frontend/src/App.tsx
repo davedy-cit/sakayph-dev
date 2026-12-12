@@ -93,6 +93,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/driver/pakyawan" element={<PakyawanDashboardPage />} />
           <Route path="/driver/wallet" element={<DriverWalletPage />} />
           <Route path="/driver/earnings" element={<DriverEarningsPayoutsPage />} />
+          <Route path="/driver/payouts/coming-soon" element={<ComingSoonPage title="Driver Payouts" />} />
         </Route>
       </Route>
 

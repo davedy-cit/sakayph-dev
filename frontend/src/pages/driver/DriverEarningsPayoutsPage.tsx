@@ -152,7 +152,7 @@ export const DriverEarningsPayoutsPage: React.FC = () => {
           </div>
         </div>
         <Button
-          onClick={() => setShowPayoutModal(true)}
+          onClick={() => navigate('/driver/payouts/coming-soon')}
           variant="primary"
           fullWidth={false}
         >
@@ -162,7 +162,7 @@ export const DriverEarningsPayoutsPage: React.FC = () => {
 
       {/* Wallet Balance Card */}
       {wallet && (
-        <WalletCard wallet={wallet} onPayoutRequest={() => setShowPayoutModal(true)} />
+        <WalletCard wallet={wallet} onPayoutRequest={() => navigate('/driver/payouts/coming-soon')} />
       )}
 
       {/* Request Payout Modal */}
