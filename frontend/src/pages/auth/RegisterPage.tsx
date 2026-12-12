@@ -1,5 +1,5 @@
 // Register Page
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, User, Shield, Smartphone, CheckCircle, AlertCircle } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/Input';
 import { Card, CardContent } from '../../components/ui/Card';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
+import { lguApi } from '../../services/api';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -29,6 +30,8 @@ export const RegisterPage: React.FC = () => {
   const [otpError, setOtpError] = useState('');
   const [countdown, setCountdown] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [lguUnits, setLguUnits] = useState<Array<{id: string; code: string; name: string}>>([]);
+  const [selectedLguUnit, setSelectedLguUnit] = useState('');
 
   const validateStep1 = () => {
     const newErrors: Record<string, string> = {};
@@ -65,6 +68,10 @@ export const RegisterPage: React.FC = () => {
 
     if (formData.password !== formData.confirm_password) {
       newErrors.confirm_password = 'Passwords do not match';
+    }
+
+    if (formData.user_type === 'lgu_officer' && !selectedLguUnit) {
+      newErrors.lgu_unit = 'LGU unit is required';
     }
 
     setErrors(newErrors);
@@ -109,6 +116,7 @@ export const RegisterPage: React.FC = () => {
         full_name: formData.full_name,
         email: formData.email,
         user_role: formData.user_type,
+        ...(formData.user_type === 'lgu_officer' && { lgu_unit: selectedLguUnit }),
       });
       setStep('otp');
       setCountdown(300); // 5 minutes
@@ -165,6 +173,22 @@ export const RegisterPage: React.FC = () => {
       return () => clearInterval(timer);
     }
   }, [countdown]);
+
+    // Fetch LGU units when user selects LGU officer role
+    React.useEffect(() => {
+      if (formData.user_type === 'lgu_officer') {
+        lguApi.listLGUs().then((res: any) => {
+          const units = res.results?.map((u: any) => ({
+            id: u.id,
+            code: u.code,
+            name: u.name,
+          })) || [];
+          setLguUnits(units);
+        }).catch(() => {
+          // Fail silently — LGU unit dropdown will be empty
+        });
+      }
+    }, [formData.user_type]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -280,6 +304,30 @@ export const RegisterPage: React.FC = () => {
                   <p className="text-xs text-gray-400 mt-1">Philippines format: 09XXXXXXXXX or +639XXXXXXXXX</p>
                   {errors.phone_number && <p className="text-sm text-red-600 mt-1">{errors.phone_number}</p>}
                 </div>
+
+                {formData.user_type === 'lgu_officer' && (
+                  <>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        LGU Unit *
+                      </label>
+                      <select
+                        value={selectedLguUnit}
+                        onChange={(e) => setSelectedLguUnit(e.target.value)}
+                        className="w-full pl-10 border border-gray-300 rounded-md py-2 px-3 focus:ring-2 focus:ring-sakay-green focus:border-sakay-green outline-none"
+                        error={errors.lgu_unit}
+                      >
+                        <option value="">Select your LGU unit</option>
+                        {lguUnits.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.code} — {u.name}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.lgu_unit && <p className="text-sm text-red-600 mt-1">{errors.lgu_unit}</p>}
+                    </div>
+                  </>
+                )}
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">

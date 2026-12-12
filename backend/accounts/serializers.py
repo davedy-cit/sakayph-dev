@@ -17,12 +17,13 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
     password_confirm = serializers.CharField(write_only=True)
     user_role = serializers.ChoiceField(choices=User.UserRole.choices, default=User.UserRole.PASSENGER)
+    lgu_unit = serializers.UUIDField(required=False, write_only=True)
 
     class Meta:
         model = User
         fields = [
             'phone', 'full_name', 'email', 'password', 'password_confirm',
-            'user_role', 'date_of_birth', 'gender'
+            'user_role', 'date_of_birth', 'gender', 'lgu_unit'
         ]
         extra_kwargs = {
             'email': {'required': False},
@@ -31,6 +32,15 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError({'password_confirm': 'Passwords do not match'})
+
+        user_role = attrs.get('user_role', User.UserRole.PASSENGER)
+        lgu_unit = attrs.get('lgu_unit')
+
+        if user_role == User.UserRole.LGU_OFFICER and not lgu_unit:
+            raise serializers.ValidationError({
+                'lgu_unit': 'LGU unit is required for LGU officer registration.'
+            })
+
         return attrs
 
     def validate_phone(self, value):
@@ -42,6 +52,7 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data.pop('password_confirm')
         user_role = validated_data.pop('user_role', User.UserRole.PASSENGER)
+        lgu_unit_id = validated_data.pop('lgu_unit', None)
 
         user = User.objects.create_user(
             phone=validated_data['phone'],
@@ -55,6 +66,21 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
         # Passenger/Driver profile is created automatically via post_save signal
         # (see accounts/signals.py create_user_profile)
+
+        # Create LGUOfficerProfile for LGU officers with their selected LGU unit
+        if user_role == User.UserRole.LGU_OFFICER and lgu_unit_id:
+            from drivers.models import LGUOfficerProfile, LGUUnit
+            try:
+                lgu_unit = LGUUnit.objects.get(id=lgu_unit_id)
+                LGUOfficerProfile.objects.create(
+                    user=user,
+                    lgu_unit=lgu_unit,
+                    position='LGU Officer',
+                    is_active=True,
+                )
+            except LGUUnit.DoesNotExist:
+                # LGU unit not found — profile creation skipped; admin can assign later
+                pass
 
         return user
 

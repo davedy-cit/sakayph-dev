@@ -174,6 +174,7 @@ export interface RegisterData {
   user_role: UserRole;
   date_of_birth?: string;
   gender?: string;
+  lgu_unit?: string;
 }
 
 export interface OTPVerifyData {
