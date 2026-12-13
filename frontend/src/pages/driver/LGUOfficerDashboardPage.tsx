@@ -44,6 +44,8 @@ export const LGUOfficerDashboardPage: React.FC = () => {
   const [isLoadingDocs, setIsLoadingDocs] = useState(false);
   const [reviewingDocumentId, setReviewingDocumentId] = useState<string | null>(null);
   const [documentReviewNotes, setDocumentReviewNotes] = useState<Record<string, string>>({});
+  const [finalizeNotes, setFinalizeNotes] = useState('');
+  const [isFinalizing, setIsFinalizing] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [stats, setStats] = useState({
     pending: 0,
@@ -204,6 +206,49 @@ export const LGUOfficerDashboardPage: React.FC = () => {
   const resetDocumentReviewState = () => {
     setReviewingDocumentId(null);
     setDocumentReviewNotes({});
+    setFinalizeNotes('');
+  };
+
+  // Finalize accreditation based on per-document reviews
+  const handleFinalizeReview = async () => {
+    if (!selectedApplication) return;
+
+    const allReviewed = selectedDocuments.every(d => d.status !== 'pending');
+    if (!allReviewed) {
+      showToast({ type: 'error', title: 'Please review all documents before finalizing' });
+      return;
+    }
+
+    const allApproved = selectedDocuments.every(d => d.status === 'approved');
+    const anyRejected = selectedDocuments.some(d => d.status === 'rejected');
+
+    // Require notes if any document was rejected
+    if (anyRejected && !finalizeNotes.trim()) {
+      showToast({ type: 'error', title: 'Final rejection reason is required' });
+      return;
+    }
+
+    setIsFinalizing(true);
+    try {
+      if (allApproved) {
+        await lguApi.approveAccreditation(selectedApplication.id, finalizeNotes.trim());
+        showToast({ type: 'success', title: 'Accreditation verified — all documents approved' });
+      } else {
+        await lguApi.rejectAccreditation(selectedApplication.id, finalizeNotes.trim());
+        showToast({ type: 'success', title: 'Accreditation rejected — document issues found' });
+      }
+      setShowReviewModal(false);
+      setSelectedApplication(null);
+      setReviewAction(null);
+      setSelectedDocuments([]);
+      resetDocumentReviewState();
+      loadApplications();
+      loadStats();
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to finalize review', message: error.response?.data?.detail });
+    } finally {
+      setIsFinalizing(false);
+    }
   };
 
 
@@ -463,14 +508,51 @@ export const LGUOfficerDashboardPage: React.FC = () => {
                   <p className="text-gray-600">Loading documents...</p>
                 </div>
               ) : (
-                <DocumentReviewList
-                  documents={selectedDocuments}
-                  onView={(doc) => window.open(doc.file_url, '_blank')}
-                  onApprove={handleDocumentApprove}
-                  onReject={handleDocumentReject}
-                  reviewingDocId={reviewingDocumentId}
-                  reviewNotes={documentReviewNotes}
-                />
+                <>
+                  <DocumentReviewList
+                    documents={selectedDocuments}
+                    onView={(doc) => window.open(doc.file_url, '_blank')}
+                    onApprove={handleDocumentApprove}
+                    onReject={handleDocumentReject}
+                    reviewingDocId={reviewingDocumentId}
+                    reviewNotes={documentReviewNotes}
+                  />
+
+                  {/* Finalize Review Section (shown when all documents reviewed in View Docs mode) */}
+                  {reviewAction === null && selectedDocuments.length > 0 && selectedDocuments.every(d => d.status !== 'pending') && (
+                    <div className="mt-6 pt-6 border-t border-gray-100">
+                      <h4 className="font-medium text-gray-900 mb-4">Finalize Review</h4>
+                      <div className="flex items-center gap-3 mb-4">
+                        <Badge variant={selectedDocuments.every(d => d.status === 'approved') ? 'success' : 'danger'} className="px-3 py-1">
+                          {selectedDocuments.every(d => d.status === 'approved') ? 'All Documents Approved' : 'Some Documents Rejected'}
+                        </Badge>
+                        <span className="text-sm text-gray-500">
+                          {selectedDocuments.filter(d => d.status === 'approved').length} approved •
+                          {selectedDocuments.filter(d => d.status === 'rejected').length} rejected
+                        </span>
+                      </div>
+                      <textarea
+                        value={finalizeNotes}
+                        onChange={(e) => setFinalizeNotes(e.target.value)}
+                        placeholder={selectedDocuments.some(d => d.status === 'rejected') ? 'Required: Enter final rejection reason...' : 'Optional: Add final notes...'}
+                        rows={3}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sakay-green focus:border-transparent text-sm"
+                      />
+                      <div className="flex justify-end gap-3 mt-4">
+                        <Button variant="secondary" onClick={() => { setFinalizeNotes(''); }}>
+                          Cancel
+                        </Button>
+                        <Button
+                          variant={selectedDocuments.some(d => d.status === 'rejected') ? 'danger' : 'primary'}
+                          onClick={handleFinalizeReview}
+                          disabled={isFinalizing || (selectedDocuments.some(d => d.status === 'rejected') && !finalizeNotes.trim())}
+                        >
+                          {isFinalizing ? 'Finalizing...' : 'Finalize Review'}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
 

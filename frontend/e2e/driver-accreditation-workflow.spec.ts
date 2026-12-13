@@ -193,8 +193,33 @@ test.describe('Driver Accreditation Workflow (Hybrid API+UI)', () => {
       console.log('Step 2: Waiting for applications to load');
       await page.waitForLoadState('networkidle');
 
-      // Find driver's application by name (phone is displayed with +63 prefix on dashboard)
+      // Find driver's application by searching through all pages (database has leftover data from previous test runs)
       console.log(`Step 3: Finding driver application (name: ${driver.fullName})`);
+      let appFound = false;
+      for (let pageNum = 1; pageNum <= 10; pageNum++) {
+        const appRow = page.locator('div[class*="card-hover"]').filter({ hasText: driver.fullName });
+        if (await appRow.isVisible()) {
+          appFound = true;
+          console.log(`  ✅ Driver application found on page ${pageNum}`);
+          break;
+        }
+        // Try to go to next page
+        const nextButton = page.locator('button:has-text("Next")');
+        const isVisible = await nextButton.isVisible();
+        if (!isVisible) {
+          break; // No pagination (single page)
+        }
+        const isDisabled = await nextButton.isDisabled();
+        if (isDisabled) {
+          break; // Last page reached
+        }
+        await nextButton.click();
+        await page.waitForTimeout(1500); // Wait for next page to load
+      }
+      if (!appFound) {
+        throw new Error(`Driver application "${driver.fullName}" not found on LGU dashboard after checking all pages`);
+      }
+
       const appRow = page.locator('div[class*="card-hover"]').filter({ hasText: driver.fullName });
       await expect(appRow).toBeVisible({ timeout: 15000 });
       console.log('  ✅ Driver application found in LGU dashboard');
