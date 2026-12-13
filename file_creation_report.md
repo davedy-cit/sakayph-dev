@@ -1084,6 +1084,21 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 |-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
 | 408 | `frontend/src/components/driver/DocumentUploader.tsx` | 2026-12-13 | c7de77e | 2026-12-13 | feat: inline image viewer for LGU officer document review | ./frontend/src/components/driver/ | Added inline document viewer modal to DocumentReviewList so LGU officers can view submitted document images directly in the review modal instead of opening file_url in a new tab, which may be blocked by pop-up blockers |
 
+## Phase 38: LGU Officer Document Viewer Fixes
+
+**Commit:** 0960236 — 2026-12-13 — "fix: JSX fragment wrapper for DocumentReviewList inline viewer modal"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 409 | `frontend/src/components/driver/DocumentUploader.tsx` | 2026-12-13 | 0960236 | 2026-12-13 | fix: JSX fragment wrapper for DocumentReviewList inline viewer modal | ./frontend/src/components/driver/ | Fixed JSX syntax error by wrapping DocumentReviewList return in React fragment `<>...</>` — multiple root-level elements caused Vite compile error "Unexpected token, expected ','" at line 383 |
+
+**Commit:** 5ee39a1 — 2026-12-13 — "fix: always show View button for LGU document review regardless of pending status"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 410 | `frontend/src/components/driver/DocumentUploader.tsx` | 2026-12-13 | 5ee39a1 | 2026-12-13 | fix: always show View button for LGU document review regardless of pending status | ./frontend/src/components/driver/ | Moved View button outside conditional block in DocumentReviewList so LGU officers can view submitted photo images for pending driver accreditation documents before approving or rejecting |
+
+
 ---
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.

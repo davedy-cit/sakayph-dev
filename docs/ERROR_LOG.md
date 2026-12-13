@@ -2202,6 +2202,33 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 **E2E Test Result**: PASS — `frontend/e2e/lgu-document-resubmission-count.spec.ts` passes (1 test, 41463ms), verifying count increments 0→1→2 across resubmit cycles and driver alert toast appears on resubmission.
 
+
+### 111. JSX Syntax Error in DocumentUploader.tsx
+
+**Error**: `Unexpected token, expected ','` at `DocumentUploader.tsx:383:4` — Vite dev server fails to compile with JSX syntax error.
+
+**Root Cause**: `DocumentReviewList` component's `return` statement had multiple root-level elements (`<div>...</div>` followed by `{/* comment */}` and `<Modal>...</Modal>`) without a React fragment wrapper.
+
+**Fix**: Wrapped the return statement in a React fragment `<>...</>` (changed `return (` to `return (<>)` and added `</>` before `);`).
+
+**Files**: `frontend/src/components/driver/DocumentUploader.tsx`
+
+**Commit**: `0960236`
+
+---
+
+### 112. View Button Not Visible for Pending Documents in LGU Document Review
+
+**Error**: In `DocumentReviewList`, LGU officers could not view submitted photo images for pending driver accreditation documents. The View button was only rendered for non-pending documents (inside `{!isPending && ...}` block), so pending documents only showed Approve/Reject buttons with no way to preview the image before approving or rejecting.
+
+**Fix**: Moved the View button outside the conditional block so it's always rendered alongside Approve/Reject buttons for pending documents.
+
+**Files**: `frontend/src/components/driver/DocumentUploader.tsx`
+
+**Commit**: `5ee39a1`
+
+---
+
 ---
 
 ## Summary Statistics (Updated)
