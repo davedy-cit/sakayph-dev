@@ -42,6 +42,8 @@ export const LGUOfficerDashboardPage: React.FC = () => {
   const [reviewNotes, setReviewNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingDocs, setIsLoadingDocs] = useState(false);
+  const [reviewingDocumentId, setReviewingDocumentId] = useState<string | null>(null);
+  const [documentReviewNotes, setDocumentReviewNotes] = useState<Record<string, string>>({});
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [stats, setStats] = useState({
     pending: 0,
@@ -155,6 +157,55 @@ export const LGUOfficerDashboardPage: React.FC = () => {
       setIsSubmitting(false);
     }
   };
+
+  // Per-document approve
+  const handleDocumentApprove = async (doc: DriverDocument, notes: string) => {
+    setReviewingDocumentId(doc.id);
+    setDocumentReviewNotes(prev => ({ ...prev, [doc.id]: notes }));
+    try {
+      await lguApi.approveDocument(doc.id, notes);
+      showToast({ type: 'success', title: `Document "${doc.file_name}" approved` });
+      setSelectedDocuments(prev =>
+        prev.map(d =>
+          d.id === doc.id
+            ? { ...d, status: 'approved' as const, reviewed_by_name: 'You', reviewed_at: new Date().toISOString() }
+            : d
+        )
+      );
+    } catch (error: any) {
+      showToast({ type: 'error', title: `Failed to approve "${doc.file_name}"`, message: error.response?.data?.detail });
+    } finally {
+      setReviewingDocumentId(null);
+    }
+  };
+
+  // Per-document reject
+  const handleDocumentReject = async (doc: DriverDocument, notes: string) => {
+    setReviewingDocumentId(doc.id);
+    setDocumentReviewNotes(prev => ({ ...prev, [doc.id]: notes }));
+    try {
+      await lguApi.rejectDocument(doc.id, notes);
+      showToast({ type: 'warning', title: `Document "${doc.file_name}" rejected` });
+      setSelectedDocuments(prev =>
+        prev.map(d =>
+          d.id === doc.id
+            ? { ...d, status: 'rejected' as const, reviewed_by_name: 'You', reviewed_at: new Date().toISOString() }
+            : d
+        )
+      );
+    } catch (error: any) {
+      showToast({ type: 'error', title: `Failed to reject "${doc.file_name}"`, message: error.response?.data?.detail });
+    } finally {
+      setReviewingDocumentId(null);
+    }
+  };
+
+  // Reset per-document review state when modal closes
+  const resetDocumentReviewState = () => {
+    setReviewingDocumentId(null);
+    setDocumentReviewNotes({});
+  };
+
 
   if (isLoading && applications.length === 0) {
     return (
@@ -333,7 +384,13 @@ export const LGUOfficerDashboardPage: React.FC = () => {
       {/* Review Modal */}
       <Modal
         isOpen={showReviewModal}
-        onClose={() => { setShowReviewModal(false); setSelectedApplication(null); setReviewAction(null); setSelectedDocuments([]); }}
+        onClose={() => {
+          setShowReviewModal(false);
+          setSelectedApplication(null);
+          setReviewAction(null);
+          setSelectedDocuments([]);
+          resetDocumentReviewState();
+        }}
         title={reviewAction ? `${reviewAction === 'approve' ? 'Approve' : 'Reject'} Application` : 'Application Details'}
         size="xl"
       >
@@ -405,33 +462,15 @@ export const LGUOfficerDashboardPage: React.FC = () => {
                   <div className="w-8 h-8 border-4 border-sakay-green border-t-transparent rounded-full animate-spin mx-auto mb-4" />
                   <p className="text-gray-600">Loading documents...</p>
                 </div>
-              ) : reviewAction ? (
+              ) : (
                 <DocumentReviewList
                   documents={selectedDocuments}
                   onView={(doc) => window.open(doc.file_url, '_blank')}
+                  onApprove={handleDocumentApprove}
+                  onReject={handleDocumentReject}
+                  reviewingDocId={reviewingDocumentId}
+                  reviewNotes={documentReviewNotes}
                 />
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {selectedDocuments.map(doc => (
-                    <div key={doc.id} className="p-3 bg-gray-50 rounded-lg">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="font-medium text-sm">{doc.file_name}</span>
-                        <StatusBadge status={doc.status} type="document" />
-                      </div>
-                      <p className="text-xs text-gray-500">{(doc.file_size / 1024).toFixed(1)} KB • {doc.mime_type}</p>
-                      {doc.file_url && (
-                        <Button variant="ghost" size="sm" className="mt-2 w-full" leftIcon={<Eye className="w-3 h-3" />} onClick={() => window.open(doc.file_url, '_blank')}>
-                          View Document
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                  {selectedDocuments.length === 0 && (
-                    <div className="col-span-full text-center py-8 text-gray-500">
-                      No documents submitted yet
-                    </div>
-                  )}
-                </div>
               )}
             </div>
 

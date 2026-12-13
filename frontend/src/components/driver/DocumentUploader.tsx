@@ -279,36 +279,102 @@ export const DocumentUploader: React.FC<DocumentUploaderProps> = ({
 };
 
 // Simple document list for LGU officer review
+// When onApprove/onReject are provided, shows per-document approve/reject buttons
 export const DocumentReviewList: React.FC<{
   documents: DriverDocument[];
   onView: (document: DriverDocument) => void;
-}> = ({ documents, onView }) => {
+  onApprove?: (document: DriverDocument, notes: string) => void;
+  onReject?: (document: DriverDocument, notes: string) => void;
+  reviewingDocId?: string | null;
+  reviewNotes?: Record<string, string>;
+  onNotesChange?: (docId: string, notes: string) => void;
+}> = ({ documents, onView, onApprove, onReject, reviewingDocId, reviewNotes = {}, onNotesChange }) => {
+  const canReview = !!onApprove && !!onReject;
+
   return (
     <div className="space-y-3">
-      {documents.map((doc) => (
-        <Card key={doc.id} className="p-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-                <FileText className="w-5 h-5 text-gray-500" />
-              </div>
-              <div>
-                <p className="font-medium text-gray-900">{doc.file_name}</p>
-                <p className="text-sm text-gray-500">
-                  {documentTypeConfig[doc.document_type]?.label} • {(doc.file_size / 1024).toFixed(1)} KB
-                </p>
-              </div>
-            </div>
+      {documents.map((doc) => {
+        const isReviewing = reviewingDocId === doc.id;
+        const docNotes = reviewNotes[doc.id] || '';
+        const isPending = doc.status === 'pending';
 
-            <div className="flex items-center gap-2">
-              <StatusBadge status={doc.status} type="document" />
-              <Button variant="secondary" size="sm" onClick={() => onView(doc)}>
-                View
-              </Button>
+        return (
+          <Card key={doc.id} className={`p-4 ${isReviewing ? 'border-sakay-green' : ''}`}>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
+                  <FileText className="w-5 h-5 text-gray-500" />
+                </div>
+                <div>
+                  <p className="font-medium text-gray-900">{doc.file_name}</p>
+                  <p className="text-sm text-gray-500">
+                    {documentTypeConfig[doc.document_type]?.label} • {(doc.file_size / 1024).toFixed(1)} KB
+                    {doc.reviewed_at && (
+                      <span className="text-xs text-gray-400 ml-2">• Reviewed {new Date(doc.reviewed_at).toLocaleDateString()}</span>
+                    )}
+                  </p>
+                  {doc.notes && (
+                    <p className="text-xs text-gray-500 mt-1">{doc.notes}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <StatusBadge status={doc.status} type="document" />
+
+                {canReview && isPending ? (
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={isReviewing}
+                      onClick={() => {
+                        const notes = window.prompt(`Add approval notes for "${doc.file_name}" (optional):`, '');
+                        onApprove?.(doc, notes || '');
+                      }}
+                    >
+                      Approve
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      disabled={isReviewing}
+                      onClick={() => {
+                        const notes = window.prompt(`Enter rejection reason for "${doc.file_name}" (required):`, '');
+                        if (notes !== null && notes.trim()) {
+                          onReject?.(doc, notes.trim());
+                        } else if (notes !== null) {
+                          // User clicked OK with empty or only whitespace
+                          // We'll let the backend handle validation, but show a visual hint
+                          onReject?.(doc, '');
+                        }
+                      }}
+                    >
+                      Reject
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1">
+                    {!isPending && (
+                      <Badge variant="gray" size="sm" className="text-xs">
+                        Reviewed
+                      </Badge>
+                    )}
+                    <Button variant="secondary" size="sm" onClick={() => onView(doc)}>
+                      View
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </Card>
-      ))}
+          </Card>
+        );
+      })}
+      {documents.length === 0 && (
+        <div className="text-center py-8 text-gray-500">
+          No documents submitted yet
+        </div>
+      )}
     </div>
   );
 };
