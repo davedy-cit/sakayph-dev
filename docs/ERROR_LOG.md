@@ -2170,6 +2170,40 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 ---
 
+### 110. Phase 4 LGU Document Resubmission Count Tracking & Driver Alerts
+
+**Error 1**: Philippine phone number format validation — E2E test registration rejected `0917...` local format phone numbers; backend validator requires international `+63...` format.
+
+**Fix**: Changed test phone numbers in `frontend/e2e/lgu-document-resubmission-count.spec.ts` to international format:
+- Driver: `+63917${suffix}`
+- LGU Officer: `+63918${suffix}`
+
+**Files**: `frontend/e2e/lgu-document-resubmission-count.spec.ts`
+
+---
+
+**Error 2**: Missing DB default (MySQL 1364) — `resubmission_count` column was NOT NULL without DEFAULT 0, causing document creation to fail with "Field 'resubmission_count' doesn't have a default value".
+
+**Fix**: Applied `ALTER TABLE driver_documents MODIFY COLUMN resubmission_count INT UNSIGNED NOT NULL DEFAULT 0` directly on the database. The migration `0006_add_resubmission_count.py` already defines `default=0`.
+
+**Files**: `backend/drivers/migrations/0006_add_resubmission_count.py` (database fix applied directly)
+
+---
+
+**Error 3**: Missing `resubmission_count` in API response — `DocumentService.resubmit_document()` incremented `resubmission_count` (line 707) but the return dict omitted it, causing `undefined` in the API response and frontend count badge to not display.
+
+**Fix**: Added `'resubmission_count': document.resubmission_count` to the return dict in `backend/drivers/services.py` (line 720).
+
+**Files**: `backend/drivers/services.py` (line 720)
+
+---
+
+**Files**: `backend/drivers/models.py`, `backend/drivers/migrations/0006_add_resubmission_count.py`, `backend/drivers/serializers.py`, `backend/drivers/services.py`, `frontend/src/types/index.ts`, `frontend/src/pages/driver/AccreditationStatusPage.tsx`, `frontend/e2e/lgu-document-resubmission-count.spec.ts`
+
+**E2E Test Result**: PASS — `frontend/e2e/lgu-document-resubmission-count.spec.ts` passes (1 test, 41463ms), verifying count increments 0→1→2 across resubmit cycles and driver alert toast appears on resubmission.
+
+---
+
 ## Summary Statistics (Updated)
 
 | Category | Count |
@@ -2178,18 +2212,19 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 | Missing URL Modules | 5 |
 | Import Errors | 1 |
 | Port/Config Conflicts | 2 |
-| Database Schema Issues | 4 |
+| Database Schema Issues | 5 |
 | Model/Field Issues | 5 |
 | Signal/Logic Conflicts | 2 |
 | JWT/Auth Config | 1 |
-| Test Fixes | 6 |
+| Test Fixes | 7 |
 | **Frontend TypeScript Errors** | **24** |
-| **Playwright/E2E Testing Errors** | **17** |
-| **Total** | **70** |
+| **Playwright/E2E Testing Errors** | **18** |
+| **Total** | **73** |
 
 ---
 
 **Last updated: 2026-12-13**
+*Fixed: Issues #108-#110 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking: phone format, missing DB default, missing resubmission_count in API response)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
 *Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*

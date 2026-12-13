@@ -578,7 +578,7 @@ export const LGUOfficerDashboardPage: React.FC = () => {
                     <Button
                       variant={reviewAction === 'approve' ? 'primary' : 'danger'}
                       onClick={handleSubmitReview}
-                      disabled={isSubmitting || (reviewAction === 'reject' && !reviewNotes.trim())}
+                      disabled={isSubmitting || (reviewAction !== 'approve' && !reviewNotes.trim())}
                     >
                       {isSubmitting ? 'Processing...' : reviewAction === 'approve' ? 'Approve' : 'Reject'}
                     </Button>

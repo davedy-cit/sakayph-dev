@@ -343,6 +343,11 @@ class DriverDocument(TimeStampedUUIDModel, SoftDeleteModel):
     )
     reviewed_at = models.DateTimeField(_('reviewed at'), null=True, blank=True)
     notes = models.TextField(_('notes'), blank=True)
+    resubmission_count = models.PositiveIntegerField(
+        _('resubmission count'),
+        default=0,
+        help_text=_('Number of times this document has been resubmitted after rejection')
+    )
 
     class Meta:
         db_table = 'driver_documents'

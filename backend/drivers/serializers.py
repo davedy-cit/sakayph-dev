@@ -196,11 +196,11 @@ class DriverDocumentSerializer(serializers.ModelSerializer):
             'file', 'file_name', 'file_size', 'mime_type', 'file_url',
             'status', 'status_display', 'expiry_date',
             'reviewed_by', 'reviewed_by_name', 'reviewed_at', 'notes',
-            'is_expired', 'created_at', 'updated_at'
+            'resubmission_count', 'is_expired', 'created_at', 'updated_at'
         ]
         read_only_fields = [
             'id', 'driver', 'file_name', 'file_size', 'mime_type',
-            'reviewed_by', 'reviewed_at', 'created_at', 'updated_at'
+            'reviewed_by', 'reviewed_at', 'created_at', 'updated_at', 'resubmission_count'
         ]
 
     def get_file_url(self, obj):

@@ -704,6 +704,7 @@ class DocumentService(BaseService):
             document.reviewed_by = None
             document.reviewed_at = None
             document.notes = notes
+            document.resubmission_count = (document.resubmission_count or 0) + 1
             document.save()
 
             self.log_action('resubmit_document', str(document.driver.id), {
@@ -715,7 +716,8 @@ class DocumentService(BaseService):
                 'success': True,
                 'message': 'Document resubmitted successfully',
                 'document_id': str(document.id),
-                'status': document.status
+                'status': document.status,
+                'resubmission_count': document.resubmission_count
             }
 
         except DriverDocument.DoesNotExist:

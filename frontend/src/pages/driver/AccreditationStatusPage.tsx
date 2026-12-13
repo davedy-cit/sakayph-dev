@@ -83,8 +83,13 @@ export const AccreditationStatusPage: React.FC = () => {
 
     setIsResubmitting(true);
     try {
-      await driverApi.resubmitDocument(resubmitDocId, resubmitFile, resubmitNotes);
-      showToast({ type: 'success', title: 'Document resubmitted successfully' });
+      const resubmittedDoc = await driverApi.resubmitDocument(resubmitDocId, resubmitFile, resubmitNotes);
+      const count = resubmittedDoc?.resubmission_count || 0;
+      showToast({
+        type: 'info',
+        title: 'Document Resubmitted',
+        message: `This document has been resubmitted ${count} time(s). Please wait for LGU officer review.`,
+      });
       setResubmitDocId(null);
       setResubmitFile(null);
       setResubmitNotes('');
@@ -368,6 +373,15 @@ export const AccreditationStatusPage: React.FC = () => {
                             <div className="mb-3 p-3 bg-red-50 border border-red-100 rounded-lg">
                               <p className="text-xs text-red-800 uppercase tracking-wide mb-1">Rejection Reason</p>
                               <p className="text-sm text-red-700">{doc.notes}</p>
+                            </div>
+                          )}
+
+                          {doc.resubmission_count > 0 && (
+                            <div className="mb-3 p-3 bg-amber-50 border border-amber-100 rounded-lg">
+                              <p className="text-xs text-amber-800 uppercase tracking-wide mb-1">Resubmission Count</p>
+                              <p className="text-sm text-amber-700 font-medium">
+                                {doc.resubmission_count} time(s) resubmitted
+                              </p>
                             </div>
                           )}
 

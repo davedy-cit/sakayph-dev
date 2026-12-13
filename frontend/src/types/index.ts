@@ -376,6 +376,7 @@ export interface DriverDocument {
   reviewed_by_name: string | null;
   reviewed_at: string | null;
   notes: string;
+  resubmission_count: number;
   is_expired: boolean;
   created_at: string;
   updated_at: string;
