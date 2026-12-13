@@ -1058,4 +1058,22 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 36: Phase 4 LGU Document Resubmission Count Tracking & Driver Alerts
+
+**Commit:** b608df1 — 2026-12-13 — "feat: Phase 4 LGU document resubmission count tracking and driver alerts"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 399 | `backend/drivers/models.py` | 2026-12-13 | b608df1 | 2026-12-13 | feat: Phase 4 LGU document resubmission count tracking and driver alerts | ./backend/drivers/ | Added `resubmission_count = models.PositiveIntegerField(default=0, ...)` field to DriverDocument model to track number of times a document has been resubmitted after rejection |
+| 400 | `backend/drivers/migrations/0006_add_resubmission_count.py` | 2026-12-13 | b608df1 | 2026-12-13 | feat: Phase 4 LGU document resubmission count tracking and driver alerts | ./backend/drivers/migrations/ | Migration: add resubmission_count field to DriverDocument model |
+| 401 | `backend/drivers/serializers.py` | 2026-12-13 | b608df1 | 2026-12-13 | feat: Phase 4 LGU document resubmission count tracking and driver alerts | ./backend/drivers/ | Added `resubmission_count` to DriverDocumentSerializer fields and read_only_fields |
+| 402 | `backend/drivers/services.py` | 2026-12-13 | b608df1 | 2026-12-13 | feat: Phase 4 LGU document resubmission count tracking and driver alerts | ./backend/drivers/ | `DocumentService.resubmit_document()` increments `resubmission_count` and includes it in the API response return dict |
+| 403 | `frontend/src/types/index.ts` | 2026-12-13 | b608df1 | 2026-12-13 | feat: Phase 4 LGU document resubmission count tracking and driver alerts | ./frontend/src/ | Added `resubmission_count: number` to DriverDocument TypeScript interface |
+| 404 | `frontend/src/pages/driver/AccreditationStatusPage.tsx` | 2026-12-13 | b608df1 | 2026-12-13 | feat: Phase 4 LGU document resubmission count tracking and driver alerts | ./frontend/src/pages/driver/ | Added amber badge showing "{count} time(s) resubmitted" when resubmission_count > 0, plus driver alert toast on resubmission with count message |
+| 405 | `frontend/src/pages/driver/LGUOfficerDashboardPage.tsx` | 2026-12-13 | b608df1 | 2026-12-13 | feat: Phase 4 LGU document resubmission count tracking and driver alerts | ./frontend/src/pages/driver/ | LGU officer dashboard updates for resubmission count tracking |
+| 406 | `frontend/e2e/lgu-document-resubmission-count.spec.ts` | 2026-12-13 | b608df1 | 2026-12-13 | feat: Phase 4 LGU document resubmission count tracking and driver alerts | ./frontend/e2e/ | New E2E test — hybrid API + Browser UI test verifying resubmission_count increments 0→1→2 across resubmit cycles and driver alert toast appears on resubmission |
+| 407 | `docs/ERROR_LOG.md` | 2026-12-13 | b608df1 | 2026-12-13 | feat: Phase 4 LGU document resubmission count tracking and driver alerts | ./docs/ | Added error log entry #110: Phase 4 resubmission count tracking - phone format (+63 vs 09), missing DB default (MySQL 1364), missing resubmission_count in API response |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
