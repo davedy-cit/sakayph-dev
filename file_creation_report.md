@@ -1076,4 +1076,14 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 37: Inline Image Viewer for LGU Officer Document Review
+
+**Commit:** c7de77e — 2026-12-13 — "feat: inline image viewer for LGU officer document review"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 408 | `frontend/src/components/driver/DocumentUploader.tsx` | 2026-12-13 | c7de77e | 2026-12-13 | feat: inline image viewer for LGU officer document review | ./frontend/src/components/driver/ | Added inline document viewer modal to DocumentReviewList so LGU officers can view submitted document images directly in the review modal instead of opening file_url in a new tab, which may be blocked by pop-up blockers |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
