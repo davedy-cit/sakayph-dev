@@ -684,6 +684,45 @@ class DocumentService(BaseService):
         except Exception as e:
             return self.handle_error(e, 'verify_document')
 
+    def resubmit_document(self, document_id: str, file, notes: str = '') -> dict:
+        """Resubmit a rejected document with a new file (driver side)."""
+        try:
+            document = DriverDocument.objects.get(id=document_id)
+
+            if document.status != DriverDocument.DocumentStatus.REJECTED:
+                return self.handle_error(
+                    ValueError('Only rejected documents can be resubmitted'),
+                    'resubmit_document'
+                )
+
+            # Update document with new file and reset to pending
+            document.file = file
+            document.file_name = file.name
+            document.file_size = file.size
+            document.mime_type = getattr(file, 'content_type', 'application/octet-stream')
+            document.status = DriverDocument.DocumentStatus.PENDING
+            document.reviewed_by = None
+            document.reviewed_at = None
+            document.notes = notes
+            document.save()
+
+            self.log_action('resubmit_document', str(document.driver.id), {
+                'document_id': document_id,
+                'document_type': document.document_type
+            })
+
+            return {
+                'success': True,
+                'message': 'Document resubmitted successfully',
+                'document_id': str(document.id),
+                'status': document.status
+            }
+
+        except DriverDocument.DoesNotExist:
+            return self.handle_error(ValueError('Document not found'), 'resubmit_document')
+        except Exception as e:
+            return self.handle_error(e, 'resubmit_document')
+
 
 class InspectionService(BaseService):
     """Service for vehicle inspection management."""

@@ -172,6 +172,37 @@ class DriverDocumentViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(driver=self.request.user)
 
+    @action(detail=True, methods=['post'])
+    def resubmit(self, request, pk=None):
+        """Resubmit a rejected document with a new file (driver side)."""
+        document = self.get_object()
+
+        if document.status != DriverDocument.DocumentStatus.REJECTED:
+            return Response(
+                {'success': False, 'error': 'Only rejected documents can be resubmitted'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        file = request.FILES.get('file')
+        if not file:
+            return Response(
+                {'success': False, 'error': 'File is required for resubmission'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        notes = request.data.get('notes', '')
+
+        service = DocumentService()
+        result = service.resubmit_document(
+            document_id=str(document.id),
+            file=file,
+            notes=notes
+        )
+
+        if result.get('success'):
+            return Response(result)
+        return Response(result, status=status.HTTP_400_BAD_REQUEST)
+
 
 class VehicleInspectionViewSet(viewsets.ModelViewSet):
     """

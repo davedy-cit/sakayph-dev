@@ -2133,6 +2133,24 @@ import { User as UserIcon, ... } from 'lucide-react';
 
 ---
 
+### 108. Daphne ASGI Server Not Restarted After Adding New `@action` Route
+
+**Error**: E2E test `driver-document-resubmission.spec.ts` fails at `expect(resubmitResponse.ok()).toBeTruthy()` — POST `/api/v1/driver/documents/{id}/resubmit/` returns HTTP 404. The `DriverDocumentViewSet.resubmit` action was added to `backend/drivers/views.py` with `@action(detail=True, methods=['post'])`, but Daphne was running with previously loaded code that didn't include the new route.
+
+**Root Cause**: Django URL patterns are loaded when the ASGI application starts. Since Daphne was started before the `resubmit` action was added to `views.py`, it had no route registered for `/api/v1/driver/documents/{id}/resubmit/`.
+
+**Fix**: Stopped the old Daphne process and restarted it:
+```bash
+daphne -b 0.0.0.0 -p 8000 sakayph.asgi:application
+```
+After restart, the `resubmit` route was registered and the E2E test passed.
+
+**Files**: `backend/drivers/views.py` (resubmit action already added), no code change needed — infrastructure fix (restart Daphne after viewset changes).
+
+**Test Results After Fix**: Driver document resubmission E2E test passes (POST resubmit returns 200, document status changes from rejected → pending).
+
+---
+
 ## Summary Statistics (Updated)
 
 | Category | Count |
@@ -2147,8 +2165,8 @@ import { User as UserIcon, ... } from 'lucide-react';
 | JWT/Auth Config | 1 |
 | Test Fixes | 6 |
 | **Frontend TypeScript Errors** | **24** |
-| **Playwright/E2E Testing Errors** | **16** |
-| **Total** | **69** |
+| **Playwright/E2E Testing Errors** | **17** |
+| **Total** | **70** |
 
 ---
 

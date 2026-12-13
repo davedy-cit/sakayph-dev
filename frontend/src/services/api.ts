@@ -358,6 +358,16 @@ export const driverApi = {
     await api.delete(`/driver/documents/${id}/`);
   },
 
+  resubmitDocument: async (id: string, file: File, notes?: string): Promise<DriverDocument> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (notes) formData.append('notes', notes);
+    const response = await api.post(`/driver/documents/${id}/resubmit/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return response.data;
+  },
+
   // ----- Inspections -----
   listInspections: async (): Promise<PaginatedResponse<VehicleInspection>> => {
     const response = await api.get('/driver/inspections/');

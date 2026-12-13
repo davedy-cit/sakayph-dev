@@ -3,15 +3,18 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
-  CheckCircle, QrCode, Download, Clock, Copy, ArrowLeft, RefreshCw, ExternalLink
+  CheckCircle, QrCode, Download, Clock, Copy, ArrowLeft, RefreshCw, ExternalLink,
+  FileText, Upload, AlertTriangle
 } from 'lucide-react';
-import type { DriverAccreditation, BadgeData } from '../../types';
+import type { DriverAccreditation, BadgeData, DriverDocument } from '../../types';
 import { driverApi } from '../../services/api';
 import { AccreditationBadge } from '../../components/driver/AccreditationBadge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
+import { Input } from '../../components/ui/Input';
+import { Spinner } from '../../components/ui/Spinner';
 import { useToast } from '../../contexts/ToastContext';
 
 export const AccreditationStatusPage: React.FC = () => {
@@ -22,6 +25,15 @@ export const AccreditationStatusPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [showQRModal, setShowQRModal] = useState(false);
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
+
+  // Document resubmission state
+  const [documents, setDocuments] = useState<DriverDocument[]>([]);
+  const [isLoadingDocs, setIsLoadingDocs] = useState(false);
+  const [isResubmitting, setIsResubmitting] = useState(false);
+  const [resubmittingDocId, setResubmittingDocId] = useState<string | null>(null);
+  const [resubmitFile, setResubmitFile] = useState<File | null>(null);
+  const [resubmitDocId, setResubmitDocId] = useState<string | null>(null);
+  const [resubmitNotes, setResubmitNotes] = useState('');
 
   const loadAccreditation = useCallback(async () => {
     try {
@@ -47,6 +59,47 @@ export const AccreditationStatusPage: React.FC = () => {
   useEffect(() => {
     loadAccreditation();
   }, [loadAccreditation]);
+
+  // Load documents for resubmission
+  const loadDocuments = useCallback(async () => {
+    setIsLoadingDocs(true);
+    try {
+      const response = await driverApi.listDocuments();
+      setDocuments(response.results || []);
+    } catch (error) {
+      console.warn('Could not load documents:', error);
+    } finally {
+      setIsLoadingDocs(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDocuments();
+  }, [loadDocuments]);
+
+  // Handle document resubmission
+  const handleResubmit = async () => {
+    if (!resubmitDocId || !resubmitFile) return;
+
+    setIsResubmitting(true);
+    try {
+      await driverApi.resubmitDocument(resubmitDocId, resubmitFile, resubmitNotes);
+      showToast({ type: 'success', title: 'Document resubmitted successfully' });
+      setResubmitDocId(null);
+      setResubmitFile(null);
+      setResubmitNotes('');
+      await loadDocuments();
+      await loadAccreditation();
+    } catch (error: any) {
+      showToast({
+        type: 'error',
+        title: 'Failed to resubmit document',
+        message: error.response?.data?.detail || error.message,
+      });
+    } finally {
+      setIsResubmitting(false);
+    }
+  };
 
   // Generate QR code on the frontend from the verification URL when backend
   // does not provide a qr_code_url
@@ -271,6 +324,106 @@ export const AccreditationStatusPage: React.FC = () => {
             </div>
           </CardContent>
         </Card>
+
+        {/* Document Resubmission */}
+        {accreditation && documents.length > 0 && (
+          <Card className="mt-6">
+            <CardHeader
+              title="Document Resubmission"
+              subtitle="Resubmit rejected documents with corrected files"
+            />
+            <CardContent>
+              {isLoadingDocs ? (
+                <div className="text-center py-8">
+                  <Spinner size="lg" />
+                  <p className="mt-4 text-gray-600">Loading documents...</p>
+                </div>
+              ) : (
+                <>
+                  {documents.filter(d => d.status === 'rejected').length === 0 ? (
+                    <div className="text-center py-8 text-gray-500">
+                      <FileText className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                      <p className="text-lg font-medium text-gray-900 mb-1">No Rejected Documents</p>
+                      <p className="text-gray-500">All your documents have been approved or are pending review.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <p className="text-sm text-gray-500 mb-4">
+                        The following documents were rejected. Please review the rejection notes and resubmit with corrected files.
+                      </p>
+                      {documents.filter(d => d.status === 'rejected').map(doc => (
+                        <div key={doc.id} className="p-4 bg-gray-50 rounded-lg border border-gray-100">
+                          <div className="flex items-start justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                              <FileText className="w-5 h-5 text-gray-400" />
+                              <div>
+                                <p className="font-medium text-gray-900">{doc.file_name}</p>
+                                <p className="text-sm text-gray-500">{doc.document_type_display}</p>
+                              </div>
+                            </div>
+                            <StatusBadge status={doc.status} type="document" size="sm" />
+                          </div>
+
+                          {doc.notes && (
+                            <div className="mb-3 p-3 bg-red-50 border border-red-100 rounded-lg">
+                              <p className="text-xs text-red-800 uppercase tracking-wide mb-1">Rejection Reason</p>
+                              <p className="text-sm text-red-700">{doc.notes}</p>
+                            </div>
+                          )}
+
+                          <div className="space-y-3">
+                            <input
+                              type="file"
+                              accept="image/*,application/pdf"
+                              onChange={(e) => {
+                                if (e.target.files?.[0]) {
+                                  setResubmitFile(e.target.files[0]);
+                                  setResubmitDocId(doc.id);
+                                }
+                              }}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-sakay-green focus:border-transparent text-sm disabled:bg-gray-100"
+                              disabled={isResubmitting && resubmittingDocId === doc.id}
+                            />
+                            <Input
+                              label="Resubmission Notes (optional)"
+                              value={resubmitNotes}
+                              onChange={(e) => setResubmitNotes(e.target.value)}
+                              helperText="Add notes explaining what you corrected"
+                              disabled={isResubmitting && resubmittingDocId === doc.id}
+                            />
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={handleResubmit}
+                              disabled={!resubmitFile || isResubmitting || resubmittingDocId === doc.id}
+                              isLoading={isResubmitting && resubmittingDocId === doc.id}
+                              leftIcon={<Upload className="w-4 h-4" />}
+                            >
+                              {resubmittingDocId === doc.id ? 'Resubmitting...' : 'Resubmit Document'}
+                            </Button>
+                            {resubmitDocId === doc.id && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => {
+                                  setResubmitDocId(null);
+                                  setResubmitFile(null);
+                                  setResubmitNotes('');
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* LGU Info */}
         {accreditation && (

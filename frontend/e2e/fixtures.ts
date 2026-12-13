@@ -112,6 +112,14 @@ export async function uploadDocument(request: APIRequestContext, token: string, 
   return response;
 }
 
+export async function resubmitDocument(request: APIRequestContext, token: string, documentId: string, fileData: FormData) {
+  const response = await request.post(`${API_DRIVER}/documents/${documentId}/resubmit/`, {
+    headers: { Authorization: `Bearer ${token}` },
+    multipart: fileData,
+  });
+  return response;
+}
+
 export async function getAccreditationStatus(request: APIRequestContext, token: string) {
   // Correct endpoint is /api/v1/driver/accreditation/me/
   const response = await request.get(`${API_DRIVER}/accreditation/me/`, {
