@@ -295,6 +295,7 @@ export const DocumentReviewList: React.FC<{
   const [viewingDoc, setViewingDoc] = React.useState<DriverDocument | null>(null);
 
   return (
+    <>
     <div className="space-y-3">
       {documents.map((doc) => {
         const isReviewing = reviewingDocId === doc.id;
@@ -414,5 +415,6 @@ export const DocumentReviewList: React.FC<{
         </div>
       )}
     </Modal>
+    </>
   );
 };
