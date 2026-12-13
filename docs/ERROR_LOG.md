@@ -2151,6 +2151,25 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 ---
 
+### 109. LGU Document Resubmission Review E2E Test (Phase 3) — No Errors
+
+**Error**: None — Phase 3 E2E test `frontend/e2e/lgu-document-resubmission-review.spec.ts` passed on first run.
+
+**Context**: Phase 3 of LGU Officer Dashboard Enhancement — LGU Document Resubmission Review. Tests the complete document resubmission lifecycle from the LGU officer's perspective: LGU rejects document → Driver resubmits → LGU reviews resubmitted document → Verify final status.
+
+**Fix Applied**: No code changes required. Existing backend endpoints (LGUDocumentViewSet.approve/reject) and frontend UI (DocumentReviewList) already support resubmitted document review. The E2E test verifies the full lifecycle end-to-end:
+- Phase A (API): Register driver + LGU officer → submit accreditation → LGU rejects document via API
+- Phase B (UI): Inject LGU token → LGU dashboard → verify rejected document not in pending list
+- Phase C (API): Driver resubmits document via API → status back to pending
+- Phase D (UI): Navigate back to LGU dashboard → verify resubmitted document visible as pending → approve via UI
+- Phase E (API): Verify final document status is "approved"
+
+**Test Result**: PASS — 39.5 seconds, all phases verified.
+
+**Files**: `frontend/e2e/lgu-document-resubmission-review.spec.ts` (new)
+
+---
+
 ## Summary Statistics (Updated)
 
 | Category | Count |
