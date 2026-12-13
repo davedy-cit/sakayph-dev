@@ -1032,4 +1032,20 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 34: Phase 2 Driver Document Resubmission Workflow (Driver Side)
+
+**Commit:** 058ef35 — 2026-12-13 — "feat: Phase 2 driver document resubmission workflow (driver side)"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 389 | `backend/drivers/services.py` | 2026-12-13 | 058ef35 | 2026-12-13 | feat: Phase 2 driver document resubmission workflow (driver side) | ./backend/drivers/ | Added `resubmit_document(document_id, file, notes)` to DocumentService — resets document from 'rejected' to 'pending', replaces file, clears reviewed_by/reviewed_at/notes |
+| 390 | `backend/drivers/views.py` | 2026-12-13 | 058ef35 | 2026-12-13 | feat: Phase 2 driver document resubmission workflow (driver side) | ./backend/drivers/ | Added `@action(detail=True, methods=['post'])` `resubmit` to DriverDocumentViewSet — POST `/api/v1/driver/documents/{id}/resubmit/` validates document is rejected, requires file in request.FILES, calls service |
+| 391 | `frontend/e2e/fixtures.ts` | 2026-12-13 | 058ef35 | 2026-12-13 | feat: Phase 2 driver document resubmission workflow (driver side) | ./frontend/e2e/ | Added `resubmitDocument(request, token, documentId, fileData)` helper — POST multipart/form-data to `/driver/documents/{id}/resubmit/` |
+| 392 | `frontend/src/pages/driver/AccreditationStatusPage.tsx` | 2026-12-13 | 058ef35 | 2026-12-13 | feat: Phase 2 driver document resubmission workflow (driver side) | ./frontend/src/pages/driver/ | Added Document Resubmission Card section showing rejected docs with file upload, notes input, Resubmit/Cancel buttons |
+| 393 | `frontend/src/services/api.ts` | 2026-12-13 | 058ef35 | 2026-12-13 | feat: Phase 2 driver document resubmission workflow (driver side) | ./frontend/src/services/ | Added `resubmitDocument(id, file, notes?)` to driverApi — POSTs multipart/form-data to `/driver/documents/{id}/resubmit/` |
+| 394 | `frontend/e2e/driver-document-resubmission.spec.ts` | 2026-12-13 | 058ef35 | 2026-12-13 | feat: Phase 2 driver document resubmission workflow (driver side) | ./frontend/e2e/ | New E2E test — registers driver + LGU officer, submits accreditation with docs, LGU rejects doc, driver navigates to /driver/accreditation/status, verifies rejected doc with resubmit option, resubmits via API, verifies status back to pending |
+| 395 | `docs/ERROR_LOG.md` | 2026-12-13 | 058ef35 | 2026-12-13 | feat: Phase 2 driver document resubmission workflow (driver side) | ./docs/ | Added error log entry #108: Daphne ASGI server not restarted after adding new @action route (404 on resubmit endpoint, fixed by restarting Daphne) |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
