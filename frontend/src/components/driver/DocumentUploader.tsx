@@ -291,6 +291,9 @@ export const DocumentReviewList: React.FC<{
 }> = ({ documents, onView, onApprove, onReject, reviewingDocId, reviewNotes = {}, onNotesChange }) => {
   const canReview = !!onApprove && !!onReject;
 
+  // Inline document viewer state
+  const [viewingDoc, setViewingDoc] = React.useState<DriverDocument | null>(null);
+
   return (
     <div className="space-y-3">
       {documents.map((doc) => {
@@ -360,7 +363,7 @@ export const DocumentReviewList: React.FC<{
                         Reviewed
                       </Badge>
                     )}
-                    <Button variant="secondary" size="sm" onClick={() => onView(doc)}>
+                    <Button variant="secondary" size="sm" onClick={() => setViewingDoc(doc)}>
                       View
                     </Button>
                   </div>
@@ -376,5 +379,40 @@ export const DocumentReviewList: React.FC<{
         </div>
       )}
     </div>
+
+    {/* Document Viewer Modal */}
+    <Modal
+      isOpen={!!viewingDoc}
+      onClose={() => setViewingDoc(null)}
+      title={viewingDoc?.file_name}
+      size="lg"
+    >
+      {viewingDoc && viewingDoc.file_url && (
+        <div className="text-center">
+          {viewingDoc.mime_type.startsWith('image/') ? (
+            <img
+              src={viewingDoc.file_url}
+              alt={viewingDoc.file_name}
+              className="max-w-full max-h-[60vh] rounded-lg shadow-lg"
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center py-12">
+              <FileText className="w-16 h-16 text-gray-300 mb-4" />
+              <p className="text-gray-600">
+                PDF Document -{' '}
+                <a
+                  href={viewingDoc.file_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sakay-green hover:underline"
+                >
+                  Open in new tab
+                </a>
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 };
