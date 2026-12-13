@@ -364,11 +364,12 @@ export const DocumentReviewList: React.FC<{
                         Reviewed
                       </Badge>
                     )}
-                    <Button variant="secondary" size="sm" onClick={() => setViewingDoc(doc)}>
-                      View
-                    </Button>
                   </div>
                 )}
+
+                <Button variant="secondary" size="sm" onClick={() => setViewingDoc(doc)}>
+                  View
+                </Button>
               </div>
             </div>
           </Card>
