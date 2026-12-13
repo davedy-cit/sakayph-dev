@@ -7,6 +7,7 @@ import { ArrowLeft } from 'lucide-react';
 import { paymentApi } from '../../services/paymentApi';
 import type { Wallet } from '../../types';
 import { Button } from '../../components/ui/Button';
+import { AccreditationCTA } from '../../components/driver/AccreditationCTA';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Card } from '../../components/ui/Card';
@@ -94,9 +95,12 @@ export const DriverWalletPage: React.FC = () => {
             </p>
           </div>
         </div>
-        <Button onClick={() => setShowTopupModal(true)} variant="primary" fullWidth={false}>
-          Top Up Wallet
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => setShowTopupModal(true)} variant="primary" fullWidth={false}>
+            Top Up Wallet
+          </Button>
+          <AccreditationCTA />
+        </div>
       </div>
 
       {/* Wallet Balance Card */}

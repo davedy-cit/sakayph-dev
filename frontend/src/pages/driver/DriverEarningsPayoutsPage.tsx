@@ -8,6 +8,7 @@ import { paymentApi } from '../../services/paymentApi';
 import type { Wallet, Payout, Receipt, PayoutStatus } from '../../types';
 import { WalletCard } from '../../components/common/WalletCard';
 import { Button } from '../../components/ui/Button';
+import { AccreditationCTA } from '../../components/driver/AccreditationCTA';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Card } from '../../components/ui/Card';
@@ -151,13 +152,16 @@ export const DriverEarningsPayoutsPage: React.FC = () => {
             </p>
           </div>
         </div>
-        <Button
-          onClick={() => navigate('/driver/payouts/coming-soon')}
-          variant="primary"
-          fullWidth={false}
-        >
-          Request Payout
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={() => navigate('/driver/payouts/coming-soon')}
+            variant="primary"
+            fullWidth={false}
+          >
+            Request Payout
+          </Button>
+          <AccreditationCTA />
+        </div>
       </div>
 
       {/* Wallet Balance Card */}

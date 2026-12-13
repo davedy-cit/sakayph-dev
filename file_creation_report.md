@@ -1003,6 +1003,22 @@ Redirect Request Payout button and WalletCard payout request to `/driver/payouts
 | 376 | `frontend/src/pages/driver/DriverEarningsPayoutsPage.tsx` | 2026-12-12 | fe6c58f | 2026-12-12 | feat: mark payout and account settings as coming soon | ./frontend/src/pages/driver/ | Changed Request Payout button onClick from `setShowPayoutModal(true)` to `navigate('/driver/payouts/coming-soon')`. Changed WalletCard `onPayoutRequest` from `setShowPayoutModal(true)` to `navigate('/driver/payouts/coming-soon')`. |
 | 377 | `frontend/src/pages/passenger/PassengerDashboardPage.tsx` | 2026-12-12 | fe6c58f | 2026-12-12 | feat: mark payout and account settings as coming soon | ./frontend/src/pages/passenger/ | Changed Account Settings button `onClick` from `navigate('/passenger/profile')` to `showToast({ type: 'info', title: 'Account settings coming soon' })`, matching Help Center button pattern. |
 
+### Step 32: Driver Accreditation Workflow E2E Test & Fixes (2026-12-13 — pending commit)
+
+Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 passing test phases. Fixed 3 issues: strict mode violation on `text=Verified`, strict mode violation on `text=Badge Number`, and wrong response field assertion (`valid`/`is_valid` → `success`/`verified`).
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 378 | `frontend/e2e/driver-accreditation-workflow.spec.ts` | 2026-12-13 | — | — | feat: add hybrid driver accreditation workflow E2E test (API setup + Browser UI) | ./frontend/e2e/ | Hybrid E2E test covering: Phase A (API registration/OTP/application), Phase B (Browser UI LGU officer approval), Phase C (Browser UI driver accreditation status), Phase D (API badge public verification). All 3 tests pass. |
+| 379 | `frontend/src/components/driver/AccreditationCTA.tsx` | 2026-12-13 | — | — | feat: add accreditation CTA component for driver dashboard | ./frontend/src/components/driver/ | Accreditation call-to-action component that redirects to accreditation registration when driver is not verified, or shows verified status badge when driver is verified. Verified drivers are not affected. |
+| 380 | `backend/drivers/views.py` | 2026-12-13 | — | — | fix: correct User.objects.get() field name in test endpoints | ./backend/drivers/ | Fixed `User.objects.get(user_id=user_id)` → `User.objects.get(id=user_id)` in `test_create_lgu_officer_profile` and `test_promote_to_staff` test endpoints (prevents 500 errors). |
+| 381 | `frontend/src/pages/driver/DriverDashboardPage.tsx` | 2026-12-13 | — | — | feat: add accreditation CTA to driver dashboard | ./frontend/src/pages/driver/ | Added accreditation call-to-action card and updated Go Online button to redirect to accreditation when not verified. |
+| 382 | `frontend/src/pages/driver/DriverWalletPage.tsx` | 2026-12-13 | — | — | feat: add accreditation CTA to driver wallet page | ./frontend/src/pages/driver/ | Added accreditation call-to-action card to wallet page. |
+| 383 | `frontend/src/pages/driver/DriverRideTrackingPage.tsx` | 2026-12-13 | — | — | feat: add accreditation CTA to driver ride tracking page | ./frontend/src/pages/driver/ | Added accreditation call-to-action card to ride tracking page. |
+| 384 | `frontend/playwright-report/index.html` | 2026-12-13 | — | — | test: update Playwright report with accreditation workflow results | ./frontend/playwright-report/ | Playwright HTML report updated with accreditation workflow test results. |
+| 385 | `memory/driver-accreditation-workflow-test-fix.md` | 2026-12-13 | — | — | docs: document driver accreditation workflow test fixes | ./memory/ | Documentation of 3 errors encountered and fixes applied to driver accreditation workflow E2E test. |
+| 386 | `memory/MEMORY.md` | 2026-12-13 | — | — | docs: add pointer to driver accreditation workflow test fix | ./memory/ | Added pointer to driver-accreditation-workflow-test-fix.md in memory index. |
+
 ---
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.

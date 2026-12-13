@@ -159,6 +159,14 @@ export const DriverDashboardPage: React.FC = () => {
   }, [activeRideRequest]);
 
   const handleGoOnline = async () => {
+    // Verified, non-expired drivers can go online normally.
+    // Not-verified or expired drivers are redirected to accreditation
+    // instead of being blocked by a disabled button.
+    if (!accreditation || !accreditation.is_verified || accreditation.is_expired) {
+      navigate(accreditationAction.path);
+      return;
+    }
+
     try {
       await authApi.goOnline();
       setIsOnline(true);
@@ -287,6 +295,78 @@ export const DriverDashboardPage: React.FC = () => {
   const documents = profile.documents;
   const trainings = profile.trainings;
 
+  // Determines the accreditation call-to-action shown on the dashboard.
+  // Returns the button label, target path, and visual variant based on the
+  // driver's current accreditation state.
+  const getAccreditationAction = () => {
+    if (!accreditation) {
+      return {
+        label: 'Apply for Accreditation',
+        path: '/driver/registration',
+        variant: 'primary' as const,
+        icon: <Shield className="w-5 h-5" />,
+      };
+    }
+    switch (accreditation.accreditation_status) {
+      case 'pending':
+      case 'document_review':
+        return {
+          label: 'Check Application Status',
+          path: '/driver/accreditation/status',
+          variant: 'outline' as const,
+          icon: <Shield className="w-5 h-5" />,
+        };
+      case 'rejected':
+        return {
+          label: 'Re-apply for Accreditation',
+          path: '/driver/registration',
+          variant: 'primary' as const,
+          icon: <Shield className="w-5 h-5" />,
+        };
+      case 'verified':
+        if (accreditation.is_expired) {
+          return {
+            label: 'Renew Accreditation',
+            path: '/driver/registration',
+            variant: 'primary' as const,
+            icon: <Shield className="w-5 h-5" />,
+          };
+        }
+        return {
+          label: 'View Accreditation Status',
+          path: '/driver/accreditation/status',
+          variant: 'outline' as const,
+          icon: <Shield className="w-5 h-5" />,
+        };
+      default:
+        return {
+          label: 'Accreditation Status',
+          path: '/driver/accreditation/status',
+          variant: 'outline' as const,
+          icon: <Shield className="w-5 h-5" />,
+        };
+    }
+  };
+
+  const accreditationAction = getAccreditationAction();
+
+  // Whether the prominent accreditation CTA banner should be shown.
+  // Verified, non-expired drivers are unaffected — the banner is not
+  // rendered for them.
+  const shouldShowAccreditationBanner =
+    !accreditation ||
+    accreditation.accreditation_status !== 'verified' ||
+    accreditation.is_expired;
+
+  const accreditationBannerSubtitle =
+    accreditation?.accreditation_status === 'verified' && accreditation.is_expired
+      ? 'Your accreditation has expired. Renew to continue accepting rides.'
+      : !accreditation
+        ? 'Apply for accreditation to start accepting rides.'
+        : accreditation.accreditation_status === 'rejected'
+          ? 'Your application was rejected. Re-apply to continue.'
+          : 'Complete your accreditation to go online.';
+
   // Stats
   const expiringDocs = documents.filter(d => d.is_expired || (d.expiry_date && new Date(d.expiry_date) < new Date(Date.now() + 30 * 24 * 60 * 60 * 1000))).length;
   const pendingDocs = documents.filter(d => d.status === 'pending').length;
@@ -314,7 +394,6 @@ export const DriverDashboardPage: React.FC = () => {
                   variant={isOnline ? 'danger' : 'primary'}
                   size="sm"
                   onClick={isOnline ? handleGoOffline : handleGoOnline}
-                  disabled={!accreditation?.is_verified}
                 >
                   {isOnline ? 'Go Offline' : 'Go Online'}
                 </Button>
@@ -358,6 +437,34 @@ export const DriverDashboardPage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Accreditation Call-to-Action Banner */}
+        {shouldShowAccreditationBanner && (
+          <div className="mb-8">
+            <Card className="border-amber-200 bg-amber-50">
+              <CardHeader
+                title="Accreditation Action Required"
+                subtitle={accreditationBannerSubtitle}
+                action={
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => navigate(accreditationAction.path)}
+                  >
+                    {accreditationAction.label}
+                  </Button>
+                }
+              />
+              <CardContent>
+                <p className="text-sm text-amber-800">
+                  Tap below to {accreditationAction.path === '/driver/registration'
+                    ? 'submit your accreditation application'
+                    : 'check your accreditation status'}.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        )}
 
         {/* Quick Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
@@ -517,10 +624,19 @@ export const DriverDashboardPage: React.FC = () => {
               <CardHeader title="Quick Actions" />
               <CardContent>
                 <div className="space-y-3">
-                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/accreditation/status')}>
-                    <Shield className="w-5 h-5" />
-                    <span>Accreditation Status</span>
-                  </Button>
+                  {(() => {
+                    const action = getAccreditationAction();
+                    return (
+                      <Button
+                        variant={action.variant}
+                        className="w-full justify-start gap-3"
+                        onClick={() => navigate(action.path)}
+                      >
+                        {action.icon}
+                        <span>{action.label}</span>
+                      </Button>
+                    );
+                  })()}
                   <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/documents')}>
                     <FileText className="w-5 h-5" />
                     <span>Manage Documents</span>

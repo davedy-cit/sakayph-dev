@@ -532,7 +532,7 @@ def test_create_lgu_officer_profile(request):
     from drivers.models import LGUUnit, LGUOfficerProfile
 
     try:
-        user = User.objects.get(user_id=user_id)
+        user = User.objects.get(id=user_id)
     except User.DoesNotExist:
         return Response(
             {'error': 'User not found'},
@@ -561,7 +561,7 @@ def test_create_lgu_officer_profile(request):
         'success': True,
         'created': created,
         'profile_id': str(profile.id),
-        'user_id': str(user.user_id),
+        'user_id': str(user.id),
         'lgu_unit_code': lgu_unit.code
     }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
@@ -595,7 +595,7 @@ def test_promote_to_staff(request):
     from accounts.models import User
 
     try:
-        user = User.objects.get(user_id=user_id)
+        user = User.objects.get(id=user_id)
     except User.DoesNotExist:
         return Response(
             {'error': 'User not found'},

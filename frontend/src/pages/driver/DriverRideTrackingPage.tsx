@@ -17,6 +17,7 @@ import type { Ride, LatLng } from '../../types';
 import { rideApi } from '../../services/rideApi';
 import { mapsService, decodePolyline } from '../../services/maps';
 import { Button } from '../../components/ui/Button';
+import { AccreditationCTA } from '../../components/driver/AccreditationCTA';
 import { Card, CardHeader, CardContent, CardFooter } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { ConfirmModal } from '../../components/ui/Modal';
@@ -263,6 +264,7 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
                 <span className={`w-2 h-2 rounded-full ${isOngoing ? 'bg-orange-500' : 'bg-green-500'}`} />
                 {isMatched ? 'Matched' : isOngoing ? 'Ongoing' : ride.status}
               </span>
+              <AccreditationCTA className="ml-2" />
             </div>
           </div>
         </div>
