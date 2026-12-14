@@ -1158,11 +1158,12 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ## Phase 44: LGU Officer Accreditation Search and Filter Fix
 
-**Commit:** 0a9c353 — 2026-12-14 15:30:00 +0800 — "fix: make LGU accreditation pending endpoint respect status, search, and ordering query params"
+**Commit:** 5369fbb — 2026-12-14 15:30:00 +0800 — "fix: make LGU accreditation pending endpoint respect status, search, and ordering query params"
 
 | Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
 |-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
-| 421 | `backend/drivers/views.py` | 2026-12-14 | 0a9c353 | 2026-12-14 15:30:00 +0800 | fix: make LGU accreditation pending endpoint respect status, search, and ordering query params | ./backend/drivers/ | Fixed LGUAccreditationViewSet.pending() action to respect `status`, `search`, and `ordering` query parameters instead of hardcoding the filter to PENDING/DOCUMENT_REVIEW only. When `status` param is provided, filters by that status; otherwise defaults to PENDING/DOCUMENT_REVIEW. Search filters across driver full_name, phone, and badge_number using Q objects. Ordering applies order_by based on the `ordering` param. |
+| 421 | `backend/drivers/views.py` | 2026-12-14 | 0a9c353 | 2026-12-14 15:30:00 +0800 | fix: make LGU accreditation pending endpoint respect status, search, and ordering query params | ./backend/drivers/ | Initial fix: LGUAccreditationViewSet.pending() now respects `status`, `search`, and `ordering` query parameters instead of hardcoding PENDING/DOCUMENT_REVIEW filter. When `status` param is provided, filters by that status; otherwise defaults to PENDING/DOCUMENT_REVIEW. |
+| 422 | `backend/drivers/views.py` | 2026-12-14 | 5369fbb | 2026-12-14 15:45:00 +0800 | fix: make LGU accreditation pending endpoint respect status, search, and ordering query params | ./backend/drivers/ | Refined fix: when no `status` param is provided (e.g. "All Statuses" filter), show ALL applications regardless of status instead of defaulting to PENDING/DOCUMENT_REVIEW. Verified via live API: status=verified returns verified apps, no param returns all apps, search=Juan finds by name, search=MM-QC-002-2026-00003 finds by badge number, ordering=-issued_at applies sort. Combined status+search+ordering all work together. |
 
 ---
 
