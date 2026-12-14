@@ -1136,4 +1136,14 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 42: LGU Document View — Include Approved Documents Alongside Pending
+
+**Commit:** 9bccfcc — 2026-12-14 14:53:27 +0800 — "fix: LGU document view lists all documents including approved ones"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 419 | `backend/drivers/views.py` | 2026-12-14 | 9bccfcc | 2026-12-14 14:53:27 +0800 | fix: LGU document view lists all documents including approved ones | ./backend/drivers/ | Removed status=PENDING filter from LGUDocumentViewSet.get_queryset() so the View Docs modal lists ALL documents (pending, approved, rejected) for the officer's LGU unit instead of only pending documents; kept LGU unit and application ID filters |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
