@@ -154,7 +154,7 @@ export const LGUOfficerDashboardPage: React.FC = () => {
       loadApplications();
       loadStats();
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to submit review', message: error.response?.data?.detail });
+      showToast({ type: 'error', title: 'Failed to submit review', message: error.response?.data?.error || error.response?.data?.detail });
     } finally {
       setIsSubmitting(false);
     }
@@ -167,15 +167,23 @@ export const LGUOfficerDashboardPage: React.FC = () => {
     try {
       await lguApi.approveDocument(doc.id, notes);
       showToast({ type: 'success', title: `Document "${doc.file_name}" approved` });
-      setSelectedDocuments(prev =>
-        prev.map(d =>
-          d.id === doc.id
-            ? { ...d, status: 'approved' as const, reviewed_by_name: 'You', reviewed_at: new Date().toISOString() }
-            : d
-        )
+
+      // Compute updated documents and update state
+      const updatedDocs = selectedDocuments.map(d =>
+        d.id === doc.id
+          ? { ...d, status: 'approved' as const, reviewed_by_name: 'You', reviewed_at: new Date().toISOString() }
+          : d
       );
+      setSelectedDocuments(updatedDocs);
+
+      // Auto-finalize accreditation when all documents are approved via per-document review
+      const allReviewed = updatedDocs.every(d => d.status !== 'pending');
+      const allApproved = updatedDocs.every(d => d.status === 'approved');
+      if (allReviewed && allApproved && selectedApplication) {
+        await finalizeApprovedAccreditation();
+      }
     } catch (error: any) {
-      showToast({ type: 'error', title: `Failed to approve "${doc.file_name}"`, message: error.response?.data?.detail });
+      showToast({ type: 'error', title: `Failed to approve "${doc.file_name}"`, message: error.response?.data?.error || error.response?.data?.detail });
     } finally {
       setReviewingDocumentId(null);
     }
@@ -196,7 +204,7 @@ export const LGUOfficerDashboardPage: React.FC = () => {
         )
       );
     } catch (error: any) {
-      showToast({ type: 'error', title: `Failed to reject "${doc.file_name}"`, message: error.response?.data?.detail });
+      showToast({ type: 'error', title: `Failed to reject "${doc.file_name}"`, message: error.response?.data?.error || error.response?.data?.detail });
     } finally {
       setReviewingDocumentId(null);
     }
@@ -231,12 +239,32 @@ export const LGUOfficerDashboardPage: React.FC = () => {
     setIsFinalizing(true);
     try {
       if (allApproved) {
-        await lguApi.approveAccreditation(selectedApplication.id, finalizeNotes.trim());
-        showToast({ type: 'success', title: 'Accreditation verified — all documents approved' });
+        await finalizeApprovedAccreditation();
       } else {
         await lguApi.rejectAccreditation(selectedApplication.id, finalizeNotes.trim());
         showToast({ type: 'success', title: 'Accreditation rejected — document issues found' });
+        setShowReviewModal(false);
+        setSelectedApplication(null);
+        setReviewAction(null);
+        setSelectedDocuments([]);
+        resetDocumentReviewState();
+        loadApplications();
+        loadStats();
       }
+    } catch (error: any) {
+      showToast({ type: 'error', title: 'Failed to finalize review', message: error.response?.data?.error || error.response?.data?.detail });
+    } finally {
+      setIsFinalizing(false);
+    }
+  };
+
+  // Finalize accreditation with approve action (used by manual Finalize Review and auto-finalize after per-document approval)
+  const finalizeApprovedAccreditation = async () => {
+    if (!selectedApplication) return;
+    setIsFinalizing(true);
+    try {
+      await lguApi.approveAccreditation(selectedApplication.id, finalizeNotes.trim());
+      showToast({ type: 'success', title: 'Accreditation verified — all documents approved' });
       setShowReviewModal(false);
       setSelectedApplication(null);
       setReviewAction(null);
@@ -245,7 +273,7 @@ export const LGUOfficerDashboardPage: React.FC = () => {
       loadApplications();
       loadStats();
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to finalize review', message: error.response?.data?.detail });
+      showToast({ type: 'error', title: 'Failed to finalize review', message: error.response?.data?.error || error.response?.data?.detail });
     } finally {
       setIsFinalizing(false);
     }

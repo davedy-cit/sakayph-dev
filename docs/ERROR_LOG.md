@@ -2249,6 +2249,28 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 ---
 
+### 114. LGU Officer Document Approval Not Reflecting in Driver Accreditation Status
+
+**Error**: LGU officer (+639171000008) approves driver (+639210000002)'s submitted documents via per-document review in the LGU dashboard, but the driver's accreditation status does not change from `pending`/`document_review` to `verified`. Document-level approval alone updates individual document statuses but does not finalize accreditation — the LGU officer must separately call `approveAccreditation` (via "Finalize Review" button). Additionally, backend error responses use `'error'` key (from `BaseService.handle_error` in `core/services.py`) but the frontend looked for `'detail'` key, so error messages (e.g., franchise requirement check failure in `_approve_application` for public utility vehicles without active franchise) were silently swallowed — toasts showed only "Failed to submit review" / "Failed to finalize review" with no detail.
+
+**Root Cause**: Two issues:
+1. **Per-document approve does not auto-finalize accreditation**: `handleDocumentApprove` updates individual document statuses locally but never triggers `handleFinalizeReview`. The driver's accreditation remains unchanged until the LGU officer manually clicks "Finalize Review" (which calls `approveAccreditation` → `_approve_application` → sets accreditation to VERIFIED).
+2. **Backend error key mismatch**: `handle_error()` returns `{'success': False, 'error': str(error), 'context': context}` but frontend reads `error.response?.data?.detail` which is always `undefined`, so the actual error reason (e.g., franchise check failure) was never displayed.
+
+**Fix Applied**:
+1. **Auto-finalize after per-document approval** (`frontend/src/pages/driver/LGUOfficerDashboardPage.tsx`): In `handleDocumentApprove`, after updating a document's status to `approved`, check if all documents are now reviewed and all are approved. If so, automatically call `finalizeApprovedAccreditation()` to set accreditation status to `VERIFIED`.
+2. **Extracted `finalizeApprovedAccreditation` helper**: Shared function used by both manual `handleFinalizeReview` and auto-finalize from `handleDocumentApprove`, avoiding code duplication.
+3. **Fixed error message key** (5 places): Changed `error.response?.data?.detail` to `error.response?.data?.error || error.response?.data?.detail` in `handleSubmitReview`, `handleDocumentApprove`, `handleDocumentReject`, `handleFinalizeReview`, and `finalizeApprovedAccreditation` so backend error messages are properly displayed.
+
+**Files**:
+- `frontend/src/pages/driver/LGUOfficerDashboardPage.tsx` — auto-finalize logic, helper function, error key fixes
+
+**Verification**: TypeScript compiles cleanly (`tsc --noEmit` passes with 0 errors). Per-document approval now automatically finalizes accreditation when all documents are approved. Backend error messages (e.g., franchise check failure) are now shown in error toasts instead of being silently swallowed.
+
+**Commit**: pending
+
+---
+
 ## Summary Statistics (Updated)
 
 | Category | Count |
@@ -2262,14 +2284,14 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 | Signal/Logic Conflicts | 2 |
 | JWT/Auth Config | 1 |
 | Test Fixes | 7 |
-| **Frontend TypeScript Errors** | **24** |
+| **Frontend TypeScript Errors** | **25** |
 | **Playwright/E2E Testing Errors** | **19** |
-| **Total** | **74** |
+| **Total** | **75** |
 
 ---
 
 **Last updated: 2026-12-14**
-*Fixed: Issues #108-#113 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking: phone format, missing DB default, missing resubmission_count in API response, Franchise Registration E2E Test selector timeout + double API call)*
+*Fixed: Issues #108-#114 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking: phone format, missing DB default, missing resubmission_count in API response, Franchise Registration E2E Test selector timeout + double API call, LGU Officer Document Approval not reflecting in accreditation status — auto-finalize + error key fix)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
 *Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*
