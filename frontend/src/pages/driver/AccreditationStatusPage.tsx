@@ -6,7 +6,7 @@ import {
   CheckCircle, QrCode, Download, Clock, Copy, ArrowLeft, RefreshCw, ExternalLink,
   FileText, Upload, AlertTriangle, Truck
 } from 'lucide-react';
-import type { DriverAccreditation, BadgeData, DriverDocument } from '../../types';
+import type { DriverAccreditation, BadgeData, DriverDocument, DocumentType } from '../../types';
 import { driverApi } from '../../services/api';
 import { AccreditationBadge } from '../../components/driver/AccreditationBadge';
 import { Button } from '../../components/ui/Button';
@@ -176,6 +176,15 @@ export const AccreditationStatusPage: React.FC = () => {
     );
   }
 
+  const requirementTypes: { type: DocumentType; label: string }[] = [
+    { type: 'license', label: "Valid Driver's License" },
+    { type: 'vehicle_inspection', label: 'Vehicle Inspection Certificate' },
+    { type: 'franchise', label: 'Franchise / Permit' },
+    { type: 'medical', label: 'Medical Certificate' },
+    { type: 'police_clearance', label: 'Police Clearance' },
+    { type: 'training', label: 'Training Certificate' },
+  ];
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
@@ -299,14 +308,7 @@ export const AccreditationStatusPage: React.FC = () => {
           <CardHeader title="Requirements Status" />
           <CardContent>
             <div className="space-y-3">
-              {[
-                { type: 'license', label: "Valid Driver's License" },
-                { type: 'vehicle_inspection', label: 'Vehicle Inspection Certificate' },
-                { type: 'franchise', label: 'Franchise / Permit' },
-                { type: 'medical', label: 'Medical Certificate' },
-                { type: 'police_clearance', label: 'Police Clearance' },
-                { type: 'training', label: 'Training Certificate' },
-              ] as { type: DocumentType; label: string }[].map(({ type, label }) => {
+              {requirementTypes.map(({ type, label }) => {
                 const doc = documents.find(d => d.document_type === type);
                 const isApproved = doc?.status === 'approved';
                 return (
