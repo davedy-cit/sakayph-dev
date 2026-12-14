@@ -1221,4 +1221,20 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 49: Driver Ride Request Decline — Declined Rides Stay Declined (No Reappear on Refresh)
+
+**Commit:** pending — 2026-12-15 — "fix: driver decline() now sets ride status to DECLINED so declined requests do not reappear"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 436 | `backend/rides/models.py` | 2026-12-15 | pending | 2026-12-15 | fix: driver decline() now sets ride status to DECLINED so declined requests do not reappear | ./backend/rides/ | Added `DECLINED = 'declined', _('Declined')` to `RideStatus` TextChoices enum between REQUESTED and MATCHED |
+| 437 | `backend/rides/views.py` | 2026-12-15 | pending | 2026-12-15 | fix: driver decline() now sets ride status to DECLINED so declined requests do not reappear | ./backend/rides/ | Modified `decline()` endpoint to set `ride.status = Ride.RideStatus.DECLINED`, save with `update_fields=['status', 'updated_at']`, and broadcast WebSocket `ride.status_changed` event (mirroring `accept()` pattern) |
+| 438 | `frontend/src/types/index.ts` | 2026-12-15 | pending | 2026-12-15 | fix: driver decline() now sets ride status to DECLINED so declined requests do not reappear | ./frontend/src/types/ | Added `'declined'` to `RideStatus` union type so TypeScript accepts the new backend status value |
+| 439 | `frontend/src/pages/driver/DriverDashboardPage.tsx` | 2026-12-15 | pending | 2026-12-15 | fix: driver decline() now sets ride status to DECLINED so declined requests do not reappear | ./frontend/src/pages/driver/ | Removed `declinedRideIdsRef` useRef workaround, removed frontend filtering by declined ride IDs, simplified `handleRideDeclined` — backend now handles exclusion automatically via `status=REQUESTED` filter |
+| 440 | `backend/rides/tests.py` | 2026-12-15 | pending | 2026-12-15 | fix: driver decline() now sets ride status to DECLINED so declined requests do not reappear | ./backend/rides/ | Updated `test_driver_decline_ride` assertion from `Ride.RideStatus.REQUESTED` to `Ride.RideStatus.DECLINED` |
+| 441 | `docs/ERROR_LOG.md` | 2026-12-15 | pending | 2026-12-15 | fix: driver decline() now sets ride status to DECLINED so declined requests do not reappear | ./docs/ | Added error log entry #118 documenting the driver decline reappearance bug root cause and fix; updated Last updated date to 2026-12-15 |
+| 442 | `docs/steps/feature-04-trip-execution.md` | 2026-12-15 | pending | 2026-12-15 | fix: driver decline() now sets ride status to DECLINED so declined requests do not reappear | ./docs/steps/ | Updated "Declined ride filtering" row in Current State table; updated existing "Driver decline keeps looping" error entry; added new session Errors & Fixes Log entry |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.

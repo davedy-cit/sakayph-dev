@@ -2350,8 +2350,31 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 ---
 
-**Last updated: 2026-12-14**
-*Fixed: Issues #108-#117 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking, Franchise Registration E2E Test fixes, LGU Officer Document Approval auto-finalize + error key fix, Driver Registration Personal Information pre-fill from AuthContext.user, Driver Registration Document Redundancy & Label Mismatch fixes, Driver Accreditation Requirements Status not updating upon LGU approval)*
+### 118. Driver Ride Request Decline — Declined Rides Reappear After Page Refresh
+
+**Error**: Driver declining a ride request causes the ride to reappear on every page refresh and every 5-second poll. Driver `+639210000010` saw 26 tricycle ride requests that kept reappearing after decline.
+
+**Root Cause**: Backend `decline()` endpoint in `backend/rides/views.py` only called `self.log_driver_action('decline_ride', ...)` but never changed `Ride.status` from `REQUESTED` to `DECLINED`. Since `list_requests()` filters `status=Ride.RideStatus.REQUESTED`, declined rides remained visible indefinitely. The frontend `declinedRideIdsRef` (`useRef<Set<string>>`) worked around this locally but reset to empty on page reload, causing previously declined rides to reappear.
+
+**Fix Applied**:
+1. **`backend/rides/models.py`**: Added `DECLINED = 'declined', _('Declined')` to `RideStatus` TextChoices enum.
+2. **`backend/rides/views.py`**: Modified `decline()` to set `ride.status = Ride.RideStatus.DECLINED`, save with `update_fields=['status', 'updated_at']`, and broadcast WebSocket `ride.status_changed` event to all ride participants (mirroring `accept()`).
+3. **`frontend/src/types/index.ts`**: Added `'declined'` to `RideStatus` union type.
+4. **`frontend/src/pages/driver/DriverDashboardPage.tsx`**: Removed `declinedRideIdsRef` workaround, removed frontend filtering by declined ride IDs, simplified `handleRideDeclined` — backend now handles exclusion automatically via status filter.
+5. **`backend/rides/tests.py`**: Updated `test_driver_decline_ride` to expect `Ride.RideStatus.DECLINED` instead of `Ride.RideStatus.REQUESTED`.
+
+**Files**:
+- `backend/rides/models.py`
+- `backend/rides/views.py`
+- `frontend/src/types/index.ts`
+- `frontend/src/pages/driver/DriverDashboardPage.tsx`
+- `backend/rides/tests.py`
+
+**Verification**: All 57 backend tests pass including `test_driver_decline_ride`. Playwright E2E `driver-ride-request-monitoring.spec.ts` passes (PASS 1, FAIL 0). Driver monitoring still only shows real passenger REQUESTED ride requests — declined rides are properly excluded via backend `status=REQUESTED` filter. Fix applies to all drivers (new and existing) since it's a backend endpoint change, not driver-specific.
+
+---
+**Last updated: 2026-12-15**
+*Fixed: Issues #108-#117 plus #118 (Driver Ride Request Decline — Declined Rides Reappear After Page Refresh)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
 *Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*

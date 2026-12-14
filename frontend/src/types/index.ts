@@ -513,7 +513,7 @@ export const REGISTRATION_STEPS: { step: RegistrationStep; title: string; descri
 
 export type RideModeType = 'tricycle' | 'jeepney' | 'uv_express' | 'habal_habal' | 'etrike' | 'car';
 
-export type RideStatus = 'requested' | 'matched' | 'driver_en_route' | 'ongoing' | 'completed' | 'cancelled';
+export type RideStatus = 'requested' | 'declined' | 'matched' | 'driver_en_route' | 'ongoing' | 'completed' | 'cancelled';
 
 export interface RideMode {
   mode_code: RideModeType;

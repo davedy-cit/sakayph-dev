@@ -44,8 +44,6 @@ export const DriverDashboardPage: React.FC = () => {
   const [showRideRequestModal, setShowRideRequestModal] = useState(false);
   const [pollInterval, setPollInterval] = useState<ReturnType<typeof setInterval> | null>(null);
 
-  // Track declined ride IDs to prevent them from reappearing in the polling loop
-  const declinedRideIdsRef = useRef<Set<string>>(new Set());
 
   // Active ride state
   const [activeRide, setActiveRide] = useState<Ride | null>(null);
@@ -111,9 +109,6 @@ export const DriverDashboardPage: React.FC = () => {
         const response = await rideApi.listRideRequests();
         let requests = response.requests || [];
 
-        // Filter out rides the driver has already declined
-        requests = requests.filter(r => !declinedRideIdsRef.current.has(r.id));
-
         // Filter ride requests to match the driver's primary vehicle type
         const primaryVehicleType = profile?.primary_vehicle?.vehicle_type;
         if (primaryVehicleType) {
@@ -151,7 +146,6 @@ export const DriverDashboardPage: React.FC = () => {
   }, [showToast, loadProfile, navigate]);
 
   const handleRideDeclined = useCallback((rideId: string) => {
-    declinedRideIdsRef.current.add(rideId);
     setRideRequests(prev => prev.filter(r => r.id !== rideId));
     if (activeRideRequest?.id === rideId) {
       setActiveRideRequest(null);

@@ -610,15 +610,21 @@ class PakyawanGroupMatchingTest(TestCase):
 
     def test_match_pakyawan_group_max_size_cap(self):
         """Test that group size is capped at max_group_size."""
-        passengers = []
-        for i in range(5):
-            p = create_user(phone=f'+63912345679{i}', full_name=f'Passenger {i}', role='passenger')
-            passengers.append(p)
+        passengers = [
+            create_user(phone='+639123456790', full_name='Passenger 0', role='passenger'),
+            create_user(phone='+639123456791', full_name='Passenger 1', role='passenger'),
+            create_user(phone='+639123456792', full_name='Passenger 2', role='passenger'),
+            create_user(phone='+639123456793', full_name='Passenger 3', role='passenger'),
+            create_user(phone='+639123456794', full_name='Passenger 4', role='passenger'),
+        ]
 
-        rides = []
-        for p in passengers:
-            ride = self._create_requested_ride(p, self.shared_mode, self.pickup_location, self.dropoff_location)
-            rides.append(ride)
+        rides = [
+            self._create_requested_ride(passengers[0], self.shared_mode, self.pickup_location, self.dropoff_location),
+            self._create_requested_ride(passengers[1], self.shared_mode, self.pickup_location, self.dropoff_location),
+            self._create_requested_ride(passengers[2], self.shared_mode, self.pickup_location, self.dropoff_location),
+            self._create_requested_ride(passengers[3], self.shared_mode, self.pickup_location, self.dropoff_location),
+            self._create_requested_ride(passengers[4], self.shared_mode, self.pickup_location, self.dropoff_location),
+        ]
 
         result = self.service.match_pakyawan_group(
             ride_requests=[str(r.id) for r in rides],
@@ -1112,9 +1118,9 @@ class RideBookingApiTests(TestCase):
         url = reverse('driver-decline-ride', kwargs={'ride_id': ride.id})
         response = self.client.post(url, {}, format='json')
         self.assertEqual(response.status_code, 200)
-        # Ride should still be REQUESTED (decline doesn't change status)
+        # Ride should now be DECLINED (decline changes status)
         ride.refresh_from_db()
-        self.assertEqual(ride.status, Ride.RideStatus.REQUESTED)
+        self.assertEqual(ride.status, Ride.RideStatus.DECLINED)
         self.assertIsNone(ride.driver)
 
     def test_driver_start_ride(self):

@@ -133,6 +133,7 @@ class Ride(TimeStampedUUIDModel, SoftDeleteModel, StatusModel):
 
     class RideStatus(models.TextChoices):
         REQUESTED = 'requested', _('Requested')
+        DECLINED = 'declined', _('Declined')
         MATCHED = 'matched', _('Matched')
         DRIVER_EN_ROUTE = 'driver_en_route', _('Driver En Route')
         ONGOING = 'ongoing', _('Ongoing')

@@ -20,7 +20,7 @@
 | Route: /driver/rides/:rideId | ✅ Complete | Added to `frontend/src/App.tsx` |
 | Route: /passenger/rides/:rideId | ✅ Complete | Replaced placeholder in `frontend/src/App.tsx` |
 | Post-accept redirect | ✅ Complete | `handleRideAccepted` navigates to `/driver/rides/:rideId` |
-| Declined ride filtering | ✅ Complete | `declinedRideIdsRef` in DriverDashboardPage.tsx |
+| Declined ride filtering | ✅ Complete | Backend `decline()` sets status to DECLINED; `list_requests()` excludes DECLINED rides automatically |
 | Driver ride request visibility | ✅ Complete | Removed `listActiveRides()` early-return block |
 | Real-time location tracking (WebSocket) | ❌ Not started | Django Channels + Redis not configured |
 | SOS Bantay emergency alerts | ❌ Not started | No SOS model, no WebSocket broadcast |
@@ -36,7 +36,7 @@
 
 - **Error**: Driver could not see ride requests after polling fix — **Root cause**: Polling effect called `listActiveRides()` first; if driver had any active ride (even from previous testing), it returned early without calling `listRideRequests()` — **Fix**: Removed `listActiveRides()` call from polling effect; ride requests are now always fetched when driver is online (`frontend/src/pages/driver/DriverDashboardPage.tsx`)
 
-- **Error**: Driver decline keeps looping — ride reappears after declining — **Root cause**: Backend `decline()` doesn't change ride status; ride stays REQUESTED and reappears in polling — **Fix**: Added `declinedRideIdsRef` (`useRef<Set<string>>`) to track declined ride IDs; filtered out from polling results; `handleRideDeclined` adds ID to ref before removing from local state
+- **Error**: Driver decline keeps looping — ride reappears after declining — **Root cause**: Backend `decline()` doesn't change ride status; ride stays REQUESTED and reappears in polling — **Fix**: Originally added `declinedRideIdsRef` (`useRef<Set<string>>`) frontend workaround; later replaced with backend fix — added `DECLINED` to `RideStatus` enum in `backend/rides/models.py`, fixed `decline()` in `backend/rides/views.py` to set `ride.status = Ride.RideStatus.DECLINED` and broadcast WebSocket `ride.status_changed`; removed frontend `declinedRideIdsRef` workaround since backend now handles exclusion automatically
 
 - **Error**: "You already have an active ride." error when accepting — **Root cause**: Driver account (Juan Dela Cruz) had active ride `3a31307c` in MATCHED status from earlier testing — backend blocks accepting new rides when one is already active — **Fix**: Cancelled all active rides via Django shell (`python manage.py shell`); also kept active ride check in backend accept view (correct behavior) but removed it from frontend polling so ride requests remain visible
 
@@ -52,6 +52,10 @@
 - **Error**: `SynchronousOnlyOperation` during teardown of `test_connect_as_non_participant_rejected` — **Root cause**: `create_user()` (a sync ORM write) was called directly inside the async test method; sync DB access from async context raises `SynchronousOnlyOperation` — **Fix**: removed the inner `create_user` call and reused `self.non_participant`, which is created in the synchronous `setUp()`. All 5 WebSocket tests now pass.
 - **Error**: `test_sos_alert_str` failed — `'Active' not found in 'SOS Alert {...} - active'` — **Root cause**: `SOSAlert.__str__` renders the stored TextChoices value `active` (lowercase); the test asserted `'Active'` — **Fix**: corrected the assertion to `'active'` (lowercase). All 18 safety tests now pass.
 - **Error**: RideTrackingMap driver marker never appeared on the map — **Root cause**: the JSX driver `<Marker>` was gated on `driverMarkerRef.current`, a ref only populated inside a `useEffect` that never triggers a re-render, so the marker never mounted — **Fix**: gate the driver Marker on `driverPos` directly and use `MAP_ICONS.driver` for the icon.
+
+#### Session: 2026-12-15 — Driver Ride Decline Status Fix
+
+- **Error**: Declined ride reappears on driver dashboard after page refresh — **Root cause**: Backend `decline()` only logs the action but never changes ride status; ride stays REQUESTED and reappears in `list_requests()` polling every 5s; frontend `declinedRideIdsRef` resets on reload — **Fix**: Added `DECLINED` to `RideStatus` enum (`backend/rides/models.py`); fixed `decline()` endpoint (`backend/rides/views.py`) to set `ride.status = Ride.RideStatus.DECLINED`, save, and broadcast WebSocket `ride.status_changed`; removed `declinedRideIdsRef` from `frontend/src/pages/driver/DriverDashboardPage.tsx`; added `'declined'` to frontend `RideStatus` type (`frontend/src/types/index.ts`); updated `test_driver_decline_ride` to expect DECLINED status (`backend/rides/tests.py`). All 57 backend tests pass; Playwright E2E `driver-ride-request-monitoring.spec.ts` passes (PASS 1, FAIL 0).
 - **Error**: `TypeError: driverMarkerRef.current.setRotationAngle is not a function` crashed `RideTrackingMap` on mount — **Root cause**: core Leaflet 1.9.4 has no `setRotationAngle` (that method is from the uninstalled `leaflet-rotatedmarker` plugin) — **Fix**: removed the bogus `setRotationAngle` call; kept `setLatLng` for position updates.
 - **Error**: Vitest marker assertions returned 0 — **Root cause**: Leaflet renders marker icons as `img.leaflet-marker-icon`; there is no `.leaflet-marker` class — **Fix**: updated test selectors to `.leaflet-marker-icon`. All 17 component tests now pass (7 RideTrackingMap + 10 SOSButton).
 - **Browser e2e (Playwright)**: `trip-execution-flow.spec.ts` and `simple-test.spec.ts` pass. The 16 other failures are pre-existing Feature #2 (Driver Onboarding registration/OTP/accreditation) tests, unrelated to Feature #4.

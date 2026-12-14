@@ -679,8 +679,22 @@ class DriverRideViewSet(viewsets.GenericViewSet):
         try:
             ride = Ride.objects.get(id=ride_id, status=Ride.RideStatus.REQUESTED)
 
-            # Just log the decline - no state change since driver wasn't assigned yet
+            ride.status = Ride.RideStatus.DECLINED
+            ride.save(update_fields=['status', 'updated_at'])
+
             self.log_driver_action('decline_ride', str(driver.pk), str(ride.id))
+
+            # Broadcast status change to all ride participants via WebSocket
+            channel_layer = get_channel_layer()
+            async_to_sync(channel_layer.group_send)(
+                f'ride_{ride.id}',
+                {
+                    'type': 'ride.status_changed',
+                    'ride_id': str(ride.id),
+                    'status': ride.status,
+                    'timestamp': timezone.now().isoformat(),
+                }
+            )
 
             return Response({
                 'message': 'Ride request declined.',
