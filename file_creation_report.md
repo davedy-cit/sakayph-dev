@@ -1156,4 +1156,14 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 44: LGU Officer Accreditation Search and Filter Fix
+
+**Commit:** 0a9c353 — 2026-12-14 15:30:00 +0800 — "fix: make LGU accreditation pending endpoint respect status, search, and ordering query params"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 421 | `backend/drivers/views.py` | 2026-12-14 | 0a9c353 | 2026-12-14 15:30:00 +0800 | fix: make LGU accreditation pending endpoint respect status, search, and ordering query params | ./backend/drivers/ | Fixed LGUAccreditationViewSet.pending() action to respect `status`, `search`, and `ordering` query parameters instead of hardcoding the filter to PENDING/DOCUMENT_REVIEW only. When `status` param is provided, filters by that status; otherwise defaults to PENDING/DOCUMENT_REVIEW. Search filters across driver full_name, phone, and badge_number using Q objects. Ordering applies order_by based on the `ordering` param. |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
