@@ -1204,4 +1204,21 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 48: Driver Accreditation Status Babel Fix + New Document Inputs
+
+**Commit:** `4423194` — 2026-12-14 21:42:14 +0800 — "fix: Babel parse error in AccreditationStatusPage Requirements Checklist"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 433 | `frontend/src/pages/driver/AccreditationStatusPage.tsx` | 2026-12-14 | 4423194 | 2026-12-14 21:42:14 +0800 | fix: Babel parse error in AccreditationStatusPage Requirements Checklist | ./frontend/src/pages/driver/ | Moved inline TypeScript `as { type: DocumentType; label: string }[]` type assertion array out of JSX expression container into typed `requirementTypes` const declared before component return |
+
+**Commit:** `ce0a488` — 2026-12-14 21:54:25 +0800 — "feat: add Medical Certificate, Police Clearance, Training Certificate inputs to driver registration"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 434 | `frontend/src/types/index.ts` | 2026-12-14 | ce0a488 | 2026-12-14 21:54:25 +0800 | feat: add Medical Certificate, Police Clearance, Training Certificate inputs to driver registration | ./frontend/src/types/ | Added `medical_image`, `police_clearance_image`, `training_image: File | null` fields to `DriverRegistrationFormData` interface |
+| 435 | `frontend/src/pages/driver/DriverRegistrationPage.tsx` | 2026-12-14 | ce0a488 | 2026-12-14 21:54:25 +0800 | feat: add Medical Certificate, Police Clearance, Training Certificate inputs to driver registration | ./frontend/src/pages/driver/ | Added 3 fields to form state init, 3 FileUpload inputs in Step 4 (Medical Certificate, Police Clearance, Training Certificate), and 3 document entries in handleSubmit |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
