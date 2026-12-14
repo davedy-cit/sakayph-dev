@@ -327,12 +327,35 @@ class LGUAccreditationViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=['get'])
     def pending(self, request):
         """List pending accreditation applications."""
-        queryset = self.get_queryset().filter(
-            accreditation_status__in=[
-                DriverAccreditation.AccreditationStatus.PENDING,
-                DriverAccreditation.AccreditationStatus.DOCUMENT_REVIEW
-            ]
-        )
+        queryset = self.get_queryset()
+
+        # Status filter: if provided, filter by that status; otherwise default
+        # to pending and document_review applications.
+        status = request.query_params.get('status')
+        if status:
+            queryset = queryset.filter(accreditation_status=status)
+        else:
+            queryset = queryset.filter(
+                accreditation_status__in=[
+                    DriverAccreditation.AccreditationStatus.PENDING,
+                    DriverAccreditation.AccreditationStatus.DOCUMENT_REVIEW
+                ]
+            )
+
+        # Search filter across driver full name, phone, and badge number.
+        search = request.query_params.get('search')
+        if search:
+            queryset = queryset.filter(
+                Q(driver__full_name__icontains=search)
+                | Q(driver__phone__icontains=search)
+                | Q(badge_number__icontains=search)
+            )
+
+        # Ordering.
+        ordering = request.query_params.get('ordering')
+        if ordering:
+            queryset = queryset.order_by(ordering)
+
         page = self.paginate_queryset(queryset)
         if page is not None:
             serializer = self.get_serializer(page, many=True)
