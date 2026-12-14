@@ -178,10 +178,18 @@ export const LGUOfficerDashboardPage: React.FC = () => {
       setSelectedDocuments(updatedDocs);
 
       // Auto-finalize accreditation when all documents are approved via per-document review
+      // Keep the modal open so the officer can still see all submitted documents
       const allReviewed = updatedDocs.every(d => d.status !== 'pending');
       const allApproved = updatedDocs.every(d => d.status === 'approved');
       if (allReviewed && allApproved && selectedApplication) {
-        await finalizeApprovedAccreditation();
+        try {
+          await lguApi.approveAccreditation(selectedApplication.id, finalizeNotes.trim());
+          showToast({ type: 'success', title: 'Accreditation verified — all documents approved' });
+          loadApplications();
+          loadStats();
+        } catch (error: any) {
+          showToast({ type: 'error', title: 'Failed to finalize accreditation', message: error.response?.data?.error || error.response?.data?.detail });
+        }
       }
     } catch (error: any) {
       showToast({ type: 'error', title: `Failed to approve "${doc.file_name}"`, message: error.response?.data?.error || error.response?.data?.detail });
