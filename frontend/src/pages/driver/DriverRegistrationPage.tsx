@@ -1,5 +1,5 @@
 // Driver Registration Page - Multi-step Form
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
 import { REGISTRATION_STEPS, type RegistrationStep, type DriverRegistrationFormData, type VehicleRegistrationData, type LGUUnit } from '../../types';
@@ -14,6 +14,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { useToast } from '../../contexts/ToastContext';
 import { useMediaQuery } from '../../hooks';
+import { useAuth } from '../../contexts/AuthContext';
 
 const GENDER_OPTIONS = [
   { value: 'male', label: 'Male' },
@@ -44,6 +45,7 @@ const DEFAULT_SEAT_CAPACITY: Record<string, number> = {
 export const DriverRegistrationPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { user, userLoaded } = useAuth();
   const isMobile = useMediaQuery('(max-width: 768px)');
 
   const [currentStep, setCurrentStep] = useState<RegistrationStep>(1);
@@ -56,9 +58,9 @@ export const DriverRegistrationPage: React.FC = () => {
 
   const [formData, setFormData] = useState<DriverRegistrationFormData>({
     // Step 1: Personal
-    full_name: '',
-    phone: '',
-    email: '',
+    full_name: user?.full_name || '',
+    phone: user?.phone || '',
+    email: user?.email || '',
     date_of_birth: '',
     gender: '',
     // Step 2: License
@@ -94,6 +96,20 @@ export const DriverRegistrationPage: React.FC = () => {
     // Step 6: Review
     terms_accepted: false,
   });
+
+  // Pre-fill Personal Information from the registered user profile when it loads
+  // asynchronously. Only fills fields that are still empty so user edits are not
+  // overwritten. Runs when userLoaded becomes true and user is available.
+  useEffect(() => {
+    if (userLoaded && user) {
+      setFormData(prev => ({
+        ...prev,
+        full_name: prev.full_name || user.full_name || '',
+        phone: prev.phone || user.phone || '',
+        email: prev.email || user.email || '',
+      }));
+    }
+  }, [user, userLoaded]);
 
   // Fallback LGU data for development (when backend endpoint is not accessible)
   const fallbackLGUs: LGUUnit[] = [

@@ -2284,14 +2284,35 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 | Signal/Logic Conflicts | 2 |
 | JWT/Auth Config | 1 |
 | Test Fixes | 7 |
-| **Frontend TypeScript Errors** | **25** |
+| **Frontend TypeScript Errors** | **26** |
 | **Playwright/E2E Testing Errors** | **19** |
-| **Total** | **75** |
+| **Total** | **76** |
+
+### 115. Driver Registration Personal Information Not Pre-filled from Registration Data
+
+**Error**: In `DriverRegistrationPage.tsx`, the Step 1 Personal Information section (`full_name`, `phone`, `email`) is initialized to empty strings (`''`), forcing drivers to re-enter their full name, phone number, and email address even though they already provided these during account registration. This creates redundant data entry and a poor onboarding experience.
+
+**Root Cause**: `useState<DriverRegistrationFormData>()` initialized `full_name`, `phone`, and `email` to `''` without reading the already-authenticated user's profile from `AuthContext`. The `user` object (containing `full_name`, `phone`, `email`) is available via `useAuth()` but was never consumed by the registration page.
+
+**Fix Applied**:
+1. Imported `useEffect` from React and `useAuth` from `../../contexts/AuthContext`.
+2. Destructured `const { user, userLoaded } = useAuth();` in the component.
+3. Initialized `full_name`, `phone`, `email` from `user?.full_name || ''`, `user?.phone || ''`, `user?.email || ''` so fields are pre-filled immediately when the profile is already loaded.
+4. Added a `useEffect` that runs when `userLoaded && user` become true, pre-filling only fields that are still empty (`prev.full_name || user.full_name`, etc.) so user edits are never overwritten. This covers the async case where the profile loads after the component mounts.
+
+**Files**: `frontend/src/pages/driver/DriverRegistrationPage.tsx`
+
+**Behavior**:
+- If user profile is already loaded on mount: fields pre-filled immediately.
+- If profile loads asynchronously: `useEffect` populates empty fields once `userLoaded` is true.
+- Fields remain fully editable — pre-fill is a suggestion, not a lock.
+
+**Verification**: TypeScript compiles cleanly (`tsc --noEmit` passes with 0 errors). No runtime errors expected — `useAuth` throws only if used outside `AuthProvider`, and `DriverRegistrationPage` is rendered within `AuthProvider` via the route guard.
 
 ---
 
 **Last updated: 2026-12-14**
-*Fixed: Issues #108-#114 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking: phone format, missing DB default, missing resubmission_count in API response, Franchise Registration E2E Test selector timeout + double API call, LGU Officer Document Approval not reflecting in accreditation status — auto-finalize + error key fix)*
+*Fixed: Issues #108-#115 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking, Franchise Registration E2E Test fixes, LGU Officer Document Approval auto-finalize + error key fix, Driver Registration Personal Information pre-fill from AuthContext.user)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
 *Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*
