@@ -1179,4 +1179,18 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 46: Driver Registration Document Redundancy & Label Mismatch Fixes
+
+**Commit:** `1221c50` — 2026-12-14 20:55:57 +0800 — "fix: resolve driver registration document redundancy and label mismatch between form, LGU modal, and dashboard"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 426 | `frontend/src/components/driver/DocumentUploader.tsx` | 2026-12-14 | 1221c50 | 2026-12-14 20:55:57 +0800 | fix: resolve driver registration document redundancy and label mismatch between form, LGU modal, and dashboard | ./frontend/src/components/driver/ | Added `export` keyword to `documentTypeConfig` const so DriverDashboardPage can import friendly document type labels |
+| 427 | `frontend/src/types/index.ts` | 2026-12-14 | 1221c50 | 2026-12-14 20:55:57 +0800 | fix: resolve driver registration document redundancy and label mismatch between form, LGU modal, and dashboard | ./frontend/src/types/ | Removed orphaned `or_image`, `cr_image`, `insurance_image` fields from `DriverRegistrationFormData`; kept `franchise_image` |
+| 428 | `frontend/src/pages/driver/DriverRegistrationPage.tsx` | 2026-12-14 | 1221c50 | 2026-12-14 20:55:57 +0800 | fix: resolve driver registration document redundancy and label mismatch between form, LGU modal, and dashboard | ./frontend/src/pages/driver/ | Removed orphaned Step 4 fields from state and render; relabeled Step 3 FileUpload fields ("OR Image"→"OR / Vehicle Document", "CR Image"→"Franchise / CR Document", "Insurance Image"→"Insurance / Vehicle Document"); relabeled Step 4 franchise_image ("Other Documents"→"Franchise Document") |
+| 429 | `frontend/src/pages/driver/DriverDashboardPage.tsx` | 2026-12-14 | 1221c50 | 2026-12-14 20:55:57 +0800 | fix: resolve driver registration document redundancy and label mismatch between form, LGU modal, and dashboard | ./frontend/src/pages/driver/ | Imported `documentTypeConfig`; fixed Documents card label rendering from raw snake_case to friendly label with fallback; added Truck icon and Franchise Management button |
+| 430 | `docs/ERROR_LOG.md` | 2026-12-14 | 1221c50 | 2026-12-14 20:55:57 +0800 | fix: resolve driver registration document redundancy and label mismatch between form, LGU modal, and dashboard | ./docs/ | Added error log entry #116 documenting document redundancy and label mismatch fixes; updated Last updated date |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
