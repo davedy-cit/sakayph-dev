@@ -1193,4 +1193,15 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 47: Driver Accreditation Requirements Status Not Updating Upon LGU Approval
+
+**Commit:** `71b6cff` — 2026-12-14 21:17:12 +0800 — "fix: driver accreditation requirements status not updating upon LGU approval"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 431 | `frontend/src/pages/driver/AccreditationStatusPage.tsx` | 2026-12-14 | 71b6cff | 2026-12-14 21:17:12 +0800 | fix: driver accreditation requirements status not updating upon LGU approval | ./frontend/src/pages/driver/ | Rewrote Requirements Checklist to derive status from the documents array (document_type + status + expiry_date) instead of non-existent accreditation expiry fields (commented out in accounts/models.py lines 342-343, Feature #2 TODO); added handleRefresh reloading both accreditation and documents on refresh |
+| 432 | `docs/ERROR_LOG.md` | 2026-12-14 | 71b6cff | 2026-12-14 21:17:12 +0800 | fix: driver accreditation requirements status not updating upon LGU approval | ./docs/ | Added error log entry #117 documenting the Requirements Status bug root cause and fix; updated Last updated date |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
