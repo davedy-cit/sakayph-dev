@@ -386,7 +386,11 @@ export const driverApi = {
   },
 
   createFranchise: async (data: Omit<Franchise, 'id' | 'created_at' | 'updated_at' | 'vehicle_plate' | 'lgu_unit_name' | 'is_active' | 'is_expired' | 'days_until_expiry'>): Promise<Franchise> => {
-    const response = await api.post('/driver/franchises/', data);
+    const response = await api.post('/driver/franchises/', data, {
+      headers: {
+        ...(data instanceof FormData && { 'Content-Type': 'multipart/form-data' }),
+      },
+    });
     return response.data;
   },
 
