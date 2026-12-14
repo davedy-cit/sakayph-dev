@@ -329,18 +329,11 @@ class LGUAccreditationViewSet(viewsets.ModelViewSet):
         """List pending accreditation applications."""
         queryset = self.get_queryset()
 
-        # Status filter: if provided, filter by that status; otherwise default
-        # to pending and document_review applications.
+        # Status filter: if provided, filter by that status; otherwise show
+        # all applications regardless of status (e.g. "All Statuses" filter).
         status = request.query_params.get('status')
         if status:
             queryset = queryset.filter(accreditation_status=status)
-        else:
-            queryset = queryset.filter(
-                accreditation_status__in=[
-                    DriverAccreditation.AccreditationStatus.PENDING,
-                    DriverAccreditation.AccreditationStatus.DOCUMENT_REVIEW
-                ]
-            )
 
         # Search filter across driver full name, phone, and badge number.
         search = request.query_params.get('search')
