@@ -18,7 +18,7 @@ interface DocumentUploaderProps {
   className?: string;
 }
 
-const documentTypeConfig: Record<DocumentType, { label: string; icon: React.ComponentType<{ className?: string }>; accept: string }> = {
+export const documentTypeConfig: Record<DocumentType, { label: string; icon: React.ComponentType<{ className?: string }>; accept: string }> = {
   license: { label: 'Driver License', icon: ImageIcon, accept: 'image/*,application/pdf' },
   accreditation: { label: 'Accreditation Certificate', icon: FileText, accept: 'image/*,application/pdf' },
   vehicle_inspection: { label: 'Vehicle Inspection', icon: FileText, accept: 'image/*,application/pdf' },

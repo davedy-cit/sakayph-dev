@@ -2311,8 +2311,30 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 ---
 
+### 116. Driver Registration Document Redundancy & Label Mismatch Fixes
+
+**Error**: Inconsistent document labels between the driver accreditation registration form, the LGU officer approve/reject modal, and the driver dashboard; redundant OR/CR/Insurance document fields collected in Step 4 but never submitted; raw snake_case `document_type` labels rendered in the driver dashboard Documents card instead of friendly labels; `documentTypeConfig` in DocumentUploader.tsx was not exported so it could not be shared across components.
+
+**Root Cause**: Step 3 and Step 4 of `DriverRegistrationPage.tsx` overlapped on OR/CR/Insurance document types; field labels didn't semantically match the `document_type`→LGU display mapping (e.g., "CR Image" uploaded as `franchise` but labeled "CR Image"); Step 4 fields (`or_image`, `cr_image`, `insurance_image`) were collected in form state but `handleSubmit` only sent `franchise_image`; `DriverDashboardPage.tsx` rendered `doc.document_type.replace('_', ' ')` (raw snake_case like "driver_license") instead of friendly labels; `documentTypeConfig` was a module-private `const` in `DocumentUploader.tsx`.
+
+**Fix Applied**:
+1. **`frontend/src/components/driver/DocumentUploader.tsx`**: Added `export` keyword to `documentTypeConfig` const so it can be imported by other components.
+2. **`frontend/src/types/index.ts`**: Removed orphaned Step 4 fields (`or_image`, `cr_image`, `insurance_image`) from `DriverRegistrationFormData` interface; kept `franchise_image`.
+3. **`frontend/src/pages/driver/DriverRegistrationPage.tsx`**: Removed orphaned Step 4 fields from initial state and Step 4 render (kept `franchise_image`); relabeled Step 3 FileUpload fields to match `document_type` semantics — "OR Image"→"OR / Vehicle Document" (`vehicle_inspection`), "CR Image"→"Franchise / CR Document" (`franchise`), "Insurance Image"→"Insurance / Vehicle Document" (`vehicle_inspection`); relabeled Step 4 `franchise_image` field from "Other Documents"→"Franchise Document".
+4. **`frontend/src/pages/driver/DriverDashboardPage.tsx`**: Imported `documentTypeConfig`; fixed Documents card label rendering from `doc.document_type.replace('_', ' ')` to `documentTypeConfig[...]?.label` with fallback to snake_case label; added Truck icon import and Franchise Management button.
+
+**Files**:
+- `frontend/src/components/driver/DocumentUploader.tsx`
+- `frontend/src/types/index.ts`
+- `frontend/src/pages/driver/DriverRegistrationPage.tsx`
+- `frontend/src/pages/driver/DriverDashboardPage.tsx`
+
+**Verification**: TypeScript compiles cleanly (`tsc --noEmit` passes with 0 errors). No runtime errors expected — `documentTypeConfig` lookup uses safe optional chaining with fallback.
+
+---
+
 **Last updated: 2026-12-14**
-*Fixed: Issues #108-#115 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking, Franchise Registration E2E Test fixes, LGU Officer Document Approval auto-finalize + error key fix, Driver Registration Personal Information pre-fill from AuthContext.user)*
+*Fixed: Issues #108-#116 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking, Franchise Registration E2E Test fixes, LGU Officer Document Approval auto-finalize + error key fix, Driver Registration Personal Information pre-fill from AuthContext.user, Driver Registration Document Redundancy & Label Mismatch fixes)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
 *Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*

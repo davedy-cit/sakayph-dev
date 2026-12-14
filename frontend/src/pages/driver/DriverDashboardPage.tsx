@@ -5,13 +5,14 @@ import {
   Car, Shield, Wallet, Clock, CreditCard, Users,
   LogOut, Settings, ChevronRight,
   TrendingUp,
-  FileText, AlertTriangle, MapPin, Phone, CheckCircle, X
+  FileText, AlertTriangle, MapPin, Phone, CheckCircle, X, Truck
 } from 'lucide-react';
 import type { DriverProfile, Vehicle, BadgeData, Ride } from '../../types';
 import { driverApi, authApi } from '../../services/api';
 import { rideApi } from '../../services/rideApi';
 import { VehicleCard } from '../../components/driver/VehicleCard';
 import { AccreditationBadge, MiniAccreditationBadge } from '../../components/driver/AccreditationBadge';
+import { documentTypeConfig } from '../../components/driver/DocumentUploader';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
@@ -599,7 +600,7 @@ export const DriverDashboardPage: React.FC = () => {
                           <div>
                             <p className="font-medium text-gray-900 text-sm">{doc.file_name}</p>
                             <p className="text-xs text-gray-500">
-                              {doc.document_type.replace('_', ' ')} • {(doc.file_size / 1024).toFixed(1)} KB
+                              {documentTypeConfig[doc.document_type as keyof typeof documentTypeConfig]?.label || doc.document_type.replace('_', ' ')} • {(doc.file_size / 1024).toFixed(1)} KB
                             </p>
                           </div>
                         </div>
@@ -648,6 +649,10 @@ export const DriverDashboardPage: React.FC = () => {
                   <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/trainings')}>
                     <TrendingUp className="w-5 h-5" />
                     <span>Trainings & Certificates</span>
+                  </Button>
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/franchises')}>
+                    <Truck className="w-5 h-5" />
+                    <span>Franchise Management</span>
                   </Button>
                   <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/pakyawan')}>
                     <Users className="w-5 h-5" />

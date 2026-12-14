@@ -87,9 +87,6 @@ export const DriverRegistrationPage: React.FC = () => {
       insurance_image: null,
     },
     // Step 4: Documents
-    or_image: null,
-    cr_image: null,
-    insurance_image: null,
     franchise_image: null,
     // Step 5: LGU
     lgu_code: '',
@@ -503,19 +500,19 @@ export const DriverRegistrationPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <FileUpload
                 field="or_image"
-                label="OR Image"
+                label="OR / Vehicle Document"
                 accept="image/*,application/pdf"
                 onFileSelect={(files) => updateVehicleFileField('or_image', files[0] || null)}
               />
               <FileUpload
                 field="cr_image"
-                label="CR Image"
+                label="Franchise / CR Document"
                 accept="image/*,application/pdf"
                 onFileSelect={(files) => updateVehicleFileField('cr_image', files[0] || null)}
               />
               <FileUpload
                 field="insurance_image"
-                label="Insurance Image"
+                label="Insurance / Vehicle Document"
                 accept="image/*,application/pdf"
                 onFileSelect={(files) => updateVehicleFileField('insurance_image', files[0] || null)}
               />
@@ -529,31 +526,9 @@ export const DriverRegistrationPage: React.FC = () => {
             <h3 className="text-lg font-semibold text-gray-900">Additional Documents</h3>
             <p className="text-gray-500">Upload any additional required documents (optional but recommended)</p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FileUpload
-                field="or_image"
-                label="OR/CR Copy"
-                accept="image/*,application/pdf"
-                onFileSelect={(files) => updateFileField('or_image', files[0] || null)}
-              />
-              <FileUpload
-                field="cr_image"
-                label="Franchise Document"
-                accept="image/*,application/pdf"
-                onFileSelect={(files) => updateFileField('cr_image', files[0] || null)}
-              />
-            </div>
-
-            <FileUpload
-              field="insurance_image"
-              label="Insurance Policy"
-              accept="image/*,application/pdf"
-              onFileSelect={(files) => updateFileField('insurance_image', files[0] || null)}
-            />
-
             <FileUpload
               field="franchise_image"
-              label="Other Documents"
+              label="Franchise Document"
               accept="image/*,application/pdf"
               onFileSelect={(files) => updateFileField('franchise_image', files[0] || null)}
             />

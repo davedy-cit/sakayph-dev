@@ -486,9 +486,6 @@ export interface DriverRegistrationFormData {
   vehicle: VehicleRegistrationData;
 
   // Step 4: Documents
-  or_image: File | null;
-  cr_image: File | null;
-  insurance_image: File | null;
   franchise_image: File | null;
 
   // Step 5: LGU Selection
