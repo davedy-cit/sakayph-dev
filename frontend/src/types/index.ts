@@ -487,6 +487,9 @@ export interface DriverRegistrationFormData {
 
   // Step 4: Documents
   franchise_image: File | null;
+  medical_image: File | null;
+  police_clearance_image: File | null;
+  training_image: File | null;
 
   // Step 5: LGU Selection
   lgu_code: string;

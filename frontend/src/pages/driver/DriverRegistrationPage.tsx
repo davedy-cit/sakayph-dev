@@ -88,6 +88,9 @@ export const DriverRegistrationPage: React.FC = () => {
     },
     // Step 4: Documents
     franchise_image: null,
+    medical_image: null,
+    police_clearance_image: null,
+    training_image: null,
     // Step 5: LGU
     lgu_code: '',
     // Step 6: Review
@@ -254,6 +257,9 @@ export const DriverRegistrationPage: React.FC = () => {
         ...(formData.vehicle.cr_image ? [{ document_type: 'franchise', file: formData.vehicle.cr_image }] : []),
         ...(formData.vehicle.insurance_image ? [{ document_type: 'vehicle_inspection', file: formData.vehicle.insurance_image }] : []),
         ...(formData.franchise_image ? [{ document_type: 'franchise', file: formData.franchise_image }] : []),
+        ...(formData.medical_image ? [{ document_type: 'medical', file: formData.medical_image }] : []),
+        ...(formData.police_clearance_image ? [{ document_type: 'police_clearance', file: formData.police_clearance_image }] : []),
+        ...(formData.training_image ? [{ document_type: 'training', file: formData.training_image }] : []),
       ];
 
       await driverApi.submitAccreditationApplication({
@@ -531,6 +537,24 @@ export const DriverRegistrationPage: React.FC = () => {
               label="Franchise Document"
               accept="image/*,application/pdf"
               onFileSelect={(files) => updateFileField('franchise_image', files[0] || null)}
+            />
+            <FileUpload
+              field="medical_image"
+              label="Medical Certificate"
+              accept="image/*,application/pdf"
+              onFileSelect={(files) => updateFileField('medical_image', files[0] || null)}
+            />
+            <FileUpload
+              field="police_clearance_image"
+              label="Police Clearance"
+              accept="image/*,application/pdf"
+              onFileSelect={(files) => updateFileField('police_clearance_image', files[0] || null)}
+            />
+            <FileUpload
+              field="training_image"
+              label="Training Certificate"
+              accept="image/*,application/pdf"
+              onFileSelect={(files) => updateFileField('training_image', files[0] || null)}
             />
           </div>
         );
