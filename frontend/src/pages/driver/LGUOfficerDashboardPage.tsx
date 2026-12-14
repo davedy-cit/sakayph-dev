@@ -118,11 +118,12 @@ export const LGUOfficerDashboardPage: React.FC = () => {
     loadStats();
   }, [loadApplications, loadStats]);
 
-  const handleReview = (application: DriverAccreditation, action: 'approve' | 'reject') => {
+  const handleReview = async (application: DriverAccreditation, action: 'approve' | 'reject') => {
     setSelectedApplication(application);
     setReviewAction(action);
     setReviewNotes('');
     setShowReviewModal(true);
+    await loadDocuments(application.id);
   };
 
   const handleViewDocuments = async (application: DriverAccreditation) => {
