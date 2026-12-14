@@ -1126,4 +1126,14 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 41: LGU Officer Approve Modal — Load Submitted Documents
+
+**Commit:** b6fbb4d — 2026-12-14 14:46:19 +0800 — "fix: load documents in LGU officer approve/reject modal so submitted docs are visible"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 418 | `frontend/src/pages/driver/LGUOfficerDashboardPage.tsx` | 2026-12-14 | b6fbb4d | 2026-12-14 14:46:19 +0800 | fix: load documents in LGU officer approve/reject modal so submitted docs are visible | ./frontend/src/pages/driver/ | Made handleReview async and added loadDocuments(application.id) call so the Submitted Documents section shows the driver's submitted documents when the LGU officer opens the Approve/Reject modal, instead of 'No documents submitted yet' |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
