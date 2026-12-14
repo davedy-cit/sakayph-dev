@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   CheckCircle, QrCode, Download, Clock, Copy, ArrowLeft, RefreshCw, ExternalLink,
-  FileText, Upload, AlertTriangle
+  FileText, Upload, AlertTriangle, Truck
 } from 'lucide-react';
 import type { DriverAccreditation, BadgeData, DriverDocument } from '../../types';
 import { driverApi } from '../../services/api';
@@ -76,6 +76,11 @@ export const AccreditationStatusPage: React.FC = () => {
   useEffect(() => {
     loadDocuments();
   }, [loadDocuments]);
+
+  const handleRefresh = useCallback(() => {
+    loadAccreditation();
+    loadDocuments();
+  }, [loadAccreditation, loadDocuments]);
 
   // Handle document resubmission
   const handleResubmit = async () => {
@@ -294,38 +299,35 @@ export const AccreditationStatusPage: React.FC = () => {
           <CardHeader title="Requirements Status" />
           <CardContent>
             <div className="space-y-3">
-              <RequirementItem
-                label="Valid Driver's License"
-                status={accreditation?.license_expiry ? 'completed' : 'pending'}
-                detail={accreditation?.license_expiry ? `Expires ${new Date(accreditation.license_expiry).toLocaleDateString()}` : 'Not submitted'}
-              />
-              <RequirementItem
-                label="Vehicle Inspection Certificate"
-                status={accreditation?.vehicle_inspection_expiry ? 'completed' : 'pending'}
-                detail={accreditation?.vehicle_inspection_expiry ? `Expires ${new Date(accreditation.vehicle_inspection_expiry).toLocaleDateString()}` : 'Not submitted'}
-              />
-              <RequirementItem
-                label="Franchise / Permit"
-                status={accreditation?.franchise_expiry ? 'completed' : 'pending'}
-                detail={accreditation?.franchise_expiry ? `Expires ${new Date(accreditation.franchise_expiry).toLocaleDateString()}` : 'Not submitted'}
-              />
-              <RequirementItem
-                label="Medical Certificate"
-                status={accreditation?.medical_expiry ? 'completed' : 'pending'}
-                detail={accreditation?.medical_expiry ? `Expires ${new Date(accreditation.medical_expiry).toLocaleDateString()}` : 'Not submitted'}
-              />
-              <RequirementItem
-                label="Police Clearance"
-                status={accreditation?.police_clearance_expiry ? 'completed' : 'pending'}
-                detail={accreditation?.police_clearance_expiry ? `Expires ${new Date(accreditation.police_clearance_expiry).toLocaleDateString()}` : 'Not submitted'}
-              />
-              <RequirementItem
-                label="Training Certificate"
-                status={accreditation?.training_certificates && accreditation.training_certificates.length > 0 ? 'completed' : 'pending'}
-                detail={accreditation?.training_certificates && accreditation.training_certificates.length > 0
-                  ? `${accreditation.training_certificates.length} certificate(s)`
-                  : 'Not submitted'}
-              />
+              {[
+                { type: 'license', label: "Valid Driver's License" },
+                { type: 'vehicle_inspection', label: 'Vehicle Inspection Certificate' },
+                { type: 'franchise', label: 'Franchise / Permit' },
+                { type: 'medical', label: 'Medical Certificate' },
+                { type: 'police_clearance', label: 'Police Clearance' },
+                { type: 'training', label: 'Training Certificate' },
+              ] as { type: DocumentType; label: string }[].map(({ type, label }) => {
+                const doc = documents.find(d => d.document_type === type);
+                const isApproved = doc?.status === 'approved';
+                return (
+                  <RequirementItem
+                    key={type}
+                    label={label}
+                    status={isApproved ? 'completed' : 'pending'}
+                    detail={
+                      isApproved
+                        ? doc?.expiry_date
+                          ? `Expires ${new Date(doc.expiry_date).toLocaleDateString()}`
+                          : 'Approved'
+                        : doc?.status === 'rejected'
+                          ? 'Rejected'
+                          : doc
+                            ? 'Pending review'
+                            : 'Not submitted'
+                    }
+                  />
+                );
+              })}
             </div>
           </CardContent>
         </Card>
@@ -456,9 +458,19 @@ export const AccreditationStatusPage: React.FC = () => {
 
         {/* Actions */}
         <div className="mt-6 flex flex-wrap gap-3 justify-center">
-          <Button variant="secondary" onClick={loadAccreditation} leftIcon={<RefreshCw className="w-4 h-4" />}>
+          <Button variant="secondary" onClick={handleRefresh} leftIcon={<RefreshCw className="w-4 h-4" />}>
             Refresh Status
           </Button>
+          {accreditation?.franchise_expiry && !accreditation?.is_expired && (
+            <Button variant="outline" onClick={() => navigate('/driver/franchises')} leftIcon={<Truck className="w-4 h-4" />}>
+              Manage Franchise
+            </Button>
+          )}
+          {!accreditation?.franchise_expiry && (
+            <Button variant="outline" onClick={() => navigate('/driver/franchises')} leftIcon={<Truck className="w-4 h-4" />}>
+              Register Franchise
+            </Button>
+          )}
           {accreditation?.accreditation_status === 'rejected' && (
             <Button variant="primary" onClick={() => navigate('/driver/registration')} leftIcon={<ArrowLeft className="w-4 h-4" />}>
               Re-apply

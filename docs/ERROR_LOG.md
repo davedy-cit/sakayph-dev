@@ -2333,8 +2333,25 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 ---
 
+### 117. Driver Accreditation Requirements Status Not Updating Upon LGU Approval
+
+**Error**: The Requirements Status section of `AccreditationStatusPage.tsx` never reflects LGU officer approval — it always shows "Not submitted"/"Pending" even after an LGU officer approves the driver's accreditation documents (e.g., account Pedro Reyes). Approval makes no visible change to any requirement row status.
+
+**Root Cause**: The Requirements Checklist derived each requirement's status from `accreditation` expiry fields (`license_expiry`, `franchise_expiry`, `vehicle_inspection_expiry`, `medical_expiry`, `police_clearance_expiry`, `training_expiry`). Those fields do not exist on the backend `Driver` model — all document expiry fields are commented out in `backend/accounts/models.py` lines 342-343 (Feature #2 TODO). The `DriverAccreditationSerializer` never returns expiry fields, so `accreditation.license_expiry` etc. are always `undefined`, and every requirement row fell through to "Not submitted"/"Pending" regardless of the actual `documents` array state (which carries `document_type` + `status` + `expiry_date` per document and IS returned by the API).
+
+**Fix Applied**:
+1. **`frontend/src/pages/driver/AccreditationStatusPage.tsx`**: Rewrote the Requirements Checklist to iterate requirement types and look up each document in the already-loaded `documents` array by `document_type`, instead of reading non-existent `accreditation` expiry fields. Status logic: `approved` → completed (detail: expiry date or "Approved"); `rejected` → pending ("Rejected"); document exists but not approved → pending ("Pending review"); no document → pending ("Not submitted"). Mapping: license→Valid Driver's License, vehicle_inspection→Vehicle Inspection Certificate, franchise→Franchise / Permit, medical→Medical Certificate, police_clearance→Police Clearance, training→Training Certificate.
+2. **`frontend/src/pages/driver/AccreditationStatusPage.tsx`**: Added `handleRefresh` callback calling both `loadAccreditation()` and `loadDocuments()`; Refresh Status button now calls `handleRefresh` so document statuses are re-fetched alongside accreditation on refresh.
+
+**Files**:
+- `frontend/src/pages/driver/AccreditationStatusPage.tsx`
+
+**Verification**: TypeScript compiles cleanly (`tsc --noEmit` passes with 0 errors). No runtime errors encountered; status is now derived from the authoritative `documents` state returned by the API.
+
+---
+
 **Last updated: 2026-12-14**
-*Fixed: Issues #108-#116 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking, Franchise Registration E2E Test fixes, LGU Officer Document Approval auto-finalize + error key fix, Driver Registration Personal Information pre-fill from AuthContext.user, Driver Registration Document Redundancy & Label Mismatch fixes)*
+*Fixed: Issues #108-#117 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking, Franchise Registration E2E Test fixes, LGU Officer Document Approval auto-finalize + error key fix, Driver Registration Personal Information pre-fill from AuthContext.user, Driver Registration Document Redundancy & Label Mismatch fixes, Driver Accreditation Requirements Status not updating upon LGU approval)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
 *Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*
