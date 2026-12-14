@@ -422,18 +422,15 @@ class LGUDocumentViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        # Admin/staff see all pending documents
+        # Admin/staff see all documents (pending, approved, rejected)
         if user.is_staff or user.is_superuser:
-            queryset = DriverDocument.objects.filter(
-                status=DriverDocument.DocumentStatus.PENDING
-            ).select_related('driver', 'reviewed_by', 'driver__accreditation', 'driver__accreditation__lgu_unit')
+            queryset = DriverDocument.objects.all().select_related('driver', 'reviewed_by', 'driver__accreditation', 'driver__accreditation__lgu_unit')
         else:
-            # LGU officers see documents for applications in their LGU unit
+            # LGU officers see all documents for applications in their LGU unit
             if hasattr(user, 'lgu_officer_profile') and user.lgu_officer_profile.is_active:
                 lgu_unit = user.lgu_officer_profile.lgu_unit
                 if lgu_unit:
                     queryset = DriverDocument.objects.filter(
-                        status=DriverDocument.DocumentStatus.PENDING,
                         driver__accreditation__lgu_unit=lgu_unit
                     ).select_related('driver', 'reviewed_by', 'driver__accreditation', 'driver__accreditation__lgu_unit')
                 else:
