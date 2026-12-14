@@ -1115,4 +1115,15 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 40: LGU Officer Document Approval — Auto-Finalize Accreditation
+
+**Commit:** 9d066bc — 2026-12-14 14:40:28 +0800 — "fix: LGU officer document approval now finalizes driver accreditation status"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 416 | `frontend/src/pages/driver/LGUOfficerDashboardPage.tsx` | 2026-12-14 | 9d066bc | 2026-12-14 14:40:28 +0800 | fix: LGU officer document approval now finalizes driver accreditation status | ./frontend/src/pages/driver/ | Added auto-finalize logic in handleDocumentApprove — when all documents are reviewed and approved, automatically calls finalizeApprovedAccreditation() to set accreditation to VERIFIED; extracted shared finalizeApprovedAccreditation helper; fixed error key from detail to error in 5 catch blocks so backend errors (e.g., franchise check failure) are displayed |
+| 417 | `docs/ERROR_LOG.md` | 2026-12-14 | 9d066bc | 2026-12-14 14:40:28 +0800 | fix: LGU officer document approval now finalizes driver accreditation status | ./docs/ | Added error log entry #114: LGU Officer Document Approval not reflecting in accreditation status — auto-finalize + error key fix; updated Summary Statistics (Frontend TypeScript Errors: 24→25, Total: 74→75) |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
