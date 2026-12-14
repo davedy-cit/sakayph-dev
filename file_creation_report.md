@@ -1146,4 +1146,14 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 43: LGU Officer View Docs Modal — Keep Open After Document Approval
+
+**Commit:** 5aa87dc — 2026-12-14 15:05:29 +0800 — "fix: keep LGU officer view docs modal open after per-document approval"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 420 | `frontend/src/pages/driver/LGUOfficerDashboardPage.tsx` | 2026-12-14 | 5aa87dc | 2026-12-14 15:05:29 +0800 | fix: keep LGU officer view docs modal open after per-document approval | ./frontend/src/pages/driver/ | Modified handleDocumentApprove so that when all documents are approved via per-document review, accreditation is finalized via API call but the modal stays open — the officer can continue viewing all submitted documents instead of the modal closing and clearing state |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
