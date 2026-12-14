@@ -74,7 +74,7 @@ export const FranchisePage: React.FC = () => {
 
   const handleUpdate = async (data: Franchise) => {
     try {
-      const response = await driverApi.createFranchise(data as any);
+      const response = await driverApi.updateFranchise(data.id, data);
       setFranchises(prev => prev.map(f => (f.id === response.id ? response : f)));
       setEditingFranchise(null);
       showToast({ type: 'success', title: 'Franchise Updated', message: 'Your franchise has been updated.' });
@@ -305,15 +305,25 @@ export const FranchisePage: React.FC = () => {
                   <Button
                     variant="danger"
                     size="sm"
-                    onClick={() => {
+                    onClick={async () => {
                       if (window.confirm('Are you sure you want to delete this franchise?')) {
                         setDeletingId(franchise.id);
-                        // Note: deleteFranchise API method not yet exposed in api.ts
-                        // FranchiseViewSet supports DELETE but frontend method needs to be added
-                        setDeletingId(null);
-                        showToast({ type: 'info', title: 'Delete', message: 'Delete endpoint not yet exposed in frontend API.' });
+                        try {
+                          await driverApi.deleteFranchise(franchise.id);
+                          setFranchises(prev => prev.filter(f => f.id !== franchise.id));
+                          showToast({ type: 'success', title: 'Deleted', message: 'Franchise has been deleted.' });
+                        } catch (error: any) {
+                          const errorMessage = error.response?.data?.error?.message
+                            || error.response?.data?.error
+                            || error.message
+                            || 'Failed to delete franchise';
+                          showToast({ type: 'error', title: 'Delete Failed', message: errorMessage });
+                        } finally {
+                          setDeletingId(null);
+                        }
                       }
                     }}
+                    disabled={deletingId === franchise.id}
                     leftIcon={<Trash2 className="w-4 h-4" />}
                   >
                     Delete

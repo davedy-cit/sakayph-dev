@@ -390,6 +390,20 @@ export const driverApi = {
     return response.data;
   },
 
+  fetchFranchise: async (id: string): Promise<Franchise> => {
+    const response = await api.get(`/driver/franchises/${id}/`);
+    return response.data;
+  },
+
+  updateFranchise: async (id: string, data: Partial<Franchise>): Promise<Franchise> => {
+    const response = await api.put(`/driver/franchises/${id}/`, data);
+    return response.data;
+  },
+
+  deleteFranchise: async (id: string): Promise<void> => {
+    await api.delete(`/driver/franchises/${id}/`);
+  },
+
   // ----- Trainings -----
   listTrainings: async (): Promise<PaginatedResponse<DriverTraining>> => {
     const response = await api.get('/driver/trainings/');

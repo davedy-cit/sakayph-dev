@@ -131,10 +131,10 @@ export const FranchiseForm: React.FC<FranchiseFormProps> = ({
         formDataBody.append('franchise_image', formData.franchise_image);
 
         const response = await driverApi.createFranchise(formDataBody as any);
-        onSubmit(response);
+        await onSubmit(response);
       } else {
         const response = await driverApi.createFranchise(payload as any);
-        onSubmit(response);
+        await onSubmit(response);
       }
 
       setSubmitting(false);
