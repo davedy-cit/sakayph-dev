@@ -1101,4 +1101,18 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 39: Driver Franchise Registration Page & E2E Test
+
+**Commit:** pending — 2026-12-14 — "feat: add driver franchise registration page, form, and E2E test"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 411 | `frontend/src/components/driver/FranchiseForm.tsx` | 2026-12-14 | — | — | feat: add driver franchise registration page, form, and E2E test | ./frontend/src/components/driver/ | Franchise form modal component — calls `driverApi.createFranchise(payload)` then `onSubmit(response)` with the API result |
+| 412 | `frontend/src/pages/driver/FranchisePage.tsx` | 2026-12-14 | — | — | feat: add driver franchise registration page, form, and E2E test | ./frontend/src/pages/driver/ | Franchise management page — lists franchises, opens create form modal, `handleCreate` adds new franchise response to list via `setFranchises(prev => [...prev, data])` |
+| 413 | `frontend/e2e/driver-franchise-registration.spec.ts` | 2026-12-14 | — | — | feat: add driver franchise registration page, form, and E2E test | ./frontend/e2e/ | Hybrid Playwright E2E test for franchise registration — Phase A: API setup (register driver, verify OTP, register vehicle, create franchise via API); Phase B: UI view franchises; Phase C: UI create franchise via form → verify in list → API confirmation |
+| 414 | `docs/ERROR_LOG.md` | 2026-12-14 | — | — | docs: log franchise registration E2E test fixes (#113) | ./docs/ | Added error log entry #113: Franchise Registration E2E Test Selector Timeout + Double API Call; updated Summary Statistics (Playwright/E2E: 18→19, Total: 73→74) |
+| 415 | `file_creation_report.md` | 2026-12-14 | — | — | docs: add Phase 39 franchise registration entries | ./ | Added Phase 39 entries for driver franchise registration page, form, and E2E test |
+
+---
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.

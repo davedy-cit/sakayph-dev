@@ -2229,6 +2229,24 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 ---
 
+### 113. Franchise Registration E2E Test Selector Timeout + Double API Call
+
+**Error 1**: Playwright Phase 2 timed out at `await page.locator('dialog button:has-text("Register Franchise")').click()` because the `Modal` component renders `<div role="dialog" aria-modal="true">` instead of a native `<dialog>` element, so the `dialog` CSS selector never matched and the test timed out waiting for the "Register Franchise" button.
+
+**Fix**: Changed the selector from `dialog button:has-text("Register Franchise")` to `[role="dialog"] button:has-text("Register Franchise")` in `frontend/e2e/driver-franchise-registration.spec.ts`.
+
+**Error 2**: `handleCreate` in `FranchisePage.tsx` received `data` — already the API response from `FranchiseForm`'s `createFranchise()` call passed via `onSubmit(response)` — but then called `driverApi.createFranchise(data)` again. This caused duplicate franchise creation on the backend, which failed `validate_franchise_number` (duplicate franchise number). The error was swallowed by the try/catch, so `setFranchises` was never called and the franchise never appeared in the frontend list even though it existed in the backend.
+
+**Fix**: Removed the redundant `driverApi.createFranchise(data)` call and changed `handleCreate` to `setFranchises(prev => [...prev, data])`, adding the response from `FranchiseForm`'s `createFranchise` call directly to the franchises list.
+
+**Verification**: All 3 E2E tests pass: PASS (3) FAIL (0) in 11742ms.
+
+**Files**:
+- `frontend/e2e/driver-franchise-registration.spec.ts` — changed `dialog` selector to `[role="dialog"]`
+- `frontend/src/pages/driver/FranchisePage.tsx` — removed redundant `createFranchise` call in `handleCreate`
+
+**Commit**: pending
+
 ---
 
 ## Summary Statistics (Updated)
@@ -2245,13 +2263,13 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 | JWT/Auth Config | 1 |
 | Test Fixes | 7 |
 | **Frontend TypeScript Errors** | **24** |
-| **Playwright/E2E Testing Errors** | **18** |
-| **Total** | **73** |
+| **Playwright/E2E Testing Errors** | **19** |
+| **Total** | **74** |
 
 ---
 
-**Last updated: 2026-12-13**
-*Fixed: Issues #108-#110 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking: phone format, missing DB default, missing resubmission_count in API response)*
+**Last updated: 2026-12-14**
+*Fixed: Issues #108-#113 (Daphne ASGI restart after @action route, Phase 3 LGU document resubmission review, Phase 4 resubmission count tracking: phone format, missing DB default, missing resubmission_count in API response, Franchise Registration E2E Test selector timeout + double API call)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
 *Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*
