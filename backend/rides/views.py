@@ -3,6 +3,7 @@ Views for rides app - split into passenger, driver, and general modules.
 """
 import logging
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 from django.utils import timezone
 from django.db import models, transaction
@@ -1078,7 +1079,16 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
 
     def list(self, request):
         """List available pakyawan groups (forming status with open seats).
-        Excludes seeded groups and the current user's own groups."""
+        Excludes seeded groups and the current user's own groups.
+        Cancels stale FORMING groups older than 24 hours with unmatched seats
+        so they do not pollute the Available Groups list."""
+        # Cancel stale FORMING groups older than 24 hours that still have open seats
+        PakyawanGroup.objects.filter(
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+            matched_seats__lt=models.F('max_seats'),
+            created_at__lt=timezone.now() - timedelta(hours=24),
+        ).update(group_status=PakyawanGroup.GroupStatus.CANCELLED)
+
         groups = PakyawanGroup.objects.filter(
             group_status=PakyawanGroup.GroupStatus.FORMING,
             matched_seats__lt=models.F('max_seats'),
