@@ -1237,4 +1237,12 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ---
 
+## Phase 50: LGU Officer View Docs Vehicles & Franchises E2E Test
+
+**Commit:** `f5b8b1a` — 2026-12-15 — "test: add LGU Officer View Docs vehicles and franchises E2E verification"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 443 | `frontend/e2e/lgu-vehicle-franchise-view.spec.ts` | 2026-12-15 | f5b8b1a | 2026-12-15 | test: add LGU Officer View Docs vehicles and franchises E2E verification | ./frontend/e2e/ | E2E test verifying LGU officer can see driver vehicles and franchises in View Docs modal |
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
