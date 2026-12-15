@@ -1269,11 +1269,11 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ## Phase 52: Payment Page Status Guard — Block Payment Unless Ride Is COMPLETED (UML Compliance Gap #2)
 
-**Commit:** pending
+**Commit:** `d902c14` — 2026-12-15 22:39:08 +0800 — "feat: add payment page status guard — block payment unless ride is COMPLETED (UML Phase 2)"
 
 | Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
 |-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
-| 447 | `frontend/src/pages/passenger/PaymentPage.tsx` | 2026-12-15 | — | — | feat: add payment page status guard — block payment unless ride is COMPLETED | ./frontend/src/pages/passenger/ | Added status guard in fetchRideDetails(): if ride.status !== 'COMPLETED', set error and return early so payment amount is not set. Disabled 'Pay Now' button unless rideStatus === 'COMPLETED'. Aligns frontend payment flow with UML activity diagram where payment follows trip completion. |
+| 447 | `frontend/src/pages/passenger/PaymentPage.tsx` | 2026-12-15 | d902c14 | 2026-12-15 22:39:08 +0800 | feat: add payment page status guard — block payment unless ride is COMPLETED (UML Phase 2) | ./frontend/src/pages/passenger/ | Added status guard in fetchRideDetails(): if ride.status !== 'COMPLETED', set error and return early so payment amount is not set. Disabled 'Pay Now' button unless rideStatus === 'COMPLETED'. Aligns frontend payment flow with UML activity diagram where payment follows trip completion. |
 
 **Errors encountered:** None — no errors during Phase 2 implementation.
 
