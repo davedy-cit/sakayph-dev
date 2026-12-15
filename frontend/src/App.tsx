@@ -23,6 +23,7 @@ import { PakyawanDashboardPage } from './pages/driver/PakyawanDashboardPage';
 import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage';
 import { DriverEarningsPayoutsPage } from './pages/driver/DriverEarningsPayoutsPage';
 import { LGUOfficerDashboardPage } from './pages/driver/LGUOfficerDashboardPage';
+import { FranchisePage } from './pages/driver/FranchisePage';
 import { BadgeVerificationPage } from './pages/public/BadgeVerificationPage';
 import { SOSAlertPage } from './pages/safety/SOSAlertPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
@@ -93,6 +94,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/driver/pakyawan" element={<PakyawanDashboardPage />} />
           <Route path="/driver/wallet" element={<DriverWalletPage />} />
           <Route path="/driver/earnings" element={<DriverEarningsPayoutsPage />} />
+          <Route path="/driver/franchises" element={<FranchisePage />} />
           <Route path="/driver/payouts/coming-soon" element={<ComingSoonPage title="Driver Payouts" />} />
         </Route>
       </Route>

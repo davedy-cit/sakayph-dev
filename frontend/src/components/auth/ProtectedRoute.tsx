@@ -37,6 +37,7 @@ export const DriverRoute: React.FC = () => {
       '/driver/accreditation/status',
       '/driver/registration',
       '/driver/register',
+      '/driver/franchises',
     ];
 
     if (exemptPaths.includes(location.pathname)) {

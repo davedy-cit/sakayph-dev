@@ -273,7 +273,7 @@ export const DriverRegistrationPage: React.FC = () => {
         message: 'Your accreditation application has been submitted for review.'
       });
 
-      navigate('/driver/accreditation/status');
+      navigate('/driver/franchises');
     } catch (error: any) {
       // Backend returns error as {code, message, details} object - extract message string
       const errorMessage = error.response?.data?.error?.message
