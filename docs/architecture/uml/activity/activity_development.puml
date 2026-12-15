@@ -34,12 +34,6 @@ start
 :Log in / verify account;
 :Enter origin & destination;
 :Choose ride mode\n(tricycle, jeep, UV Express,\nhabal-habal, e-trike, car);
-note right
-  <b>Lahat ng Sakyan</b>: the system suggests
-  the best mode, or an <b>Isang Biyahe</b>
-  multi-leg chain (e.g. tricycle ->
-  UV Express -> e-trike), one fare.
-end note
 :Add further legs for an\nIsang Biyahe chain (optional);
 :Request Pakyawan share-ride\n(optional, sets the shared flag);
 :Confirm booking & fare estimate;
@@ -80,11 +74,6 @@ else (no)
 endif
 
 :Confirm booking;
-note right
-  <b>Sertipikadong Manong</b>: only LGU/barangay
-  accredited drivers are matched; the badge
-  is shown to the passenger before boarding.
-end note
 
 |#EEF5FB|Passenger|
 :Receive booking confirmation\n(driver, plate number, ETA, badge);
