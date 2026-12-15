@@ -371,7 +371,7 @@ class PayoutAPITest(APITestCase):
         }, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data['payout']['amount'], '5000.00')
-        self.assertEqual(response.data['payout']['status'], 'pending')
+        self.assertEqual(response.data['payout']['status'], 'completed')
 
         # Verify wallet balance deducted
         self.driver_wallet.refresh_from_db()

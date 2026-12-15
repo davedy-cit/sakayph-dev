@@ -7,6 +7,7 @@ Following SOLID principles:
 - ISP: Separate actions for different operations
 """
 
+import uuid
 from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
@@ -151,7 +152,17 @@ class PaymentViewSet(viewsets.GenericViewSet):
             status=Payment.PaymentStatus.PROCESSING,
         )
 
-        # Simulate gateway processing
+        # Simulate gateway processing - charge passenger and pay out driver earnings
+        external_ref = f"{payment_method.upper()}-{uuid.uuid4().hex[:12].upper()}"
+        payment.external_reference = external_ref
+        payment.gateway_response = {
+            'transaction_id': external_ref,
+            'status': 'success',
+            'gateway': payment_method,
+            'processed_at': timezone.now().isoformat(),
+        }
+
+        # Simulate gateway processing - wallet deduction
         if payment_method == Payment.PaymentMethod.WALLET:
             wallet.balance -= total_fare
             wallet.last_transaction_at = timezone.now()
@@ -166,6 +177,21 @@ class PaymentViewSet(viewsets.GenericViewSet):
             driver_wallet.balance += total_fare
             driver_wallet.last_transaction_at = timezone.now()
             driver_wallet.save()
+
+            # Create driver payout record (completed via gateway confirmation)
+            Payout.objects.create(
+                driver=ride.driver,
+                amount=total_fare,
+                status=Payout.PayoutStatus.COMPLETED,
+                period_start=timezone.now(),
+                period_end=timezone.now(),
+                payout_method=payment_method,
+                payout_account='',
+                payout_name='',
+                external_reference=external_ref,
+                gateway_response=payment.gateway_response,
+                processed_at=timezone.now(),
+            )
 
         payment.status = Payment.PaymentStatus.COMPLETED
         payment.processed_at = timezone.now()
@@ -267,7 +293,20 @@ class PayoutViewSet(viewsets.GenericViewSet):
             status=Payout.PayoutStatus.PENDING,
         )
 
-        # Deduct from wallet (pending payout)
+        # Simulate gateway processing - confirm payout via payment gateway
+        external_ref = f"{serializer.validated_data['payout_method'].upper()}-{uuid.uuid4().hex[:12].upper()}"
+        payout.external_reference = external_ref
+        payout.gateway_response = {
+            'transaction_id': external_ref,
+            'status': 'success',
+            'gateway': serializer.validated_data['payout_method'],
+            'processed_at': timezone.now().isoformat(),
+        }
+        payout.status = Payout.PayoutStatus.COMPLETED
+        payout.processed_at = timezone.now()
+        payout.save()
+
+        # Deduct from wallet (payout confirmed via gateway)
         wallet.balance -= amount
         wallet.last_transaction_at = timezone.now()
         wallet.save()
