@@ -1,5 +1,5 @@
 // Passenger Dashboard Page - Feature #7: Passenger Dashboard & Ride Overview
-// Central hub for passengers with overview of wallet, rides, payments, pakyawan groups, and safety
+// Central hub for passengers with overview of wallet, rides, payments, and safety
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -11,7 +11,6 @@ import {
   Shield,
   Plus,
   AlertCircle,
-  Users,
   CreditCard,
   Receipt,
   ArrowRight,
@@ -340,14 +339,6 @@ export const PassengerDashboardPage: React.FC = () => {
                   leftIcon={<Receipt className="w-4 h-4" />}
                 >
                   View Receipts
-                </Button>
-                <Button
-                  variant="outline"
-                  fullWidth
-                  onClick={() => navigate('/passenger/pakyawan')}
-                  leftIcon={<Users className="w-4 h-4" />}
-                >
-                  Pakyawan Groups
                 </Button>
                 <Button
                   variant="danger"
