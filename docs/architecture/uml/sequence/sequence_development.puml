@@ -33,6 +33,7 @@ participant "FareCalculator" as Fare
 end box
 actor "Driver" as Driver
 participant "Payment Gateway\n(GCash / Maya)" as GW
+participant "WebSocket\n(Sakay.ph App)" as WS
 
 autonumber
 
@@ -81,6 +82,8 @@ end
 
 alt driver matched
   Matcher --> App : matched driver\n(plate, rating, LGU badge)
+  App -> WS : broadcast ride.status_changed (MATCHED)
+  WS --> Passenger : ride.status_changed (MATCHED)
   App --> Passenger : booking confirmed\n(driver, plate number, ETA, accreditation badge)
 else no driver accepted within timeout
   Matcher --> App : no driver available
@@ -96,6 +99,8 @@ alt passenger cancels before trip start
   App -> Matcher : releaseDriver(ride)
   App -> Driver : tripCancelled(ride)
   App --> Passenger : cancellation confirmed
+  App -> WS : broadcast ride.status_changed (CANCELLED)
+  WS --> Passenger : ride.status_changed (CANCELLED)
   deactivate App
 end
 
@@ -103,6 +108,8 @@ end
 Driver -> App : startTrip(ride)
 activate App
 App --> Passenger : trip started (live tracking on)
+App -> WS : broadcast ride.status_changed (ONGOING)
+WS --> Passenger : ride.status_changed (ONGOING)
 deactivate App
 
 opt passenger shares trip status
@@ -127,6 +134,8 @@ activate Fare
 Fare --> App : total fare (incl. Pakyawan split)
 deactivate Fare
 App --> Passenger : trip completed + fare summary
+App -> WS : broadcast ride.status_changed (COMPLETED)
+WS --> Passenger : ride.status_changed (COMPLETED)
 deactivate App
 
 == Payment ==

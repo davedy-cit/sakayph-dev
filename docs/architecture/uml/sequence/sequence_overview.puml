@@ -29,6 +29,7 @@ actor "Passenger" as Passenger
 participant "Sakay.ph\nSystem" as System
 actor "Driver" as Driver
 participant "Payment Gateway\n(GCash / Maya)" as GW
+participant "WebSocket\n(Sakay.ph App)" as WS
 
 note over Passenger, Driver
   Core flow: Booking -> driver matching ->
@@ -45,6 +46,8 @@ System -> Driver : Send booking request
 alt driver accepts
   Driver --> System : Accept ride
   System --> Passenger : Booking confirmed\n(driver, plate number, ETA)
+System -> WS : broadcast ride.status_changed (MATCHED)
+WS --> Passenger : ride.status_changed (MATCHED)
 else driver declines or does not reply
   System --> Passenger : No driver available\n(retry or widen the search)
 end
@@ -52,12 +55,18 @@ end
 opt passenger cancels before trip start
   Passenger -> System : Cancel trip
   System --> Passenger : Cancellation confirmed\n(fee / refund applied)
+System -> WS : broadcast ride.status_changed (CANCELLED)
+WS --> Passenger : ride.status_changed (CANCELLED)
 end
 
 == Trip ==
 Driver -> System : Start trip
+System -> WS : broadcast ride.status_changed (ONGOING)
+WS --> Passenger : ride.status_changed (ONGOING)
 Driver -> System : End trip
 System --> Passenger : Trip completed\n(fare summary)
+System -> WS : broadcast ride.status_changed (COMPLETED)
+WS --> Passenger : ride.status_changed (COMPLETED)
 
 == Payment ==
 Passenger -> System : Pay fare\n(GCash / Maya / cash)
