@@ -1280,3 +1280,20 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 **Applied fix:**
 - `frontend/src/pages/passenger/PaymentPage.tsx` fetchRideDetails(): added `if (ride.status !== 'COMPLETED')` guard that sets error message 'Payment is only available for completed rides.' and returns early before setting ride amount/status
 - `frontend/src/pages/passenger/PaymentPage.tsx` Pay Now button: changed `disabled={processing}` to `disabled={processing || rideStatus !== 'COMPLETED'}` and updated label to show 'Pay Now — Ride Not Completed' when ride is not completed
+
+---
+
+## Phase 53: Passenger Receipt Endpoint — Implement receipt() Replacing HTTP 501 Stub (UML Compliance Gap #3)
+
+**Commit:** `0426f14` — 2026-12-15 — "feat: implement PassengerHistoryViewSet.receipt() returning ride receipt (UML Phase 3)"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 448 | `backend/rides/views.py` | 2026-12-15 | `0426f14` | 2026-12-15 | feat: implement PassengerHistoryViewSet.receipt() returning ride receipt (UML Phase 3) | ./backend/rides/ | Replaced HTTP 501 stub in PassengerHistoryViewSet.receipt() (lines 522-562). Retrieves ride by ride_id and passenger=request.user, returns 404 if not found. Returns 400 if ride.status != COMPLETED. Lazily imports Payment and Receipt from payments.models, ReceiptSerializer from payments.serializers. Gets completed Payment for ride/user, returns 404 if none. Uses Receipt.objects.get_or_create(payment=payment, defaults={receipt_type: RIDE_FARE}) for idempotency. Serializes and returns {'receipt': data, 'created': bool} with HTTP 200. All 75 backend tests pass (rides.tests + payments.tests, 51.109s). |
+
+**Errors encountered:** None — all 75 backend tests pass.
+
+**Applied fix:**
+- `backend/rides/views.py` PassengerHistoryViewSet.receipt(): replaced `return Response(status=status.HTTP_501_NOT_IMPLEMENTED)` stub with full receipt retrieval implementation including ride lookup (404 if not found), status validation (400 if not COMPLETED), payment lookup (404 if none), idempotent receipt creation via get_or_create, and serialized response with 200.
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
