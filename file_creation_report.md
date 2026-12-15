@@ -1264,3 +1264,19 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - `backend/rides/serializers.py` RideCreateSerializer.validate(): added cross-validation that `is_shared=true` requires `mode.is_shared=true` (rejects shared booking on non-shared mode with HTTP 400)
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 52: Payment Page Status Guard — Block Payment Unless Ride Is COMPLETED (UML Compliance Gap #2)
+
+**Commit:** pending
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 447 | `frontend/src/pages/passenger/PaymentPage.tsx` | 2026-12-15 | — | — | feat: add payment page status guard — block payment unless ride is COMPLETED | ./frontend/src/pages/passenger/ | Added status guard in fetchRideDetails(): if ride.status !== 'COMPLETED', set error and return early so payment amount is not set. Disabled 'Pay Now' button unless rideStatus === 'COMPLETED'. Aligns frontend payment flow with UML activity diagram where payment follows trip completion. |
+
+**Errors encountered:** None — no errors during Phase 2 implementation.
+
+**Applied fix:**
+- `frontend/src/pages/passenger/PaymentPage.tsx` fetchRideDetails(): added `if (ride.status !== 'COMPLETED')` guard that sets error message 'Payment is only available for completed rides.' and returns early before setting ride amount/status
+- `frontend/src/pages/passenger/PaymentPage.tsx` Pay Now button: changed `disabled={processing}` to `disabled={processing || rideStatus !== 'COMPLETED'}` and updated label to show 'Pay Now — Ride Not Completed' when ride is not completed

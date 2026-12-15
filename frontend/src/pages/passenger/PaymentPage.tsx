@@ -30,6 +30,13 @@ export const PaymentPage: React.FC = () => {
     try {
       const response = await rideApi.getRide(rideId);
       const ride = response.ride;
+      // Guard: only allow payment on completed rides (UML activity diagram: payment follows trip completion)
+      if (ride.status !== 'COMPLETED') {
+        setError('Payment is only available for completed rides.');
+        setRideAmount('0.00');
+        setRideStatus(ride.status);
+        return;
+      }
       // Use final_fare if available, otherwise total_fare, otherwise fare_estimate
       const amount = ride.final_fare || ride.total_fare || ride.fare_estimate || '0.00';
       setRideAmount(amount);
@@ -128,10 +135,14 @@ export const PaymentPage: React.FC = () => {
         <CardFooter>
           <Button
             onClick={handleProcessPayment}
-            disabled={processing}
+            disabled={processing || rideStatus !== 'COMPLETED'}
             className="w-full"
           >
-            {processing ? 'Processing Payment...' : 'Pay Now'}
+            {processing
+              ? 'Processing Payment...'
+              : rideStatus !== 'COMPLETED'
+                ? 'Pay Now — Ride Not Completed'
+                : 'Pay Now'}
           </Button>
         </CardFooter>
       </Card>
