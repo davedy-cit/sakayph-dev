@@ -520,8 +520,46 @@ class PassengerHistoryViewSet(viewsets.GenericViewSet):
         })
 
     def receipt(self, request, ride_id=None):
-        """Get receipt for a ride."""
-        return Response({'message': 'Receipt - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        """Get receipt for a completed ride."""
+        try:
+            ride = Ride.objects.get(id=ride_id, passenger=request.user)
+        except Ride.DoesNotExist:
+            return Response(
+                {'error': 'Ride not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        if ride.status != Ride.RideStatus.COMPLETED:
+            return Response(
+                {'error': 'Receipt is only available for completed rides.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        from payments.models import Payment, Receipt
+        from payments.serializers import ReceiptSerializer
+
+        try:
+            payment = Payment.objects.get(
+                ride=ride, user=request.user, status=Payment.PaymentStatus.COMPLETED
+            )
+        except Payment.DoesNotExist:
+            return Response(
+                {'error': 'No completed payment found for this ride.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        receipt, created = Receipt.objects.get_or_create(
+            payment=payment,
+            defaults={
+                'receipt_type': Receipt.ReceiptType.RIDE_FARE,
+            }
+        )
+
+        serializer = ReceiptSerializer(receipt)
+        return Response({
+            'receipt': serializer.data,
+            'created': created,
+        }, status=status.HTTP_200_OK)
 
 
 # ==================== Driver Views ====================
