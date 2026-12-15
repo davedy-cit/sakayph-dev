@@ -25,11 +25,9 @@ import type {
   Payment,
   Receipt as ReceiptType,
   Ride,
-  PakyawanGroup,
 } from '../../types';
 import { paymentApi } from '../../services/paymentApi';
 import { rideApi } from '../../services/rideApi';
-import { pakyawanApi } from '../../services/pakyawanApi';
 import { Card, CardHeader, CardContent, CardFooter } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -47,7 +45,6 @@ export const PassengerDashboardPage: React.FC = () => {
   const [rides, setRides] = useState<Ride[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [receipts, setReceipts] = useState<ReceiptType[]>([]);
-  const [pakyawanGroups, setPakyawanGroups] = useState<PakyawanGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -91,24 +88,14 @@ export const PassengerDashboardPage: React.FC = () => {
     }
   }, []);
 
-  const fetchPakyawanGroups = useCallback(async () => {
-    try {
-      const data = await pakyawanApi.listGroups();
-      setPakyawanGroups(data || []);
-    } catch (error) {
-      console.debug('Pakyawan groups not available:', error);
-    }
-  }, []);
-
   const loadAllData = useCallback(async () => {
     await Promise.allSettled([
       fetchWallet(),
       fetchRides(),
       fetchPayments(),
       fetchReceipts(),
-      fetchPakyawanGroups(),
     ]);
-  }, [fetchWallet, fetchRides, fetchPayments, fetchReceipts, fetchPakyawanGroups]);
+  }, [fetchWallet, fetchRides, fetchPayments, fetchReceipts]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -139,9 +126,6 @@ export const PassengerDashboardPage: React.FC = () => {
   const totalSpent = completedRides.reduce(
     (sum, r) => sum + parseFloat(r.final_fare || r.total_fare || '0'),
     0
-  );
-  const formingGroups = pakyawanGroups.filter(
-    (g) => g.group_status === 'forming'
   );
 
   // --- Helpers ---
@@ -314,24 +298,6 @@ export const PassengerDashboardPage: React.FC = () => {
                   </p>
                 </div>
                 <AlertCircle className={`w-10 h-10 ${pendingPayments.length > 0 ? 'text-yellow-500' : 'text-green-500'}`} />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader
-              title="Pakyawan Groups"
-              subtitle={formingGroups.length > 0 ? 'Joining or forming' : 'No groups'}
-            />
-            <CardContent>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-2xl font-bold text-gray-900">{formingGroups.length}</p>
-                  <p className="text-xs text-gray-500">
-                    {formingGroups.length > 0 ? 'Group(s)' : 'None'}
-                  </p>
-                </div>
-                <Users className="w-10 h-10 text-blue-500" />
               </div>
             </CardContent>
           </Card>
@@ -597,54 +563,6 @@ export const PassengerDashboardPage: React.FC = () => {
           </Card>
         </div>
 
-        {/* Pakyawan Groups Summary */}
-        {pakyawanGroups.length > 0 && (
-          <Card>
-            <CardHeader
-              title="Pakyawan Share-Ride Groups"
-              subtitle={`You have ${pakyawanGroups.length} group(s)`}
-              action={
-                <Button variant="outline" size="sm" onClick={() => navigate('/passenger/pakyawan')}>
-                  Manage Groups
-                </Button>
-              }
-            />
-            <CardContent>
-              <div className="space-y-3">
-                {pakyawanGroups.map((group) => (
-                  <div key={group.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
-                    <div className="flex items-center gap-3">
-                      <Users className="w-4 h-4 text-blue-500" />
-                      <div>
-                        <p className="text-sm font-medium text-gray-900">{group.direction}</p>
-                        <p className="text-xs text-gray-500">
-                          {group.matched_seats}/{group.max_seats} seats
-                        </p>
-                      </div>
-                    </div>
-                    <Badge
-                      variant={
-                        group.group_status === 'forming'
-                          ? 'warning'
-                          : group.group_status === 'matched'
-                            ? 'info'
-                            : group.group_status === 'ongoing'
-                              ? 'primary'
-                              : group.group_status === 'completed'
-                                ? 'success'
-                                : 'danger'
-                      }
-                      size="sm"
-                    >
-                      {group.group_status.charAt(0).toUpperCase() + group.group_status.slice(1)}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
         {/* Report Section */}
         <div className="mb-8">
           <Card>
@@ -709,21 +627,11 @@ export const PassengerDashboardPage: React.FC = () => {
                     <Button
                       variant="outline"
                       fullWidth
-                      onClick={() => navigate('/passenger/book')}
+                      onClick={() => navigate('/passenger/history')}
                       leftIcon={<Clock className="w-4 h-4" />}
                     >
                       Ride History
                     </Button>
-                    {formingGroups.length > 0 && (
-                      <Button
-                        variant="outline"
-                        fullWidth
-                        onClick={() => navigate('/passenger/pakyawan')}
-                        leftIcon={<Users className="w-4 h-4" />}
-                      >
-                        Group Ride Summary
-                      </Button>
-                    )}
                   </div>
                 </div>
 

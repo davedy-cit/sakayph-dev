@@ -8,7 +8,7 @@ import { rideApi } from '../../services/rideApi';
 import { pakyawanApi } from '../../services/pakyawanApi';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../../contexts/ToastContext';
-import type { Wallet, Payment, Receipt, Ride, PakyawanGroup } from '../../types';
+import type { Wallet, Payment, Receipt, Ride } from '../../types';
 
 vi.mock('../../services/paymentApi', () => ({
   paymentApi: {
@@ -22,17 +22,11 @@ vi.mock('../../services/rideApi', () => ({
     listRides: vi.fn(),
   },
 }));
-vi.mock('../../services/pakyawanApi', () => ({
-  pakyawanApi: {
-    listGroups: vi.fn(),
-  },
-}));
 
 const mockGetWalletBalance = vi.mocked(paymentApi.getWalletBalance);
 const mockListPayments = vi.mocked(paymentApi.listPayments);
 const mockListReceipts = vi.mocked(paymentApi.listReceipts);
 const mockListRides = vi.mocked(rideApi.listRides);
-const mockListGroups = vi.mocked(pakyawanApi.listGroups);
 
 const mockWallet: Wallet = {
   id: 'wallet-1',
@@ -213,20 +207,6 @@ const mockReceipts: Receipt[] = [
   },
 ];
 
-const mockPakyawanGroups: PakyawanGroup[] = [
-  {
-    id: 'group-1',
-    ride: 'ride-1',
-    direction: 'Makati to Quezon City',
-    max_seats: 4,
-    matched_seats: 2,
-    group_status: 'forming',
-    group_status_display: 'Forming',
-    created_at: '2026-12-08T09:00:00Z',
-    updated_at: '2026-12-08T09:00:00Z',
-  },
-];
-
 const renderPage = () =>
   render(
     <ToastProvider>
@@ -252,7 +232,6 @@ beforeEach(() => {
     previous: null,
     results: mockReceipts,
   });
-  mockListGroups.mockResolvedValue(mockPakyawanGroups);
 });
 
 describe('PassengerDashboardPage', () => {
@@ -312,12 +291,6 @@ describe('PassengerDashboardPage', () => {
     await waitFor(() => expect(mockListReceipts).toHaveBeenCalledTimes(1));
   });
 
-  it('fetches pakyawan groups on mount', async () => {
-    renderPage();
-
-    await waitFor(() => expect(mockListGroups).toHaveBeenCalledTimes(1));
-  });
-
   it('displays recent rides', async () => {
     renderPage();
 
@@ -342,14 +315,6 @@ describe('PassengerDashboardPage', () => {
 
     await waitFor(() =>
       expect(screen.getAllByText(/Pending Payments/).length).toBeGreaterThan(0)
-    );
-  });
-
-  it('displays pakyawan groups section when groups exist', async () => {
-    renderPage();
-
-    await waitFor(() =>
-      expect(screen.getAllByText(/Pakyawan Share-Ride Groups/).length).toBeGreaterThan(0)
     );
   });
 
