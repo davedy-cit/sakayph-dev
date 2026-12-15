@@ -189,6 +189,14 @@ class RideCreateSerializer(serializers.Serializer):
                 'dropoff_lat': 'Pickup and dropoff locations must be different.'
             })
 
+        # A shared ride can only be booked on a shared ride mode
+        mode = data.get('mode_code')
+        is_shared = data.get('is_shared', False)
+        if is_shared and mode is not None and not mode.is_shared:
+            raise serializers.ValidationError({
+                'is_shared': 'This ride mode does not support shared rides.'
+            })
+
         return data
 
 
@@ -205,6 +213,7 @@ class RideSerializer(serializers.ModelSerializer):
     dropoff_location = LocationSerializer(read_only=True)
     legs = RideLegSerializer(many=True, read_only=True)
     total_fare = serializers.SerializerMethodField()
+    is_shared = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Ride
@@ -220,6 +229,7 @@ class RideSerializer(serializers.ModelSerializer):
             'pickup_location',
             'dropoff_location',
             'status',
+            'is_shared',
             'is_trip_chain',
             'leg_count',
             'fare_estimate',

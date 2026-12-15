@@ -1245,4 +1245,22 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 |-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
 | 443 | `frontend/e2e/lgu-vehicle-franchise-view.spec.ts` | 2026-12-15 | f5b8b1a | 2026-12-15 | test: add LGU Officer View Docs vehicles and franchises E2E verification | ./frontend/e2e/ | E2E test verifying LGU officer can see driver vehicles and franchises in View Docs modal |
 
+---
+
+## Phase 51: UML Workflow Compliance Analysis — Ride Serializer is_shared Fix (Gap #1, Recommendation A)
+
+**Commit:** `--` — 2026-12-15 — "feat: expose is_shared on RideSerializer and validate shared mode constraint"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 444 | `backend/rides/serializers.py` | 2026-12-15 | `--` | `--` | feat: expose is_shared on RideSerializer and validate shared mode constraint | ./backend/rides/ | Added `is_shared = serializers.BooleanField(read_only=True)` to RideSerializer fields so the ride resource exposes shared-ride status at top level (aligns API with activity diagram ride-level "shared ride?" decision). Added validation in RideCreateSerializer.validate() to reject is_shared=true on non-shared ride modes. All 57 backend tests pass. |
+| 445 | `UML_WORKFLOW_COMPLIANCE_REPORT.md` | 2026-12-15 | `--` | `--` | docs: UML workflow compliance report | ./ | Comprehensive compliance report comparing activity_development, sequence_development, and sequence_overview diagrams against the current passenger workflow (booking, Pakyawan, payment, tracking). Identifies 6 gaps with recommendations. |
+| 446 | `UML_FULL_COMPLIANCE_IMPLEMENTATION_PLAN.md` | 2026-12-15 | `--` | `--` | docs: UML full compliance implementation plan | ./ | Implementation plan to achieve full UML diagram compliance across all 6 gaps, with deep dive on Gap #1 (is_shared) including two recommendations (A: code change, B: diagram change) and their implications, plus phased implementation steps. |
+
+**Errors encountered:** None — all 57 backend tests pass.
+
+**Applied fix:**
+- `backend/rides/serializers.py` RideSerializer: added `is_shared = serializers.BooleanField(read_only=True)` field and included `'is_shared'` in Meta.fields list
+- `backend/rides/serializers.py` RideCreateSerializer.validate(): added cross-validation that `is_shared=true` requires `mode.is_shared=true` (rejects shared booking on non-shared mode with HTTP 400)
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
