@@ -1249,13 +1249,13 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 
 ## Phase 51: UML Workflow Compliance Analysis — Ride Serializer is_shared Fix (Gap #1, Recommendation A)
 
-**Commit:** `--` — 2026-12-15 — "feat: expose is_shared on RideSerializer and validate shared mode constraint"
+**Commit:** `5eea23d` — 2026-12-15 22:30:49 +0800 — "feat: expose is_shared on RideSerializer and validate shared mode constraint"
 
 | Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
 |-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
-| 444 | `backend/rides/serializers.py` | 2026-12-15 | `--` | `--` | feat: expose is_shared on RideSerializer and validate shared mode constraint | ./backend/rides/ | Added `is_shared = serializers.BooleanField(read_only=True)` to RideSerializer fields so the ride resource exposes shared-ride status at top level (aligns API with activity diagram ride-level "shared ride?" decision). Added validation in RideCreateSerializer.validate() to reject is_shared=true on non-shared ride modes. All 57 backend tests pass. |
-| 445 | `UML_WORKFLOW_COMPLIANCE_REPORT.md` | 2026-12-15 | `--` | `--` | docs: UML workflow compliance report | ./ | Comprehensive compliance report comparing activity_development, sequence_development, and sequence_overview diagrams against the current passenger workflow (booking, Pakyawan, payment, tracking). Identifies 6 gaps with recommendations. |
-| 446 | `UML_FULL_COMPLIANCE_IMPLEMENTATION_PLAN.md` | 2026-12-15 | `--` | `--` | docs: UML full compliance implementation plan | ./ | Implementation plan to achieve full UML diagram compliance across all 6 gaps, with deep dive on Gap #1 (is_shared) including two recommendations (A: code change, B: diagram change) and their implications, plus phased implementation steps. |
+| 444 | `backend/rides/serializers.py` | 2026-12-15 | `5eea23d` | `2026-12-15 22:30:49 +0800` | feat: expose is_shared on RideSerializer and validate shared mode constraint | ./backend/rides/ | Added `is_shared = serializers.BooleanField(read_only=True)` to RideSerializer fields so the ride resource exposes shared-ride status at top level (aligns API with activity diagram ride-level "shared ride?" decision). Added validation in RideCreateSerializer.validate() to reject is_shared=true on non-shared ride modes. All 57 backend tests pass. |
+| 445 | `UML_WORKFLOW_COMPLIANCE_REPORT.md` | 2026-12-15 | `5eea23d` | `2026-12-15 22:30:49 +0800` | docs: UML workflow compliance report | ./ | Comprehensive compliance report comparing activity_development, sequence_development, and sequence_overview diagrams against the current passenger workflow (booking, Pakyawan, payment, tracking). Identifies 6 gaps with recommendations. |
+| 446 | `UML_FULL_COMPLIANCE_IMPLEMENTATION_PLAN.md` | 2026-12-15 | `5eea23d` | `2026-12-15 22:30:49 +0800` | docs: UML full compliance implementation plan | ./ | Implementation plan to achieve full UML diagram compliance across all 6 gaps, with deep dive on Gap #1 (is_shared) including two recommendations (A: code change, B: diagram change) and their implications, plus phased implementation steps. |
 
 **Errors encountered:** None — all 57 backend tests pass.
 
