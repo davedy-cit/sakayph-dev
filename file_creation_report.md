@@ -1320,3 +1320,31 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - All 57 rides backend tests pass
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 55: WebSocket Status Broadcasts in Sequence Diagrams (UML Compliance Gap #5)
+
+**Commit:** `e4bd562` — 2026-12-15 — "docs: add WebSocket ride.status_changed broadcasts to sequence diagrams (UML Gap #5, Phase 5)"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 450 | `docs/architecture/uml/sequence/sequence_development.puml` | 2026-12-15 | `e4bd562` | 2026-12-15 | docs: add WebSocket ride.status_changed broadcasts to sequence diagrams (UML Gap #5, Phase 5) | ./docs/architecture/uml/sequence/ | Added WebSocket participant and `ride.status_changed` broadcasts on accept (MATCHED), start (ONGOING), end (COMPLETED), and cancel (CANCELLED) to sequence_development.puml. Regenerated PNG to match PUMl source. |
+| 451 | `docs/architecture/uml/sequence/sequence_development.png` | 2026-12-15 | `e4bd562` | 2026-12-15 | docs: add WebSocket ride.status_changed broadcasts to sequence diagrams (UML Gap #5, Phase 5) | ./docs/architecture/uml/sequence/ | Regenerated PNG from updated sequence_development.puml to reflect WebSocket status broadcasts. |
+| 452 | `docs/architecture/uml/sequence/sequence_overview.puml` | 2026-12-15 | `e4bd562` | 2026-12-15 | docs: add WebSocket ride.status_changed broadcasts to sequence diagrams (UML Gap #5, Phase 5) | ./docs/architecture/uml/sequence/ | Added WebSocket participant and `ride.status_changed` broadcasts on accept (MATCHED), start (ONGOING), end (COMPLETED), and cancel (CANCELLED) to sequence_overview.puml. Regenerated PNG to match PUMl source. |
+| 453 | `docs/architecture/uml/sequence/sequence_overview.png` | 2026-12-15 | `e4bd562` | 2026-12-15 | docs: add WebSocket ride.status_changed broadcasts to sequence diagrams (UML Gap #5, Phase 5) | ./docs/architecture/uml/sequence/ | Regenerated PNG from updated sequence_overview.puml to reflect WebSocket status broadcasts. |
+
+**Errors encountered:** None — PlantUML Python package installed and used to regenerate PNGs successfully. Java 22 available for PlantUML processing.
+
+**Applied fix:**
+- `docs/architecture/uml/sequence/sequence_development.puml`: Added `participant "WebSocket\n(Sakay.ph App)" as WS` participant. Added `App -> WS : broadcast ride.status_changed (MATCHED/ONGOING/COMPLETED/CANCELLED)` and `WS --> Passenger : ride.status_changed (...)` at each status transition point in the sequence diagram.
+- `docs/architecture/uml/sequence/sequence_overview.puml`: Added `participant "WebSocket\n(Sakay.ph App)" as WS` participant. Added `System -> WS : broadcast ride.status_changed (...)` and `WS --> Passenger : ride.status_changed (...)` at each status transition point.
+- `sequence_development.png` and `sequence_overview.png`: Regenerated from updated PUMl sources using PlantUML Python package.
+
+**Verification:**
+- `sequence_development.puml` now depicts WebSocket `ride.status_changed` broadcasts for MATCHED, ONGOING, COMPLETED, and CANCELLED status changes.
+- `sequence_overview.puml` now depicts WebSocket `ride.status_changed` broadcasts for MATCHED, ONGOING, COMPLETED, and CANCELLED status changes.
+- PNGs regenerated and match PUMl source.
+- All 4 files committed as e4bd562.
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
