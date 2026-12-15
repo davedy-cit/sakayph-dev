@@ -1297,3 +1297,26 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - `backend/rides/views.py` PassengerHistoryViewSet.receipt(): replaced `return Response(status=status.HTTP_501_NOT_IMPLEMENTED)` stub with full receipt retrieval implementation including ride lookup (404 if not found), status validation (400 if not COMPLETED), payment lookup (404 if none), idempotent receipt creation via get_or_create, and serialized response with 200.
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 54: Pakyawan Seeded-Group Data Hygiene — Cancel Stale FORMING Groups (UML Compliance Gap #4)
+
+**Commit:** `4f66fd8` — 2026-12-15 — "feat: cancel stale FORMING Pakyawan groups in list() (UML Gap #4, Phase 4)"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 449 | `backend/rides/views.py` | 2026-12-15 | `4f66fd8` | 2026-12-15 | feat: cancel stale FORMING Pakyawan groups in list() (UML Gap #4, Phase 4) | ./backend/rides/ | Added `timedelta` import and cleanup logic in `PakyawanGroupViewSet.list()` (lines 1080-1098). Before returning available groups, cancels stale FORMING groups older than 24 hours with unmatched seats (`matched_seats < max_seats`) by setting `group_status=CANCELLED`, so they drop out of the Available Groups list. Backend `is_seeded=False` filter and `exclude(ride__passenger=request.user)` remain in place. Database currently has 0 PakyawanGroups — no data cleanup needed. All 57 rides tests pass. |
+
+**Errors encountered:** None — database already empty (0 PakyawanGroups); no data cleanup required. All 57 rides backend tests pass.
+
+**Applied fix:**
+- `backend/rides/views.py`: added `from datetime import timedelta` import
+- `backend/rides/views.py` PakyawanGroupViewSet.list(): added pre-filter cleanup step that marks stale FORMING groups older than 24 hours with open seats as CANCELLED before applying the existing `is_seeded=False` and `exclude(ride__passenger=request.user)` filters
+
+**Verification:**
+- `GET /rides/pakyawan/groups/` returns only FORMING groups with open seats that are not seeded and not owned by the current user
+- Stale groups (older than 24 hours, unmatched) are cancelled before filtering so they never appear in the list
+- All 57 rides backend tests pass
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
