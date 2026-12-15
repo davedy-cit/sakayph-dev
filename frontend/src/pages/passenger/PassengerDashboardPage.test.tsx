@@ -5,6 +5,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PassengerDashboardPage } from '../../pages/passenger/PassengerDashboardPage';
 import { paymentApi } from '../../services/paymentApi';
 import { rideApi } from '../../services/rideApi';
+import { pakyawanApi } from '../../services/pakyawanApi';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../../contexts/ToastContext';
 import type { Wallet, Payment, Receipt, Ride } from '../../types';
@@ -19,6 +20,11 @@ vi.mock('../../services/paymentApi', () => ({
 vi.mock('../../services/rideApi', () => ({
   rideApi: {
     listRides: vi.fn(),
+  },
+}));
+vi.mock('../../services/pakyawanApi', () => ({
+  pakyawanApi: {
+    listGroups: vi.fn(),
   },
 }));
 
@@ -328,6 +334,9 @@ describe('PassengerDashboardPage', () => {
     );
     await waitFor(() =>
       expect(screen.getAllByRole('button', { name: /View Receipts/i }).length).toBeGreaterThan(0)
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: /Pakyawan Groups/i }).length).toBeGreaterThan(0)
     );
   });
 

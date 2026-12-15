@@ -11,6 +11,7 @@ import {
   Shield,
   Plus,
   AlertCircle,
+  Users,
   CreditCard,
   Receipt,
   ArrowRight,
@@ -339,6 +340,14 @@ export const PassengerDashboardPage: React.FC = () => {
                   leftIcon={<Receipt className="w-4 h-4" />}
                 >
                   View Receipts
+                </Button>
+                <Button
+                  variant="outline"
+                  fullWidth
+                  onClick={() => navigate('/passenger/pakyawan')}
+                  leftIcon={<Users className="w-4 h-4" />}
+                >
+                  Pakyawan Groups
                 </Button>
                 <Button
                   variant="danger"
