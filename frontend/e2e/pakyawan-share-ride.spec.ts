@@ -617,39 +617,28 @@ test.describe('Feature #5 Pakyawan Share-Ride - New Workflow (Booking-Based Grou
 });
 
 // ---------------------------------------------------------------
-// Test Suite: Seeded Groups Filtering (Sofia Garcia +639210000009)
+// Test Suite: Pakyawan Page - Group Visibility (Sofia Garcia +639210000009)
 // ---------------------------------------------------------------
 
-test.describe('Pakyawan Page - Seeded Groups Filtering (+639210000009)', () => {
+test.describe('Pakyawan Page - Group Visibility (+639210000009)', () => {
   test.setTimeout(120000);
 
   const SOFIA_PHONE = '+639210000009';
 
-  test('should NOT show seeded Pakyawan groups and only show groups from other passengers', async ({
+  test('should show empty Pakyawan page when no groups exist', async ({
     page,
     request,
   }) => {
     // Step 1: Login as Sofia Garcia (+639210000009)
     const tokens = await loginAndAuthenticate(request, SOFIA_PHONE, TEST_PASSWORD);
 
-    // Step 2: Verify via API that no seeded groups are returned
+    // Step 2: Verify via API that no groups are returned (all pre-existing groups removed)
     const groupsResp = await request.get(PAKYAWAN_GROUPS, {
       headers: { Authorization: `Bearer ${tokens.access_token}` },
     });
     expect(groupsResp.ok(), 'Groups API failed').toBeTruthy();
     const groups = await groupsResp.json();
-
-    // No group should be marked as seeded
-    const seededGroups = groups.filter((g: any) => g.is_seeded === true);
-    expect(seededGroups.length).toBe(0);
-
-    // No group should belong to Sofia herself
-    const sofiaGroups = groups.filter((g: any) => {
-      // Check if the ride's passenger is Sofia (we can't directly check passenger phone from group data,
-      // but we can verify none of the groups are Sofia's own by checking ride ownership via a separate call)
-      return false;
-    });
-    expect(sofiaGroups.length).toBe(0);
+    expect(groups.length).toBe(0);
 
     // Step 3: Navigate to Pakyawan page via browser
     await setAuthTokens(page, tokens);
@@ -663,22 +652,9 @@ test.describe('Pakyawan Page - Seeded Groups Filtering (+639210000009)', () => {
     // Verify page title
     await expect(page.locator('h1')).toContainText('Pakyawan Share-Ride');
 
-    // Verify available groups section exists
+    // Verify empty state is shown
+    await expect(page.getByText('No groups available')).toBeVisible();
     await expect(page.getByText('Available Groups')).toBeVisible();
-
-    // Step 4: Verify the groups displayed are from other passengers (not seeded)
-    // Check via API that the groups shown match what the UI displays
-    const nonSeededGroups = groups.filter((g: any) => g.is_seeded !== true);
-    expect(nonSeededGroups.length).toBeGreaterThan(0);
-
-    // Verify group cards are rendered (Card component renders bg-white rounded-xl border shadow-card)
-    const groupCards = page.locator('.shadow-card');
-    await expect(groupCards.first()).toBeVisible();
-
-    // Verify no "No groups available" empty state when there are groups
-    await expect(
-      page.getByText('No groups available')
-    ).not.toBeVisible();
   });
 
   test('should exclude Sofia Garcia own groups from the list', async ({
@@ -710,5 +686,42 @@ test.describe('Pakyawan Page - Seeded Groups Filtering (+639210000009)', () => {
 
     // Verify Sofia's own group direction does NOT appear in the UI
     await expect(page.getByText(direction)).not.toBeVisible();
+  });
+
+  test('should show groups created by other passengers from different browser', async ({
+    page,
+    request,
+  }) => {
+    // Step 1: Sofia logs in and sees empty state
+    const sofiaTokens = await loginAndAuthenticate(request, SOFIA_PHONE, TEST_PASSWORD);
+    const sofiaGroupsResp = await request.get(PAKYAWAN_GROUPS, {
+      headers: { Authorization: `Bearer ${sofiaTokens.access_token}` },
+    });
+    const sofiaGroups = await sofiaGroupsResp.json();
+    expect(sofiaGroups.length).toBe(0);
+
+    // Step 2: Coco Martin (different passenger, different browser) creates a shared ride and group
+    const cocoTokens = await loginAndAuthenticate(request, PASSENGER1_PHONE, TEST_PASSWORD);
+    const cocoRide = await createSharedRide(request, cocoTokens.access_token);
+    const cocoDirection = `Coco Martin Route ${Date.now()}`;
+    await createPakyawanGroupViaAPI(request, cocoTokens.access_token, cocoRide.id, cocoDirection, 4);
+
+    // Step 3: Sofia calls API and should see Coco Martin's group (not her own, but his)
+    const sofiaGroupsResp2 = await request.get(PAKYAWAN_GROUPS, {
+      headers: { Authorization: `Bearer ${sofiaTokens.access_token}` },
+    });
+    expect(sofiaGroupsResp2.ok()).toBeTruthy();
+    const sofiaGroups2 = await sofiaGroupsResp2.json();
+    const cocoGroup = sofiaGroups2.find((g: any) => g.direction === cocoDirection);
+    expect(cocoGroup).toBeTruthy(); // Sofia should see Coco Martin's group
+
+    // Step 4: Sofia navigates to Pakyawan page and sees Coco Martin's group
+    await setAuthTokens(page, sofiaTokens);
+    await page.goto('/passenger/pakyawan', { waitUntil: 'domcontentloaded' });
+    await page.waitForURL('**/passenger/pakyawan', { timeout: 15000 });
+    await page.waitForTimeout(3000);
+
+    // Verify Coco Martin's group appears for Sofia (cross-browser visibility)
+    await expect(page.getByText(cocoDirection)).toBeVisible();
   });
 });
