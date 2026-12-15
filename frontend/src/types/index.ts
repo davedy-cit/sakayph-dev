@@ -320,6 +320,8 @@ export interface DriverAccreditation {
   medical_expiry?: string;
   police_clearance_expiry?: string;
   training_certificates?: { id: string; name: string; expiry_date?: string }[];
+  vehicles: Vehicle[];
+  franchises: Franchise[];
   is_verified: boolean;
   is_expired: boolean;
   days_until_expiry: number;

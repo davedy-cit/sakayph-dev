@@ -128,6 +128,8 @@ class DriverAccreditationSerializer(serializers.ModelSerializer):
     days_until_expiry = serializers.IntegerField(read_only=True)
     certificate_image_url = serializers.SerializerMethodField()
     qr_code_image_url = serializers.SerializerMethodField()
+    vehicles = serializers.SerializerMethodField()
+    franchises = serializers.SerializerMethodField()
 
     class Meta:
         model = DriverAccreditation
@@ -138,11 +140,13 @@ class DriverAccreditationSerializer(serializers.ModelSerializer):
             'rejection_reason', 'certificate_image', 'certificate_image_url',
             'qr_code_image', 'qr_code_image_url', 'lgu_officer_notes',
             'is_verified', 'is_expired', 'days_until_expiry',
+            'vehicles', 'franchises',
             'created_at', 'updated_at'
         ]
         read_only_fields = [
             'id', 'driver', 'badge_number', 'issued_at', 'expires_at',
             'verified_by', 'verified_at', 'certificate_image', 'qr_code_image',
+            'vehicles', 'franchises',
             'created_at', 'updated_at'
         ]
 
@@ -159,6 +163,16 @@ class DriverAccreditationSerializer(serializers.ModelSerializer):
             if request:
                 return request.build_absolute_uri(obj.qr_code_image.url)
         return None
+
+    def get_vehicles(self, obj):
+        """Return the driver's registered vehicles."""
+        vehicles = Vehicle.objects.filter(driver=obj.driver)
+        return VehicleSerializer(vehicles, many=True, context=self.context).data
+
+    def get_franchises(self, obj):
+        """Return the driver's registered franchises (via their vehicles)."""
+        franchises = Franchise.objects.filter(vehicle__driver=obj.driver)
+        return FranchiseSerializer(franchises, many=True, context=self.context).data
 
 
 class DriverAccreditationApplicationSerializer(serializers.Serializer):

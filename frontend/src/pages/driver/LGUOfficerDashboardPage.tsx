@@ -593,6 +593,69 @@ export const LGUOfficerDashboardPage: React.FC = () => {
               )}
             </div>
 
+            {/* Registered Vehicles */}
+            {selectedApplication && selectedApplication.vehicles && selectedApplication.vehicles.length > 0 && (
+              <div className="border-t border-gray-100 pt-6">
+                <h4 className="font-medium text-gray-900 mb-4">Registered Vehicles</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {selectedApplication.vehicles.map((v) => (
+                    <div key={v.id} className="p-4 bg-gray-50 border border-gray-100 rounded-lg">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${v.status === 'active' ? 'bg-green-100 text-green-700' : v.status === 'maintenance' ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-700'}`}>
+                          {v.status_display}
+                        </span>
+                        {v.is_primary && (
+                          <span className="text-xs font-medium text-sakay-green bg-green-50 px-2 py-0.5 rounded">Primary</span>
+                        )}
+                      </div>
+                      <p className="text-sm font-medium text-gray-900 truncate">{v.plate_number}</p>
+                      <p className="text-sm text-gray-600 capitalize">{v.vehicle_type_display}</p>
+                      <p className="text-sm text-gray-600">{v.brand} {v.model}</p>
+                      <p className="text-sm text-gray-600">Year: {v.year} • Seats: {v.seat_capacity}</p>
+                      <div className="space-y-1 mt-3">
+                        <p className="text-xs text-gray-500">OR Expiry</p>
+                        <p className="text-sm text-gray-600">{v.or_expiry || 'N/A'}</p>
+                        <p className="text-xs text-gray-500">CR Expiry</p>
+                        <p className="text-sm text-gray-600">{v.cr_expiry || 'N/A'}</p>
+                        <p className="text-xs text-gray-500">Insurance Expiry</p>
+                        <p className="text-sm text-gray-600">{v.insurance_expiry || 'N/A'}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Registered Franchise */}
+            {selectedApplication && selectedApplication.franchises && selectedApplication.franchises.length > 0 && (
+              <div className="border-t border-gray-100 pt-6">
+                <h4 className="font-medium text-gray-900 mb-4">Registered Franchise(s)</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {selectedApplication.franchises.map((f) => (
+                    <div key={f.id} className="p-4 bg-gray-50 border border-gray-100 rounded-lg">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${f.is_active ? 'bg-green-100 text-green-700' : f.is_expired ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
+                          {f.status_display}
+                        </span>
+                      </div>
+                      <p className="text-sm font-medium text-gray-900 truncate">#{f.franchise_number}</p>
+                      <p className="text-sm text-gray-600">Vehicle: {f.vehicle_plate}</p>
+                      <p className="text-sm text-gray-600">LGU: {f.lgu_unit_name}</p>
+                      <p className="text-sm text-gray-600 capitalize">{f.route_covered || 'N/A'}</p>
+                      <div className="space-y-1 mt-3">
+                        <p className="text-xs text-gray-500">Issued</p>
+                        <p className="text-sm text-gray-600">{f.issued_at}</p>
+                        <p className="text-xs text-gray-500">Expires</p>
+                        <p className="text-sm text-gray-600">{f.expires_at}</p>
+                        <p className="text-xs text-gray-500">Days Until Expiry</p>
+                        <p className="text-sm text-gray-600">{f.days_until_expiry}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Review Actions */}
             {reviewAction && (
               <div className="border-t border-gray-100 pt-6">
