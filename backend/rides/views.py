@@ -1039,11 +1039,13 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
     permission_classes = [IsAuthenticated]
 
     def list(self, request):
-        """List available pakyawan groups (forming status with open seats)."""
+        """List available pakyawan groups (forming status with open seats).
+        Excludes seeded groups and the current user's own groups."""
         groups = PakyawanGroup.objects.filter(
             group_status=PakyawanGroup.GroupStatus.FORMING,
             matched_seats__lt=models.F('max_seats'),
-        )
+            is_seeded=False,
+        ).exclude(ride__passenger=request.user)
         serializer = self.get_serializer(groups, many=True)
         return Response(serializer.data)
 

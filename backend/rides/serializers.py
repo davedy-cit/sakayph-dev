@@ -297,10 +297,11 @@ class PakyawanGroupSerializer(serializers.ModelSerializer):
             'matched_seats',
             'group_status',
             'group_status_display',
+            'is_seeded',
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'matched_seats', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'matched_seats', 'is_seeded', 'created_at', 'updated_at']
 
 
 # ==================== Fare Share Serializer ====================

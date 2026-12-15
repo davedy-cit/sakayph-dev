@@ -730,7 +730,8 @@ class PakyawanGroupViewSetTests(TestCase):
             group_status=PakyawanGroup.GroupStatus.FORMING,
         )
 
-        self.authenticate(self.passenger1)
+        # Authenticate as a different passenger to see another passenger's group
+        self.authenticate(self.passenger2)
         url = reverse('passenger-pakyawan-groups')
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)

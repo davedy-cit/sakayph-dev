@@ -399,6 +399,7 @@ class PakyawanGroup(TimeStampedUUIDModel, SoftDeleteModel):
         default=GroupStatus.FORMING,
         db_index=True
     )
+    is_seeded = models.BooleanField(_('is seeded'), default=False, db_index=True)
 
     class Meta:
         db_table = 'pakyawan_groups'
