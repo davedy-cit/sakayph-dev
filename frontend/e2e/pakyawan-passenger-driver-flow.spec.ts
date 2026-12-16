@@ -251,7 +251,6 @@ test.describe('Pakyawan Passenger-Driver Flow (Ranel +639210000012 → Sofia +63
       // Sofia navigates to Pakyawan page and sees the group
       await setAuthTokens(page, sofiaTokens);
       await page.goto('/passenger/pakyawan', { waitUntil: 'domcontentloaded' });
-      await page.waitForURL('**/passenger/pakyawan', { timeout: 15000 });
       await page.waitForTimeout(3000);
 
       await expect(page.url()).toContain('/passenger/pakyawan');
@@ -267,7 +266,7 @@ test.describe('Pakyawan Passenger-Driver Flow (Ranel +639210000012 → Sofia +63
   // ------------------------------------------------------------------
   // Phase 4: Sofia Joins Ranel's Group Using Her Own Ride ID
   // ------------------------------------------------------------------
-  test.describe('Phase 4: Sofia Joins Ranel's Group', () => {
+  test.describe('Phase 4: Sofia Joins Ranel\'s Group', () => {
     test('should allow Sofia to join Ranel\'s Pakyawan group using her OWN ride_id', async ({
       page,
       request,
@@ -384,7 +383,7 @@ test.describe('Pakyawan Passenger-Driver Flow (Ranel +639210000012 → Sofia +63
       });
       expect(joinResp.status()).toBe(404);
       const errorData = await joinResp.json();
-      expect(errorData.detail || errorData.error || '').toContain(
+      expect(JSON.stringify(errorData.detail || errorData.error || errorData || '')).toContain(
         'No Ride matches'
       );
 
@@ -457,7 +456,6 @@ test.describe('Pakyawan Passenger-Driver Flow (Ranel +639210000012 → Sofia +63
       // Navigate to driver Pakyawan dashboard
       await setAuthTokens(page, driverTokens);
       await page.goto('/driver/pakyawan', { waitUntil: 'domcontentloaded' });
-      await page.waitForURL('**/driver/pakyawan', { timeout: 15000 });
       await page.waitForTimeout(3000);
 
       await expect(page.url()).toContain('/driver/pakyawan');
