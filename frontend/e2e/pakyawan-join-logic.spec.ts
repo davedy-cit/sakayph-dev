@@ -16,6 +16,7 @@
 //   2. Group owner cannot join their own group (guard, 400)
 //   3. Full group rejection (no open seats)
 //   4. UI verification: join button enabled, success toast, matched_seats increment
+//   5. Duplicate join rejection (guard, 400, matched_seats unchanged)
 //
 // Testing approach:
 //   - All backend API calls via page.request.* (direct to http://localhost:8000)
@@ -165,6 +166,24 @@ test.describe('Pakyawan Join Logic Fix - Any Passenger Can Join Any Group Withou
   test.describe.configure({ mode: 'serial' });
 
   // ------------------------------------------------------------------
+  // Cleanup: cancel all Pakyawan groups created during testing
+  // ------------------------------------------------------------------
+  const cleanupResources: Array<{ groupId: string; ownerToken: string }> = [];
+
+  test.afterEach(async ({ request }) => {
+    for (const { groupId, ownerToken } of cleanupResources) {
+      try {
+        await request.post(`${PAKYAWAN_GROUPS}${groupId}/cancel/`, {
+          headers: { Authorization: `Bearer ${ownerToken}` },
+        });
+      } catch {
+        // Best-effort cleanup; ignore errors
+      }
+    }
+    cleanupResources.length = 0;
+  });
+
+  // ------------------------------------------------------------------
   // Test 1: Core Fix - Sofia joins Ranel's group WITHOUT her own ride
   // ------------------------------------------------------------------
   test.describe('Core Fix: Join Without Own Ride', () => {
@@ -186,6 +205,7 @@ test.describe('Pakyawan Join Logic Fix - Any Passenger Can Join Any Group Withou
       expect(ranelGroup.group_status).toBe('forming');
       expect(ranelGroup.matched_seats).toBe(1);
       expect(ranelGroup.is_owner).toBe(true);
+      cleanupResources.push({ groupId: ranelGroup.id, ownerToken: ranelTokens.access_token });
 
       // --- Sofia logs in but does NOT create her own ride ---
       // (this is the key scenario the fix enables)
@@ -305,6 +325,7 @@ test.describe('Pakyawan Join Logic Fix - Any Passenger Can Join Any Group Withou
         20
       );
       expect(ranelGroup.is_owner).toBe(true);
+      cleanupResources.push({ groupId: ranelGroup.id, ownerToken: ranelTokens.access_token });
 
       // --- Ranel navigates to Pakyawan page ---
       await setAuthTokens(page, ranelTokens);
@@ -354,6 +375,7 @@ test.describe('Pakyawan Join Logic Fix - Any Passenger Can Join Any Group Withou
       );
       expect(ranelGroup.matched_seats).toBe(1);
       expect(ranelGroup.matched_seats).toBe(ranelGroup.max_seats); // full
+      cleanupResources.push({ groupId: ranelGroup.id, ownerToken: ranelTokens.access_token });
 
       // --- Sofia navigates to Pakyawan page ---
       const sofiaTokens = await loginAndAuthenticate(request, SOFIA_PHONE, TEST_PASSWORD);
@@ -406,6 +428,7 @@ test.describe('Pakyawan Join Logic Fix - Any Passenger Can Join Any Group Withou
         20
       );
       expect(ranelGroup.matched_seats).toBe(1);
+      cleanupResources.push({ groupId: ranelGroup.id, ownerToken: ranelTokens.access_token });
 
       // --- Sofia navigates to Pakyawan page ---
       const sofiaTokens = await loginAndAuthenticate(request, SOFIA_PHONE, TEST_PASSWORD);
@@ -440,6 +463,67 @@ test.describe('Pakyawan Join Logic Fix - Any Passenger Can Join Any Group Withou
       console.log(
         `UI VERIFICATION PASS: Join button clickable, toast shown, ` +
         `matched_seats incremented to ${detailData.matched_seats}`
+      );
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Test 5: Duplicate join rejection
+  // ------------------------------------------------------------------
+  test.describe('Guard: Duplicate Join Rejection', () => {
+    test('should reject Sofia joining Ranel\'s Pakyawan group a second time', async ({
+      page,
+      request,
+    }) => {
+      // --- Setup: Ranel creates a shared ride and Pakyawan group ---
+      const ranelTokens = await loginAndAuthenticate(request, RANEL_PHONE, TEST_PASSWORD);
+      const ranelRide = await bookSharedJeepneyRide(request, ranelTokens.access_token);
+      const ranelDirection = uniqueDirection('Ranel Duplicate Join Guard');
+      const ranelGroup = await createPakyawanGroup(
+        request,
+        ranelTokens.access_token,
+        ranelRide.id,
+        ranelDirection,
+        20
+      );
+      expect(ranelGroup.matched_seats).toBe(1);
+      cleanupResources.push({ groupId: ranelGroup.id, ownerToken: ranelTokens.access_token });
+
+      // --- Sofia joins the group (first join succeeds) ---
+      const sofiaTokens = await loginAndAuthenticate(request, SOFIA_PHONE, TEST_PASSWORD);
+      const firstJoinResp = await request.post(PAKYAWAN_JOIN(ranelGroup.id), {
+        headers: { Authorization: `Bearer ${sofiaTokens.access_token}` },
+        data: { group_id: ranelGroup.id },
+      });
+      expect(firstJoinResp.ok(), `First join failed: ${await firstJoinResp.text()}`).toBeTruthy();
+
+      // Verify matched_seats is now 2 (Ranel + Sofia)
+      const groupAfterFirstJoin = await request.get(`${PAKYAWAN_GROUPS}${ranelGroup.id}/`, {
+        headers: { Authorization: `Bearer ${ranelTokens.access_token}` },
+      });
+      const groupData1 = await groupAfterFirstJoin.json();
+      expect(groupData1.matched_seats).toBe(2);
+
+      // --- Sofia tries to join again (duplicate join) ---
+      const secondJoinResp = await request.post(PAKYAWAN_JOIN(ranelGroup.id), {
+        headers: { Authorization: `Bearer ${sofiaTokens.access_token}` },
+        data: { group_id: ranelGroup.id },
+      });
+      expect(secondJoinResp.ok()).toBeFalsy();
+      expect(secondJoinResp.status()).toBe(400);
+      const secondJoinData = await secondJoinResp.json();
+      expect(secondJoinData.error).toContain('already a member');
+
+      // --- Verify matched_seats did NOT increase ---
+      const groupAfterSecondJoin = await request.get(`${PAKYAWAN_GROUPS}${ranelGroup.id}/`, {
+        headers: { Authorization: `Bearer ${ranelTokens.access_token}` },
+      });
+      const groupData2 = await groupAfterSecondJoin.json();
+      expect(groupData2.matched_seats).toBe(2); // Still 2, not 3
+
+      console.log(
+        `DUPLICATE JOIN GUARD PASS: Sofia cannot join Ranel's group (${ranelGroup.id}) twice ` +
+        `(400 returned, matched_seats stays at ${groupData2.matched_seats})`
       );
     });
   });
