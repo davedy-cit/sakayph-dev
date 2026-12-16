@@ -34,6 +34,12 @@ export const PakyawanGroupDetailPage: React.FC = () => {
   const [isTransferring, setIsTransferring] = useState(false);
   const [showingTransferOptions, setShowingTransferOptions] = useState(false);
 
+  // Ref to keep latest loadAll for WebSocket/mount callbacks without triggering effect re-runs
+  const loadAllRef = useRef(loadAll);
+  useEffect(() => {
+    loadAllRef.current = loadAll;
+  }, [loadAll]);
+
   const loadGroup = useCallback(async () => {
     try {
       const data = await pakyawanApi.getGroup(groupId!);
@@ -74,11 +80,11 @@ export const PakyawanGroupDetailPage: React.FC = () => {
 
   useEffect(() => {
     if (groupId) {
-      loadAll();
+      loadAllRef.current();
     }
-  }, [groupId, loadAll]);
+  }, [groupId]);
 
-  // Real-time monitoring: WebSocket + polling fallback
+  // Real-time monitoring: WebSocket only (no polling to prevent over-refresh)
   useEffect(() => {
     if (!groupId || !ride?.id) return;
 
@@ -107,7 +113,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
           data.type === 'pakyawan.group_cancelled'
         ) {
           console.log(`[PakyawanGroupDetailPage] Pakyawan event: ${data.type}, refreshing`);
-          loadAll();
+          loadAllRef.current();
         }
       } catch (err) {
         // Ignore parse errors
@@ -118,15 +124,11 @@ export const PakyawanGroupDetailPage: React.FC = () => {
       console.log(`[PakyawanGroupDetailPage] WebSocket disconnected`);
     };
 
-    // Polling fallback: refresh every 30 seconds
-    const interval = setInterval(loadAll, 30000);
-
     return () => {
       isMounted = false;
       ws.close();
-      clearInterval(interval);
     };
-  }, [groupId, ride?.id, loadAll]);
+  }, [groupId, ride?.id]);
 
   const handleLeave = async () => {
     if (!group) return;
