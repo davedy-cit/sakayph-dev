@@ -207,7 +207,7 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
       // Navigate to Pakyawan group page for shared rides, otherwise to ride tracking
       if (isShared) {
         // Auto-create Pakyawan group with derived direction and max seats
-        const direction = `${pickupAddress} → ${dropoffAddress}`;
+        const direction = `${pickupAddress} → ${dropoffAddress}`.substring(0, 499);
         const maxSeats = selectedMode?.seat_capacity || 4;
         try {
           await pakyawanApi.createGroup({

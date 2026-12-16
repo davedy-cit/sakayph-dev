@@ -389,7 +389,7 @@ class PakyawanGroup(TimeStampedUUIDModel, SoftDeleteModel):
         related_name='pakyawan_group',
         verbose_name=_('ride')
     )
-    direction = models.CharField(_('direction'), max_length=120)
+    direction = models.CharField(_('direction'), max_length=500)
     max_seats = models.PositiveSmallIntegerField(_('max seats'))
     matched_seats = models.PositiveSmallIntegerField(_('matched seats'), default=0)
     group_status = models.CharField(
