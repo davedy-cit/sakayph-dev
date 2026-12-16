@@ -6,6 +6,7 @@ import logging
 from channels.generic.websocket import AsyncWebsocketConsumer
 from channels.db import database_sync_to_async
 from django.utils import timezone
+from rides.models import Ride, PakyawanGroup
 
 logger = logging.getLogger('rides.websocket')
 
@@ -190,7 +191,6 @@ class RideTrackingConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def get_ride(self):
-        from rides.models import Ride
         try:
             return Ride.objects.get(id=self.ride_id)
         except Ride.DoesNotExist:
@@ -199,4 +199,13 @@ class RideTrackingConsumer(AsyncWebsocketConsumer):
     @database_sync_to_async
     def is_participant(self, ride):
         user = self.scope['user']
-        return user.is_authenticated and (user == ride.passenger or user == ride.driver)
+        if not user.is_authenticated:
+            return False
+        # Ride owner (passenger) and assigned driver are participants
+        if user == ride.passenger or user == ride.driver:
+            return True
+        # Pakyawan share-ride group members are also ride participants
+        try:
+            return ride.pakyawan_group.fare_shares.filter(passenger=user).exists()
+        except PakyawanGroup.DoesNotExist:
+            return False

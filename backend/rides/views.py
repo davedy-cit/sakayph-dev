@@ -34,6 +34,27 @@ from core.services import IGeocodingService, IFareCalculator, IDriverMatchingSer
 from core.osm_services import maps_service
 
 
+def _broadcast_ride_status(ride, status):
+    """Broadcast a ride status change to the ride's WebSocket group so every
+    participant (owner, driver, and Pakyawan group members) is notified in
+    real time of matched / ongoing / completed / cancelled transitions."""
+    try:
+        channel_layer = get_channel_layer()
+        if channel_layer:
+            async_to_sync(channel_layer.group_send)(
+                f'ride_{ride.id}',
+                {
+                    'type': 'ride.status_changed',
+                    'ride_id': str(ride.id),
+                    'status': status,
+                    'timestamp': timezone.now().isoformat(),
+                }
+            )
+    except Exception:
+        # Never fail a ride action because WebSocket notification failed
+        pass
+
+
 # ==================== Passenger Views ====================
 
 class PassengerBookingViewSet(viewsets.GenericViewSet):
@@ -1289,6 +1310,9 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         group.group_status = PakyawanGroup.GroupStatus.MATCHED
         group.save(update_fields=['group_status'])
 
+        # Notify all group members (owner + passengers) that the ride is matched
+        _broadcast_ride_status(ride, ride.status)
+
         serializer = self.get_serializer(group)
         return Response({
             'message': 'Driver matched to pakyawan group.',
@@ -1299,8 +1323,15 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
     def start(self, request, pk=None):
         """Start the pakyawan group ride (all legs ongoing)."""
         group = get_object_or_404(PakyawanGroup, id=pk)
+        ride = group.ride
+        ride.status = Ride.RideStatus.ONGOING
+        ride.save(update_fields=['status'])
+
         group.group_status = PakyawanGroup.GroupStatus.ONGOING
         group.save(update_fields=['group_status'])
+
+        # Notify all group members that the ride is now ongoing
+        _broadcast_ride_status(ride, ride.status)
 
         serializer = self.get_serializer(group)
         return Response({
@@ -1312,8 +1343,15 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
     def complete(self, request, pk=None):
         """Complete the pakyawan group ride."""
         group = get_object_or_404(PakyawanGroup, id=pk)
+        ride = group.ride
+        ride.status = Ride.RideStatus.COMPLETED
+        ride.save(update_fields=['status'])
+
         group.group_status = PakyawanGroup.GroupStatus.COMPLETED
         group.save(update_fields=['group_status'])
+
+        # Notify all group members that the ride has ended
+        _broadcast_ride_status(ride, ride.status)
 
         serializer = self.get_serializer(group)
         return Response({
@@ -1371,6 +1409,10 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
             ride = group.ride
             ride.status = Ride.RideStatus.CANCELLED
             ride.save(update_fields=['status'])
+
+            # Notify all group members that the ride was cancelled
+            _broadcast_ride_status(ride, ride.status)
+
             serializer = self.get_serializer(group)
             return Response({
                 'message': 'You left the group. Group cancelled as no members remain.',
@@ -1404,6 +1446,9 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         ride = group.ride
         ride.status = Ride.RideStatus.CANCELLED
         ride.save(update_fields=['status'])
+
+        # Notify all group members that the ride was cancelled
+        _broadcast_ride_status(ride, ride.status)
 
         # Soft-delete unpaid fare shares
         FareShare.objects.filter(group=group, is_paid=False).delete()

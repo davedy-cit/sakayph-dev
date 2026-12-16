@@ -23,6 +23,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 from channels.testing import WebsocketCommunicator
+from asgiref.sync import sync_to_async
 
 from accounts.models import User, Passenger, Driver
 from rides.models import RideMode, Location, Ride, RideLeg, PakyawanGroup, FareShare
@@ -885,6 +886,9 @@ class PakyawanGroupViewSetTests(TestCase):
         group.refresh_from_db()
         self.assertEqual(group.group_status, PakyawanGroup.GroupStatus.ONGOING)
 
+        self.ride1.refresh_from_db()
+        self.assertEqual(self.ride1.status, Ride.RideStatus.ONGOING)
+
     def test_complete_group(self):
         """Test completing a pakyawan group ride."""
         group = PakyawanGroup.objects.create(
@@ -903,6 +907,31 @@ class PakyawanGroupViewSetTests(TestCase):
 
         group.refresh_from_db()
         self.assertEqual(group.group_status, PakyawanGroup.GroupStatus.COMPLETED)
+
+        self.ride1.refresh_from_db()
+        self.assertEqual(self.ride1.status, Ride.RideStatus.COMPLETED)
+
+    def test_cancel_group(self):
+        """Test owner cancelling a pakyawan group cancels the underlying ride."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            owner=self.passenger1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+        self.authenticate(self.passenger1)  # passenger1 is the owner of ride1
+        url = reverse('passenger-pakyawan-cancel', kwargs={'pk': group.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['message'], 'Pakyawan group cancelled.')
+
+        group.refresh_from_db()
+        self.assertEqual(group.group_status, PakyawanGroup.GroupStatus.CANCELLED)
+
+        self.ride1.refresh_from_db()
+        self.assertEqual(self.ride1.status, Ride.RideStatus.CANCELLED)
 
 
 class RideBookingApiTests(TestCase):
@@ -1492,3 +1521,90 @@ class RideTrackingConsumerTest(TransactionTestCase):
 
         await passenger_comm.disconnect()
         await driver_comm.disconnect()
+
+    async def test_connect_as_pakyawan_group_member(self):
+        """Test that a Pakyawan group member (FareShare) can connect to the ride WebSocket.
+
+        This covers the is_participant fix: a joiner who is only a FareShare
+        member (not ride.passenger or ride.driver) must be allowed to connect
+        so they receive status_changed notifications.
+        """
+        joiner = await sync_to_async(create_user)(
+            phone='+639123456791', full_name='Joiner Passenger', role='passenger'
+        )
+        group = await sync_to_async(PakyawanGroup.objects.create)(
+            ride=self.ride,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+        await sync_to_async(FareShare.objects.create)(
+            passenger=joiner,
+            group=group,
+            passenger_count=1,
+            share_amount=Decimal('100.00'),
+            is_paid=False,
+        )
+
+        communicator = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{self.ride.id}/'
+        )
+        communicator.scope['url_route'] = {'kwargs': {'ride_id': str(self.ride.id)}}
+        communicator.scope['user'] = joiner
+        connected, _ = await communicator.connect()
+        self.assertTrue(connected)
+        await communicator.receive_json_from()  # connection_established
+        await communicator.disconnect()
+
+    async def test_broadcast_reaches_pakyawan_group_member(self):
+        """Test that a status_changed broadcast sent via the API reaches a Pakyawan group member's WebSocket.
+
+        This covers the broadcast fix: when the driver matches a Pakyawan group,
+        the status_changed message must be delivered to every group member,
+        including joiners who are only FareShare members.
+        """
+        joiner = await sync_to_async(create_user)(
+            phone='+639123456792', full_name='Joiner Two', role='passenger'
+        )
+        group = await sync_to_async(PakyawanGroup.objects.create)(
+            ride=self.ride,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+        await sync_to_async(FareShare.objects.create)(
+            passenger=joiner,
+            group=group,
+            passenger_count=1,
+            share_amount=Decimal('100.00'),
+            is_paid=False,
+        )
+
+        # Connect the joiner's WebSocket
+        comm = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{self.ride.id}/'
+        )
+        comm.scope['url_route'] = {'kwargs': {'ride_id': str(self.ride.id)}}
+        comm.scope['user'] = joiner
+        connected, _ = await comm.connect()
+        self.assertTrue(connected)
+        await comm.receive_json_from()  # connection_established
+
+        # Driver matches the group via the API
+        client = APIClient()
+        refresh = await sync_to_async(RefreshToken.for_user)(self.driver_user)
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+        url = reverse('passenger-pakyawan-match-driver', kwargs={'pk': group.id})
+        response = await sync_to_async(client.post)(url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+
+        # The joiner's WebSocket should receive the status_changed broadcast
+        broadcast = await comm.receive_json_from()
+        self.assertEqual(broadcast['type'], 'status_changed')
+        self.assertEqual(broadcast['status'], 'matched')
+
+        await comm.disconnect()

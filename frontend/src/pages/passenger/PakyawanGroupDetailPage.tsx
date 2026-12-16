@@ -115,6 +115,45 @@ export const PakyawanGroupDetailPage: React.FC = () => {
           console.log(`[PakyawanGroupDetailPage] Pakyawan event: ${data.type}, refreshing`);
           loadAllRef.current();
         }
+
+        if (data.type === 'status_changed') {
+          const status = data.status;
+          const rideId = ride?.id;
+
+          if (status === 'matched') {
+            console.log(`[PakyawanGroupDetailPage] Ride matched, navigating to tracking`);
+            showToast({
+              type: 'info',
+              title: 'Ride Matched',
+              message: 'A driver has accepted your pakyawan group ride.',
+            });
+            if (rideId) navigate(`/passenger/rides/${rideId}`);
+          } else if (status === 'ongoing') {
+            console.log(`[PakyawanGroupDetailPage] Ride ongoing, navigating to tracking`);
+            showToast({
+              type: 'success',
+              title: 'Ride Started',
+              message: 'Your pakyawan ride is now in progress.',
+            });
+            if (rideId) navigate(`/passenger/rides/${rideId}`);
+          } else if (status === 'completed') {
+            console.log(`[PakyawanGroupDetailPage] Ride completed, navigating to payment`);
+            showToast({
+              type: 'success',
+              title: 'Ride Completed',
+              message: 'Your pakyawan ride has ended.',
+            });
+            if (rideId) navigate(`/passenger/payment/${rideId}`);
+          } else if (status === 'cancelled') {
+            console.log(`[PakyawanGroupDetailPage] Ride cancelled, returning to pakyawan list`);
+            showToast({
+              type: 'error',
+              title: 'Ride Cancelled',
+              message: 'Your pakyawan group ride has been cancelled.',
+            });
+            navigate('/passenger/pakyawan');
+          }
+        }
       } catch (err) {
         // Ignore parse errors
       }
