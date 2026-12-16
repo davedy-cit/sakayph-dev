@@ -2,7 +2,7 @@
 // Dedicated page for viewing and managing a specific Pakyawan share-ride group.
 // Path: /passenger/pakyawan/groups/:groupId
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { pakyawanApi } from '../../services/pakyawanApi';
@@ -33,12 +33,6 @@ export const PakyawanGroupDetailPage: React.FC = () => {
   const [isCancelling, setIsCancelling] = useState(false);
   const [isTransferring, setIsTransferring] = useState(false);
   const [showingTransferOptions, setShowingTransferOptions] = useState(false);
-
-  // Ref to keep latest loadAll for WebSocket/mount callbacks without triggering effect re-runs
-  const loadAllRef = useRef(loadAll);
-  useEffect(() => {
-    loadAllRef.current = loadAll;
-  }, [loadAll]);
 
   const loadGroup = useCallback(async () => {
     try {
@@ -77,6 +71,12 @@ export const PakyawanGroupDetailPage: React.FC = () => {
     await loadFareShares();
     setLoading(false);
   }, [loadGroup, loadRide, loadFareShares]);
+
+  // Ref to keep latest loadAll for WebSocket/mount callbacks without triggering effect re-runs
+  const loadAllRef = useRef(loadAll);
+  useEffect(() => {
+    loadAllRef.current = loadAll;
+  }, [loadAll]);
 
   useEffect(() => {
     if (groupId) {
