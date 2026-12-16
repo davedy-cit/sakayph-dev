@@ -722,6 +722,7 @@ export interface PakyawanGroup {
   matched_seats: number;
   group_status: PakyawanGroupStatus;
   group_status_display: string;
+  is_owner?: boolean;
   created_at: string;
   updated_at: string;
 }

@@ -296,6 +296,7 @@ class PakyawanGroupSerializer(serializers.ModelSerializer):
     """Serializer for Pakyawan share-ride groups."""
 
     group_status_display = serializers.CharField(source='get_group_status_display', read_only=True)
+    is_owner = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = PakyawanGroup
@@ -308,10 +309,18 @@ class PakyawanGroupSerializer(serializers.ModelSerializer):
             'group_status',
             'group_status_display',
             'is_seeded',
+            'is_owner',
             'created_at',
             'updated_at',
         ]
         read_only_fields = ['id', 'matched_seats', 'is_seeded', 'created_at', 'updated_at']
+
+    def get_is_owner(self, obj) -> bool:
+        """Check if the requesting user owns the ride that created this group."""
+        request = self.context.get('request')
+        if request and hasattr(request, 'user'):
+            return obj.ride.passenger_id == request.user.id
+        return False
 
 
 # ==================== Fare Share Serializer ====================

@@ -1093,7 +1093,7 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
             group_status=PakyawanGroup.GroupStatus.FORMING,
             matched_seats__lt=models.F('max_seats'),
             is_seeded=False,
-        ).exclude(ride__passenger=request.user)
+        )
         serializer = self.get_serializer(groups, many=True)
         return Response(serializer.data)
 
@@ -1110,6 +1110,12 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         ride_id = request.data.get('ride_id')
 
         ride = get_object_or_404(Ride, id=ride_id, passenger=request.user)
+
+        if group.ride.passenger_id == request.user.id:
+            return Response(
+                {'error': 'Cannot join your own pakyawan group.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         if group.group_status != PakyawanGroup.GroupStatus.FORMING:
             return Response(
