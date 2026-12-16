@@ -320,7 +320,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
           {statusLabel}
         </Badge>
         {isOwner && (
-          <Badge variant="secondary" size="md">
+          <Badge variant="info" size="md">
             You own this group
           </Badge>
         )}
