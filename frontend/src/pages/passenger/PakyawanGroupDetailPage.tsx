@@ -608,7 +608,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
           />
           <CardContent className="space-y-4">
             {/* My fare share payment */}
-            {!myFareShare?.is_paid && myFareShare ? (
+            {!myFareShare?.is_paid && myFareShare && (
               <FareSharePayButton
                 fareShare={myFareShare}
                 onPaid={() => loadAllRef.current()}
