@@ -19,7 +19,7 @@
 | Pakyawan Group Views | ✅ Complete | `backend/rides/views.py` — PakyawanGroupViewSet with list, retrieve, join, create_group, match_driver, start, complete |
 | Pakyawan Group URLs | ✅ Complete | `backend/rides/urls/passenger.py` and `backend/rides/urls/driver.py` — routes registered |
 | Pakyawan Frontend Service | ✅ Complete | `frontend/src/services/pakyawanApi.ts` — listGroups, createGroup, getGroup, joinGroup, matchDriver, startGroup, completeGroup |
-| Pakyawan Frontend UI | ✅ Complete | `frontend/src/components/pakyawan/PakyawanGroupCard.tsx`, `PakyawanGroupList.tsx`, `frontend/src/pages/passenger/PakyawanPage.tsx`, `frontend/src/pages/driver/PakyawanDashboardPage.tsx`, routes in `frontend/src/App.tsx` |
+| Pakyawan Frontend UI | ✅ Complete | `frontend/src/components/pakyawan/PakyawanGroupCard.tsx`, `PakyawanGroupList.tsx`, `frontend/src/pages/passenger/PakyawanPage.tsx`, `frontend/src/pages/driver/PakyawanDashboardPage.tsx`, routes in `frontend/src/App.tsx` — UI improvements: creator name display (owner.full_name), hover highlight via Card hover prop, live group monitoring (30s polling), filter own groups (is_owner) from listing |
 | Pakyawan Group Tests | ✅ Complete | `backend/rides/tests.py` — PakyawanGroupViewSetTests (9 tests) + PakyawanGroupMatchingTest (6 tests) |
 | Pakyawan Frontend Tests | ✅ Complete | `PakyawanGroupCard.test.tsx` (9 tests), `PakyawanGroupList.test.tsx` (5 tests), `PakyawanPage.test.tsx` (6 tests), `PakyawanDashboardPage.test.tsx` (6 tests), `pakyawanApi.test.ts` (19 tests) |
 | FareShareBreakdown component | ✅ Complete | `frontend/src/components/pakyawan/FareShareBreakdown.tsx` — Fare split summary: total fare, passenger count, share per passenger, paid/unpaid counts |
@@ -76,6 +76,31 @@
 - Direct API call with `max_seats: 16` (jeepney seat capacity) and Unicode arrow character in direction returns HTTP 201 (group created successfully)
 - Python syntax check passes (`ast.parse` validation)
 - Frontend error handling in `RideBookingPage.tsx` already catches and displays the error gracefully
+
+
+### Pakyawan Page UI Improvements (2026-12-16)
+
+**Improvements applied to the passenger Pakyawan share-ride page (`/passenger/pakyawan`):**
+
+1. **Creator passenger name display**: `PakyawanGroupCard.tsx` now shows "Created by: {owner.full_name}" below the created date when the group's `owner` field is populated (from `PakyawanGroup.owner?.full_name`).
+
+2. **Hover highlight on group cards**: Already implemented via `Card hover={!isOwnGroup}` prop, which applies `hover:shadow-card-hover transition-shadow duration-200` tailwind classes. The `shadow-card-hover` box shadow is defined in `tailwind.config.js`.
+
+3. **Live monitoring for newly created groups**: `PakyawanPage.tsx` now polls `listGroups()` every 30 seconds via `setInterval` to detect newly created groups from other passengers. Uses `pollIntervalRef` with cleanup on unmount to prevent over-refresh/lag (pattern consistent with PakyawanGroupDetailPage fix).
+
+4. **Filter own/joined groups from listing**: `PakyawanPage.tsx` filters out groups where `is_owner === true` so that groups the current user created do not appear in the "Available Groups" listing (they should be accessed via the group detail page instead).
+
+**Files changed:**
+- `frontend/src/components/pakyawan/PakyawanGroupCard.tsx` — Added creator name display
+- `frontend/src/pages/passenger/PakyawanPage.tsx` — Added is_owner filtering + 30s live polling interval
+
+**Verification:**
+- TypeScript compiles cleanly (`npx tsc --noEmit`, no errors)
+- All 46 Pakyawan-related unit tests pass
+
+**Files changed**:
+- `frontend/src/components/pakyawan/PakyawanPage.tsx` — Added is_owner filtering + 30s live polling interval
+- `frontend/src/components/pakyawan/PakyawanGroupCard.tsx` — Added creator name display
 
 
 ### RideBookingPage Pakyawan Option Fix (2026-12-09)

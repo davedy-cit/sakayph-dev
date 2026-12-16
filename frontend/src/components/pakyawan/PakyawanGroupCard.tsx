@@ -73,6 +73,12 @@ export const PakyawanGroupCard: React.FC<PakyawanGroupCardProps> = ({
           <span className="font-medium">Created:</span>
           <span>{new Date(group.created_at).toLocaleDateString()}</span>
         </div>
+        {group.owner?.full_name && (
+          <div className="flex items-center gap-2 text-sm text-gray-600 mb-4">
+            <span className="font-medium">Created by:</span>
+            <span className="font-medium text-gray-900">{group.owner.full_name}</span>
+          </div>
+        )}
         {isOwnGroup && (
           <div className="p-3 bg-blue-50 rounded-lg border border-blue-100 mb-4">
             <p className="text-sm text-blue-700">

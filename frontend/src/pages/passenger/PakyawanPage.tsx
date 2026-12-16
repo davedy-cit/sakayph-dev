@@ -1,7 +1,7 @@
 // Pakyawan Page - Feature #5 Step 5.6
 // Main Pakyawan share-ride page for passengers with create group form and available groups list
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { pakyawanApi } from '../../services/pakyawanApi';
@@ -10,18 +10,24 @@ import { PakyawanGroupList } from '../../components/pakyawan/PakyawanGroupList';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../contexts/ToastContext';
 
+// Poll every 30 seconds to check for newly created groups from other passengers
+const GROUP_LIST_POLL_INTERVAL = 30000;
+
 export const PakyawanPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [groups, setGroups] = useState<PakyawanGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const fetchGroups = useCallback(async () => {
     setLoading(true);
     try {
       const data = await pakyawanApi.listGroups();
-      setGroups(data);
+      // Filter out groups the current user created or already joined (is_owner)
+      const availableGroups = data.filter((g) => g.is_owner !== true);
+      setGroups(availableGroups);
       setCreateError(null);
     } catch (error) {
       setCreateError('Failed to load available groups.');
@@ -33,6 +39,15 @@ export const PakyawanPage: React.FC = () => {
 
   useEffect(() => {
     fetchGroups();
+
+    // Live monitoring: poll for newly created groups from other passengers
+    pollIntervalRef.current = setInterval(fetchGroups, GROUP_LIST_POLL_INTERVAL);
+
+    return () => {
+      if (pollIntervalRef.current) {
+        clearInterval(pollIntervalRef.current);
+      }
+    };
   }, [fetchGroups]);
 
   const handleSelectGroup = (group: PakyawanGroup) => {

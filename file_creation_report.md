@@ -1537,4 +1537,30 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - Daphne ASGI server restarted with new backend code
 - DB backfill verified: all 6 existing PakyawanGroups have owner field populated (owner = ride.passenger)
 
+---
+
+## Phase 62: Pakyawan Page UI Improvements — Creator Name, Hover Highlight, Live Monitoring, Own/Joined Group Filter
+
+**Commit:** pending — "feat: Pakyawan page UI improvements — creator name display, hover highlight, live new-group monitoring, filter own/joined groups"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 478 | `frontend/src/components/pakyawan/PakyawanGroupCard.tsx` | 2026-12-16 | pending | — | feat: Pakyawan page UI improvements — creator name display | ./frontend/src/components/pakyawan/ | Added creator passenger name (owner.full_name) display below created date in group card |
+| 479 | `frontend/src/pages/passenger/PakyawanPage.tsx` | 2026-12-16 | pending | — | feat: Pakyawan page UI improvements — filter + live monitoring | ./frontend/src/pages/passenger/ | Added filtering of groups where is_owner=true (user-created groups); added 30s polling interval for live monitoring of newly created groups from other passengers; uses pollIntervalRef with cleanup on unmount |
+| 480 | `frontend/src/components/pakyawan/PakyawanGroupCard.tsx` | 2026-12-16 | pending | — | feat: Pakyawan page UI improvements — hover highlight | ./frontend/src/components/pakyawan/ | Hover highlight already applied via Card hover={!isOwnGroup} prop with shadow-card-hover transition-shadow duration-200 tailwind classes |
+
+**Errors encountered:**
+- None — TypeScript compiles cleanly (npx tsc --noEmit, no errors)
+- All 46 Pakyawan-related unit tests pass
+
+**Applied fix:**
+- PakyawanGroupCard: Added creator name display showing "Created by: {owner.full_name}" when owner info is available
+- PakyawanPage: Filtered out groups where is_owner === true from the available groups listing; added setInterval-based live monitoring (30s) to refresh the groups list and detect newly created groups from other passengers; ref-based interval cleanup on unmount to prevent over-refresh/lag
+- Card hover highlight: Already implemented via Card hover={!isOwnGroup} prop with shadow-card-hover tailwind config
+
+**Verification:**
+- TypeScript compiles cleanly (npx tsc --noEmit, no output = no errors)
+- All 46 Pakyawan-related unit tests pass (PakyawanGroupCard, PakyawanGroupList, PakyawanPage, pakyawanApi)
+- Existing E2E test suite for Pakyawan Group Detail Page (pakyawan-group-detail-page.spec.ts) unaffected
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
