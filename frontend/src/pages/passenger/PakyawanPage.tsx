@@ -21,6 +21,7 @@ export const PakyawanPage: React.FC = () => {
   const { showToast } = useToast();
   const [groups, setGroups] = useState<PakyawanGroup[]>([]);
   const [fareShares, setFareShares] = useState<FareShare[]>([]);
+  const [selectedGroup, setSelectedGroup] = useState<PakyawanGroup | null>(null);
   const [loading, setLoading] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -30,17 +31,37 @@ export const PakyawanPage: React.FC = () => {
       const data = await pakyawanApi.listGroups();
       setGroups(data);
       setCreateError(null);
+      // Auto-select first available group if none selected
+      if (!selectedGroup && data.length > 0) {
+        setSelectedGroup(data[0]);
+        await fetchFareShares(data[0].id);
+      }
     } catch (error) {
       setCreateError('Failed to load available groups.');
       showToast({ type: 'error', title: 'Failed to load available groups.' });
     } finally {
       setLoading(false);
     }
+  }, [showToast, selectedGroup]);
+
+  const fetchFareShares = useCallback(async (groupId: string) => {
+    try {
+      const data = await pakyawanApi.listFareShares(groupId);
+      setFareShares(data);
+    } catch (error) {
+      setFareShares([]);
+      showToast({ type: 'error', title: 'Failed to load fare shares.' });
+    }
   }, [showToast]);
 
   useEffect(() => {
     fetchGroups();
   }, [fetchGroups]);
+
+  const handleSelectGroup = async (group: PakyawanGroup) => {
+    setSelectedGroup(group);
+    await fetchFareShares(group.id);
+  };
 
   const handleJoinGroup = async (groupId: string, rideId: string) => {
     try {
@@ -53,6 +74,8 @@ export const PakyawanPage: React.FC = () => {
         )
       );
       showToast({ type: 'success', title: `Joined group! Your fare share: ₱${result.share_amount}` });
+      // Refresh groups and fare shares
+      await fetchGroups();
     } catch (error: any) {
       showToast({ type: 'error', title: error.response?.data?.error || 'Failed to join group.' });
     }
@@ -88,36 +111,73 @@ export const PakyawanPage: React.FC = () => {
         <PakyawanGroupList
           groups={groups}
           onJoin={handleJoinGroup}
+          onSelect={handleSelectGroup}
           loading={loading}
           disabled={false}
         />
       </div>
 
       {/* Fare Sharing Breakdown */}
-      <div className="flex flex-col lg:flex-row gap-8">
-        <Card className="flex-1">
-          <CardHeader title="Fare Sharing" subtitle="Split fare among group passengers" />
-          <CardContent>
-            <FareShareBreakdown
-              totalFare="240.00"
-              passengerCount={fareShares.length || 4}
-              sharePerPassenger={
-                fareShares.length > 0
-                  ? fareShares.reduce((sum, s) => sum + parseFloat(s.share_amount), 0).toFixed(2)
-                  : '60.00'
-              }
-              paidCount={fareShares.filter((s) => s.is_paid).length}
-              unpaidCount={fareShares.filter((s) => !s.is_paid).length}
-            />
-            {fareShares.length > 0 && (
-              <div className="mt-6">
-                <h3 className="text-lg font-semibold text-gray-900 mb-3">Passenger Shares</h3>
-                <FareShareList fareShares={fareShares} />
+      {selectedGroup ? (
+        <div className="flex flex-col lg:flex-row gap-8">
+          <Card className="flex-1">
+            <CardHeader title="Fare Sharing" subtitle={`Split fare among ${selectedGroup.matched_seats} passenger(s) in "${selectedGroup.direction}"`} />
+            <CardContent>
+              {fareShares.length > 0 ? (
+                <>
+                  <FareShareBreakdown
+                    totalFare={
+                      fareShares.reduce((sum, s) => sum + parseFloat(s.share_amount), 0).toFixed(2)
+                    }
+                    passengerCount={fareShares.length}
+                    sharePerPassenger={
+                      fareShares.length > 0
+                        ? (
+                          fareShares.reduce((sum, s) => sum + parseFloat(s.share_amount), 0) /
+                          fareShares.length
+                        ).toFixed(2)
+                        : '0.00'
+                    }
+                    paidCount={fareShares.filter((s) => s.is_paid).length}
+                    unpaidCount={fareShares.filter((s) => !s.is_paid).length}
+                  />
+                  <div className="mt-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-3">Passenger Shares</h3>
+                    <FareShareList fareShares={fareShares} />
+                  </div>
+                </>
+              ) : (
+                <div className="text-center py-8">
+                  <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3">
+                    <span className="text-xl">💳</span>
+                  </div>
+                  <h3 className="text-lg font-medium text-gray-900">No fare shares yet</h3>
+                  <p className="text-gray-500 mt-1">
+                    Fare shares will appear here once passengers join this pakyawan group.
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <div className="flex flex-col lg:flex-row gap-8">
+          <Card className="flex-1">
+            <CardHeader title="Fare Sharing" subtitle="Split fare among group passengers" />
+            <CardContent>
+              <div className="text-center py-8">
+                <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3">
+                  <span className="text-xl">👥</span>
+                </div>
+                <h3 className="text-lg font-medium text-gray-900">No group selected</h3>
+                <p className="text-gray-500 mt-1">
+                  Select a pakyawan group from the list above to view its fare sharing breakdown.
+                </p>
               </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 };

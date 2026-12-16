@@ -10,12 +10,14 @@ import type { PakyawanGroup } from '../../types';
 export interface PakyawanGroupCardProps {
   group: PakyawanGroup;
   onJoin: (groupId: string, rideId: string) => void;
+  onSelect?: (group: PakyawanGroup) => void;
   disabled?: boolean;
 }
 
 export const PakyawanGroupCard: React.FC<PakyawanGroupCardProps> = ({
   group,
   onJoin,
+  onSelect,
   disabled = false,
 }) => {
   const availableSeats = group.max_seats - group.matched_seats;
@@ -26,7 +28,7 @@ export const PakyawanGroupCard: React.FC<PakyawanGroupCardProps> = ({
     .join(' ');
 
   return (
-    <Card hover={!disabled}>
+    <Card hover={!disabled} onClick={() => onSelect && onSelect(group)}>
       <CardHeader
         title={group.direction}
         subtitle={`Pakyawan Group • ${availableSeats} seat${availableSeats !== 1 ? 's' : ''} available`}
@@ -65,7 +67,10 @@ export const PakyawanGroupCard: React.FC<PakyawanGroupCardProps> = ({
       </CardContent>
       <CardFooter>
         <Button
-          onClick={() => onJoin(group.id, group.ride)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onJoin(group.id, group.ride);
+          }}
           disabled={disabled || !hasSeats}
           className="w-full"
         >

@@ -8,6 +8,7 @@ import type { PakyawanGroup } from '../../types';
 interface PakyawanGroupListProps {
   groups: PakyawanGroup[];
   onJoin: (groupId: string, rideId: string) => void;
+  onSelect?: (group: PakyawanGroup) => void;
   loading?: boolean;
   disabled?: boolean;
 }
@@ -15,6 +16,7 @@ interface PakyawanGroupListProps {
 export const PakyawanGroupList: React.FC<PakyawanGroupListProps> = ({
   groups,
   onJoin,
+  onSelect,
   loading = false,
   disabled = false,
 }) => {
@@ -47,6 +49,7 @@ export const PakyawanGroupList: React.FC<PakyawanGroupListProps> = ({
           key={group.id}
           group={group}
           onJoin={onJoin}
+          onSelect={onSelect}
           disabled={disabled}
         />
       ))}

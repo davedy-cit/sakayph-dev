@@ -13,11 +13,13 @@ vi.mock('../../services/pakyawanApi', () => ({
   pakyawanApi: {
     listGroups: vi.fn(),
     joinGroup: vi.fn(),
+    listFareShares: vi.fn(),
   },
 }));
 
 const mockListGroups = vi.mocked(pakyawanApi.listGroups);
 const mockJoinGroup = vi.mocked(pakyawanApi.joinGroup);
+const mockListFareShares = vi.mocked(pakyawanApi.listFareShares);
 
 const mockGroup: PakyawanGroup = {
   id: 'group-123',
@@ -43,6 +45,7 @@ const renderPage = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   mockListGroups.mockResolvedValue([mockGroup]);
+  mockListFareShares.mockResolvedValue([]);
 });
 
 describe('PakyawanPage', () => {

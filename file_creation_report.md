@@ -1411,3 +1411,40 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - Re-seed the database with `python setup_test_data.py` to apply the fix to existing installations.
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 58: Pakyawan Fare Sharing — Fix Static Fare Computation When No Groups Available
+
+**Commit:** pending — "fix: Pakyawan Fare Sharing section shows static fare values even when no groups exist"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 457 | `backend/rides/views.py` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan Fare Sharing — add fare_shares API action | ./backend/rides/ | Added `@action(detail=True, methods=['get'])` `fare_shares` to `PakyawanGroupViewSet` that lists `FareShare` objects for a group, ordered by `created_at`, using `FareShareSerializer`. |
+| 458 | `backend/rides/urls/passenger.py` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan Fare Sharing — add fare-shares URL route | ./backend/rides/urls/ | Added `path('pakyawan/groups/<uuid:pk>/fare-shares/', PakyawanGroupViewSet.as_view({'get': 'fare_shares'}), name='passenger-pakyawan-fare-shares')` route. |
+| 459 | `frontend/src/services/pakyawanApi.ts` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan Fare Sharing — add listFareShares API method | ./frontend/src/services/ | Added `listFareShares(groupId)` method that calls `GET /passenger/pakyawan/groups/{groupId}/fare-shares/` and returns `Promise<FareShare[]>`. |
+| 460 | `frontend/src/pages/passenger/PakyawanPage.tsx` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan Fare Sharing — wire real data, remove static values | ./frontend/src/pages/passenger/ | Added `selectedGroup` state and `fetchFareShares()` function. Auto-selects first available group on load. Conditionally renders Fare Sharing section: shows real fare share data when group selected + shares exist, shows empty state when group selected but no shares, shows "No group selected" empty state when no groups exist. Removed hardcoded `totalFare="240.00"`, `passengerCount={fareShares.length \|\| 4}`, and `sharePerPassenger='60.00'` static fallbacks. |
+| 461 | `frontend/src/components/pakyawan/PakyawanGroupCard.tsx` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan Fare Sharing — add group selection support | ./frontend/src/components/pakyawan/ | Added `onSelect` prop to `PakyawanGroupCardProps`. Wrapped `Card` in clickable handler calling `onSelect(group)`. Stopped join button click propagation to avoid triggering card select. |
+| 462 | `frontend/src/components/pakyawan/PakyawanGroupList.tsx` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan Fare Sharing — pass through onSelect prop | ./frontend/src/components/pakyawan/ | Added `onSelect` prop to `PakyawanGroupListProps` and passes it to each `PakyawanGroupCard`. |
+| 463 | `frontend/src/pages/passenger/PakyawanPage.test.tsx` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan Fare Sharing — update test mocks | ./frontend/src/pages/passenger/ | Added `listFareShares` to `pakyawanApi` mock and `mockListFareShares.mockResolvedValue([])` in `beforeEach`. |
+
+**Errors encountered:**
+- Fare Sharing section in `PakyawanPage.tsx` displayed static/placeholder values (`₱240.00` total fare, 4 passengers, `₱60.00` per passenger) regardless of whether pakyawan groups exist or not.
+- Root cause: `fareShares` state was initialized to `[]` but never populated — no API call existed to fetch fare share data from the backend. The `passengerCount` fell back to static `4` via `|| 4`, and `sharePerPassenger` fell back to static `'60.00'` when `fareShares.length === 0`. Both are made-up placeholder values, not real computations.
+- The `PakyawanGroupSerializer` did not include fare shares, and `pakyawanApi.ts` had no method to list fare shares for a group.
+
+**Applied fix:**
+- Backend: Added `fare_shares` GET action to `PakyawanGroupViewSet` returning `FareShareSerializer` data for the group.
+- Frontend API: Added `listFareShares(groupId)` method to `pakyawanApi.ts`.
+- Frontend page: Added `selectedGroup` state and `fetchFareShares()` callback. Auto-selects the first available group on load. Users can click any group card to select it and view its fare shares.
+- Conditional rendering: When no groups exist → "No group selected" empty state. When group selected but no fare shares → "No fare shares yet" empty state. When fare shares exist → real computed `totalFare` (sum of share_amounts), real `passengerCount` (array length), real `sharePerPassenger` (average), and real `paidCount`/`unpaidCount`.
+- Removed all hardcoded static values: `totalFare="240.00"`, `passengerCount={fareShares.length || 4}`, `sharePerPassenger: '60.00'`.
+
+**Verification:**
+- `npx tsc --noEmit` passes with no errors.
+- `vitest run src/components/pakyawan/` — all 23 tests pass (FareShareBreakdown 4, FareShareList 5, PakyawanGroupList 5, PakyawanGroupCard 9).
+- `vitest run src/pages/passenger/PakyawanPage.test.tsx` — all 4 tests pass.
+- `vitest run src/services/pakyawanApi.test.ts` — all 17 tests pass.
+- Daphne ASGI server restarted with new backend code (PID 17532).
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.

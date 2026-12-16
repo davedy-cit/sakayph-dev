@@ -1197,6 +1197,14 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+    @action(detail=True, methods=['get'])
+    def fare_shares(self, request, pk=None):
+        """List fare shares for a pakyawan group."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        fare_shares = FareShare.objects.filter(group=group).order_by('created_at')
+        serializer = FareShareSerializer(fare_shares, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
     @action(detail=True, methods=['post'])
     def match_driver(self, request, pk=None):
         """Driver matches to a pakyawan group (accepts all rides in group)."""

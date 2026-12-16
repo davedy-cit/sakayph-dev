@@ -48,6 +48,12 @@ export const pakyawanApi = {
     return response.data;
   },
 
+  // List fare shares for a pakyawan group
+  listFareShares: async (groupId: string): Promise<FareShare[]> => {
+    const response = await api.get(`/passenger/pakyawan/groups/${groupId}/fare-shares/`);
+    return response.data;
+  },
+
   // Driver matches to a pakyawan group (accepts all rides in group)
   matchDriver: async (groupId: string): Promise<{
     message: string;

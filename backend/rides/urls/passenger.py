@@ -30,6 +30,7 @@ urlpatterns = [
     path('pakyawan/groups/', PakyawanGroupViewSet.as_view({'get': 'list', 'post': 'create_group'}), name='passenger-pakyawan-groups'),
     path('pakyawan/groups/<uuid:pk>/', PakyawanGroupViewSet.as_view({'get': 'retrieve'}), name='passenger-pakyawan-group-detail'),
     path('pakyawan/groups/<uuid:pk>/join/', PakyawanGroupViewSet.as_view({'post': 'join'}), name='passenger-pakyawan-join'),
+    path('pakyawan/groups/<uuid:pk>/fare-shares/', PakyawanGroupViewSet.as_view({'get': 'fare_shares'}), name='passenger-pakyawan-fare-shares'),
     path('pakyawan/groups/<uuid:pk>/match-driver/', PakyawanGroupViewSet.as_view({'post': 'match_driver'}), name='passenger-pakyawan-match-driver'),
     path('pakyawan/groups/<uuid:pk>/start/', PakyawanGroupViewSet.as_view({'post': 'start'}), name='passenger-pakyawan-start'),
     path('pakyawan/groups/<uuid:pk>/complete/', PakyawanGroupViewSet.as_view({'post': 'complete'}), name='passenger-pakyawan-complete'),
