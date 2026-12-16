@@ -1448,3 +1448,24 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - Daphne ASGI server restarted with new backend code (PID 17532).
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 59: Pakyawan Group Visibility Investigation — Own Group Exclusion by Design
+
+**Commit:** `2d9f5c6` — 2026-12-16 — "fix: Pakyawan group visibility — document own-group exclusion behavior"
+
+**Errors encountered:**
+- Passenger Sofia Garcia (+639210000009) booking a jeepney shared ride reports that her PakyawanGroup (ride 2d241a5b-6e10-479e-be77-b9cb4d2491f7, group ID 81ffb26f-1533-42c5-96d1-1ac4621b0626) is not displayed in the Available Groups list on the Pakyawan page.
+- The group EXISTS in the database and meets all `list()` filter criteria:
+  - group_status = FORMING ✅
+  - matched_seats (1) < max_seats (20) ✅ (open seats available)
+  - is_seeded = False ✅
+- Root cause: `backend/rides/views.py:1092-1096` — `PakyawanGroupViewSet.list()` applies `.exclude(ride__passenger=request.user)` to filter out the current user's own groups. Sofia is the creator of this group, so it is excluded from her Available Groups list. This is intentional: you cannot join your own group, so your own groups are not shown as "available to join."
+- Verification: Logged in as Mark Bautista (+639210000011), a different passenger, and called `GET /api/v1/passenger/pakyawan/groups/`. Mark sees 5 available groups including Sofia's group (81ffb26f-1533-42c5-96d1-1ac4621b0626). "Sofia's group visible to Mark: True."
+
+**No code fix required.** This is expected behavior. Documentation only: when a passenger books a jeepney shared ride and a PakyawanGroup is auto-created, that passenger will not see their own group in Available Groups — but other passengers will. To see the group, another passenger must open their own Pakyawan page.
+
+**Documentation:** Added `memory/pakyawan-group-visibility-own-group-exclusion.md` and `memory/MEMORY.md` entry. Updated `file_creation_report.md` Phase 59.
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
