@@ -28,6 +28,7 @@ from asgiref.sync import sync_to_async
 
 from accounts.models import User, Passenger, Driver
 from rides.models import RideMode, Location, Ride, RideLeg, PakyawanGroup, FareShare, StartVote, Vote
+from payments.models import Payment, Wallet, Receipt, Payout
 from rides.consumers import RideTrackingConsumer
 from core.services import FareCalculatorService, OSRMDriverMatchingService
 from core.services import ServiceRegistry
@@ -933,6 +934,170 @@ class PakyawanGroupViewSetTests(TestCase):
 
         self.ride1.refresh_from_db()
         self.assertEqual(self.ride1.status, Ride.RideStatus.CANCELLED)
+
+    def test_pay_share_success(self):
+        """Test a group member paying their fare share for a completed ride."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            owner=self.passenger1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.COMPLETED,
+        )
+        self.ride1.status = Ride.RideStatus.COMPLETED
+        self.ride1.driver = self.driver_user
+        self.ride1.save()
+
+        fare_share = FareShare.objects.create(
+            group=group,
+            passenger=self.passenger1,
+            passenger_count=1,
+            share_amount=Decimal('60.00'),
+            is_paid=False,
+        )
+        wallet, _ = Wallet.objects.update_or_create(
+            user=self.passenger1,
+            defaults={
+                'wallet_type': Wallet.WalletType.PASSENGER,
+                'balance': Decimal('500.00'),
+                'currency': 'PHP',
+                'is_active': True,
+            },
+        )
+
+        self.authenticate(self.passenger1)
+        url = reverse('passenger-pakyawan-pay-share', kwargs={'pk': group.id})
+        response = self.client.post(url, {'payment_method': 'wallet'}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+
+        fare_share.refresh_from_db()
+        self.assertTrue(fare_share.is_paid)
+        self.assertIsNotNone(fare_share.paid_at)
+        self.assertEqual(fare_share.payment.user, self.passenger1)
+
+        payment = Payment.objects.filter(user=self.passenger1, ride=self.ride1).latest('id')
+        self.assertEqual(payment.status, Payment.PaymentStatus.COMPLETED)
+        self.assertEqual(payment.amount, Decimal('60.00'))
+
+        receipt = Receipt.objects.filter(payment=payment).first()
+        self.assertIsNotNone(receipt)
+
+    def test_pay_share_non_member_403(self):
+        """Test a non-member cannot pay a fare share."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            owner=self.passenger1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.COMPLETED,
+        )
+        self.ride1.status = Ride.RideStatus.COMPLETED
+        self.ride1.save()
+
+        FareShare.objects.create(
+            group=group,
+            passenger=self.passenger1,
+            passenger_count=1,
+            share_amount=Decimal('60.00'),
+            is_paid=False,
+        )
+
+        self.authenticate(self.passenger2)  # passenger2 is not a member of this group
+        url = reverse('passenger-pakyawan-pay-share', kwargs={'pk': group.id})
+        response = self.client.post(url, {'payment_method': 'wallet'}, format='json')
+        self.assertEqual(response.status_code, 403)
+        self.assertIn('not a member', response.data['error'])
+
+    def test_pay_share_already_paid_400(self):
+        """Test paying an already-paid fare share returns 400."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            owner=self.passenger1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.COMPLETED,
+        )
+        self.ride1.status = Ride.RideStatus.COMPLETED
+        self.ride1.save()
+
+        FareShare.objects.create(
+            group=group,
+            passenger=self.passenger1,
+            passenger_count=1,
+            share_amount=Decimal('60.00'),
+            is_paid=True,
+        )
+
+        self.authenticate(self.passenger1)
+        url = reverse('passenger-pakyawan-pay-share', kwargs={'pk': group.id})
+        response = self.client.post(url, {'payment_method': 'wallet'}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('already been paid', response.data['error'])
+
+    def test_pay_share_ride_not_completed_400(self):
+        """Test paying when the ride is not completed returns 400."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            owner=self.passenger1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+        )
+        # ride1.status is REQUESTED (default in setUp)
+
+        FareShare.objects.create(
+            group=group,
+            passenger=self.passenger1,
+            passenger_count=1,
+            share_amount=Decimal('60.00'),
+            is_paid=False,
+        )
+
+        self.authenticate(self.passenger1)
+        url = reverse('passenger-pakyawan-pay-share', kwargs={'pk': group.id})
+        response = self.client.post(url, {'payment_method': 'wallet'}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('completed', response.data['error'].lower())
+
+    def test_pay_share_insufficient_balance_400(self):
+        """Test paying with insufficient wallet balance returns 400."""
+        group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            owner=self.passenger1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.COMPLETED,
+        )
+        self.ride1.status = Ride.RideStatus.COMPLETED
+        self.ride1.save()
+
+        FareShare.objects.create(
+            group=group,
+            passenger=self.passenger1,
+            passenger_count=1,
+            share_amount=Decimal('60.00'),
+            is_paid=False,
+        )
+        wallet, _ = Wallet.objects.update_or_create(
+            user=self.passenger1,
+            defaults={
+                'wallet_type': Wallet.WalletType.PASSENGER,
+                'balance': Decimal('10.00'),
+                'currency': 'PHP',
+                'is_active': True,
+            },
+        )
+
+        self.authenticate(self.passenger1)
+        url = reverse('passenger-pakyawan-pay-share', kwargs={'pk': group.id})
+        response = self.client.post(url, {'payment_method': 'wallet'}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('insufficient', response.data['error'].lower())
 
 
 class RideBookingApiTests(TestCase):

@@ -2,14 +2,17 @@
 // Dedicated page for viewing and managing a specific Pakyawan share-ride group.
 // Path: /passenger/pakyawan/groups/:groupId
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Star } from 'lucide-react';
 import { pakyawanApi } from '../../services/pakyawanApi';
 import { rideApi } from '../../services/rideApi';
+import { ratingApi } from '../../services/analyticsApi';
+import { mapsService, decodePolyline } from '../../services/maps';
 import type { PakyawanGroup } from '../../types';
 import type { FareShare } from '../../types';
 import type { StartVote } from '../../types';
+import type { LatLng, Ride } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { CardHeader } from '../../components/ui/Card';
@@ -19,6 +22,8 @@ import { Badge } from '../../components/ui/Badge';
 import { PakyawanGroupMembers } from '../../components/pakyawan/PakyawanGroupMembers';
 import { PakyawanGroupActions } from '../../components/pakyawan/PakyawanGroupActions';
 import { PakyawanStartVoteTimer } from '../../components/pakyawan/PakyawanStartVoteTimer';
+import { FareSharePayButton } from '../../components/pakyawan/FareSharePayButton';
+import { RideTrackingMap } from '../../components/maps/RideTrackingMap';
 import { useToast } from '../../contexts/ToastContext';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -28,7 +33,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
   const { groupId } = useParams<{ groupId: string }>();
 
   const [group, setGroup] = useState<PakyawanGroup | null>(null);
-  const [ride, setRide] = useState<any>(null);
+  const [ride, setRide] = useState<Ride | null>(null);
   const [fareShares, setFareShares] = useState<FareShare[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +43,11 @@ export const PakyawanGroupDetailPage: React.FC = () => {
   const [showingTransferOptions, setShowingTransferOptions] = useState(false);
   const [startVote, setStartVote] = useState<StartVote | null>(null);
   const [isVoting, setIsVoting] = useState(false);
+  const [mapDriverPosition, setMapDriverPosition] = useState<LatLng | null>(null);
+  const [mapRoutePolyline, setMapRoutePolyline] = useState<LatLng[] | null>(null);
+  const [declined, setDeclined] = useState(false);
+  const [rating, setRating] = useState(0);
+  const [myFareShare, setMyFareShare] = useState<FareShare | null>(null);
   const { user } = useAuth();
 
   const loadGroup = useCallback(async () => {
@@ -65,6 +75,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
     try {
       const data = await pakyawanApi.listFareShares(groupId);
       setFareShares(data);
+      setMyFareShare(data.find((s: FareShare) => s.passenger === user?.id) || null);
     } catch (err: any) {
       setFareShares([]);
     }
@@ -124,41 +135,57 @@ export const PakyawanGroupDetailPage: React.FC = () => {
 
         if (data.type === 'status_changed') {
           const status = data.status;
-          const rideId = ride?.id;
 
           if (status === 'matched') {
-            console.log(`[PakyawanGroupDetailPage] Ride matched, navigating to tracking`);
+            console.log(`[PakyawanGroupDetailPage] Ride matched, staying on group page`);
             showToast({
               type: 'info',
               title: 'Ride Matched',
               message: 'A driver has accepted your pakyawan group ride.',
             });
-            if (rideId) navigate(`/passenger/rides/${rideId}`);
+            setDeclined(false);
           } else if (status === 'ongoing') {
-            console.log(`[PakyawanGroupDetailPage] Ride ongoing, navigating to tracking`);
+            console.log(`[PakyawanGroupDetailPage] Ride ongoing, staying on group page`);
             showToast({
               type: 'success',
               title: 'Ride Started',
               message: 'Your pakyawan ride is now in progress.',
             });
-            if (rideId) navigate(`/passenger/rides/${rideId}`);
+            setDeclined(false);
           } else if (status === 'completed') {
-            console.log(`[PakyawanGroupDetailPage] Ride completed, navigating to payment`);
+            console.log(`[PakyawanGroupDetailPage] Ride completed, staying on group page`);
             showToast({
               type: 'success',
               title: 'Ride Completed',
               message: 'Your pakyawan ride has ended.',
             });
-            if (rideId) navigate(`/passenger/payment/${rideId}`);
           } else if (status === 'cancelled') {
-            console.log(`[PakyawanGroupDetailPage] Ride cancelled, returning to pakyawan list`);
+            console.log(`[PakyawanGroupDetailPage] Ride cancelled, staying on group page`);
             showToast({
               type: 'error',
               title: 'Ride Cancelled',
               message: 'Your pakyawan group ride has been cancelled.',
             });
-            navigate('/passenger/pakyawan');
           }
+        }
+
+        if (data.type === 'ride_declined') {
+          console.log(`[PakyawanGroupDetailPage] Driver declined group ride`);
+          setDeclined(true);
+          showToast({
+            type: 'error',
+            title: 'Driver Declined',
+            message: 'The driver declined your pakyawan group. The group is back to forming.',
+          });
+        }
+
+        if (data.type === 'driver_location') {
+          setMapDriverPosition([parseFloat(data.lat), parseFloat(data.lng)]);
+        }
+
+        if (data.type === 'fare_share_paid') {
+          console.log(`[PakyawanGroupDetailPage] Fare share paid: ${data.passenger_id}`);
+          loadAllRef.current();
         }
 
         if (data.type === 'start_vote_opened') {
@@ -205,6 +232,46 @@ export const PakyawanGroupDetailPage: React.FC = () => {
       ws.close();
     };
   }, [groupId, ride?.id]);
+
+  // Map positions derived from ride locations
+  const mapPassengerPosition = useMemo<LatLng | null>(() => {
+    if (!ride?.pickup_location) return null;
+    return [parseFloat(ride.pickup_location.latitude), parseFloat(ride.pickup_location.longitude)];
+  }, [ride]);
+
+  const mapDropoffPosition = useMemo<LatLng | null>(() => {
+    if (!ride?.dropoff_location) return null;
+    return [parseFloat(ride.dropoff_location.latitude), parseFloat(ride.dropoff_location.longitude)];
+  }, [ride]);
+
+  // Calculate road-following route when pickup/dropoff are available
+  useEffect(() => {
+    let cancelled = false;
+    const fetchRoute = async () => {
+      if (!mapPassengerPosition || !mapDropoffPosition) {
+        setMapRoutePolyline(null);
+        return;
+      }
+      try {
+        const route = await mapsService.calculateRoute(
+          mapPassengerPosition,
+          mapDropoffPosition,
+          'driving'
+        );
+        if (!cancelled && route.polyline) {
+          setMapRoutePolyline(decodePolyline(route.polyline));
+        } else if (!cancelled) {
+          setMapRoutePolyline([mapPassengerPosition, mapDropoffPosition]);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setMapRoutePolyline([mapPassengerPosition, mapDropoffPosition]);
+        }
+      }
+    };
+    fetchRoute();
+    return () => { cancelled = true; };
+  }, [mapPassengerPosition, mapDropoffPosition]);
 
   const handleLeave = async () => {
     if (!group) return;
@@ -335,6 +402,28 @@ export const PakyawanGroupDetailPage: React.FC = () => {
     }
   };
 
+  const handleSubmitRating = async () => {
+    if (!ride?.id || rating === 0) return;
+    setIsVoting(true);
+    try {
+      await ratingApi.rateRide({
+        ride_id: ride.id,
+        rating_type: 'driver',
+        rating,
+        comment: '',
+      });
+      showToast({ type: 'success', title: 'Rating submitted', message: 'Thank you for rating your ride!' });
+      setIsVoting(false);
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Failed to submit rating',
+        message: err.response?.data?.error || 'Unknown error',
+      });
+      setIsVoting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="max-w-6xl mx-auto px-4 py-8">
@@ -411,6 +500,29 @@ export const PakyawanGroupDetailPage: React.FC = () => {
         )}
       </div>
 
+      {/* Declined state banner */}
+      {declined && (
+        <Card className="border-red-200 bg-red-50">
+          <CardHeader
+            title="No Driver Accepted"
+            subtitle="The driver declined this pakyawan group ride."
+          />
+          <CardContent className="space-y-3">
+            <p className="text-sm text-gray-600">
+              The driver declined your group. The group has returned to {statusLabel} and is still
+              available for other drivers to accept. You can continue waiting or cancel the group.
+            </p>
+            <Button
+              onClick={loadAll}
+              variant="outline"
+              size="sm"
+            >
+              Refresh Group
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Ride Details */}
       <Card>
         <CardHeader title="Ride Details" subtitle="Your shared jeepney ride" />
@@ -458,15 +570,6 @@ export const PakyawanGroupDetailPage: React.FC = () => {
           </div>
         </CardContent>
         <CardFooter>
-          {ride?.id && (
-            <Button
-              onClick={() => navigate(`/passenger/rides/${ride.id}`)}
-              variant="outline"
-              size="sm"
-            >
-              Track Ride
-            </Button>
-          )}
           <Button
             onClick={loadAll}
             variant="ghost"
@@ -476,6 +579,102 @@ export const PakyawanGroupDetailPage: React.FC = () => {
           </Button>
         </CardFooter>
       </Card>
+
+      {/* Live tracking map (ongoing only) */}
+      {ride && ride.status === 'ongoing' && (
+        <Card>
+          <CardHeader title="Live Tracking" subtitle="Real-time driver location" />
+          <CardContent>
+            <RideTrackingMap
+              rideId={ride.id}
+              driverPosition={mapDriverPosition}
+              passengerPosition={mapPassengerPosition}
+              dropoffPosition={mapDropoffPosition}
+              routePolyline={mapRoutePolyline}
+              height="400px"
+              rideStatus={ride.status}
+              etaMinutes={ride.legs?.[0]?.eta_minutes}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Payment → Rating → Receipt flow (completed rides only) */}
+      {ride && ride.status === 'completed' && (
+        <Card>
+          <CardHeader
+            title="Complete Your Ride"
+            subtitle="Pay your fare share, rate the driver, and get your receipt"
+          />
+          <CardContent className="space-y-4">
+            {/* My fare share payment */}
+            {!myFareShare?.is_paid && myFareShare ? (
+              <FareSharePayButton
+                fareShare={myFareShare}
+                onPaid={() => loadAllRef.current()}
+              />
+            )}
+
+            {/* Rate driver form (after payment, before rating) */}
+            {myFareShare?.is_paid && rating === 0 && (
+              <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
+                <h3 className="text-sm font-semibold text-gray-900 mb-3">
+                  Rate Your Driver
+                </h3>
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <Button
+                      key={star}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setRating(star)}
+                      className={`h-auto w-auto p-2 ${
+                        rating >= star
+                          ? 'text-sakay-green border-sakay-green bg-sakay-green/10'
+                          : 'text-gray-300 border-gray-300 hover:text-sakay-green hover:border-sakay-green'
+                      }`}
+                    >
+                      <Star className="w-5 h-5 fill-current" />
+                    </Button>
+                  ))}
+                  <span className="ml-2 text-sm text-gray-600">{rating} / 5</span>
+                </div>
+                {rating > 0 && (
+                  <Button
+                    onClick={handleSubmitRating}
+                    disabled={isVoting}
+                    variant="primary"
+                    size="sm"
+                    className="mt-3"
+                  >
+                    {isVoting ? 'Submitting...' : 'Submit Rating'}
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {/* Receipt after rating */}
+            {rating > 0 && (
+              <div className="p-4 bg-green-50 rounded-lg border border-green-200">
+                <h3 className="text-sm font-semibold text-green-800 mb-2">
+                  Thank you for rating!
+                </h3>
+                <p className="text-sm text-green-700 mb-3">
+                  Your receipt is available in the Receipts section of your
+                  dashboard.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/passenger/receipts')}
+                >
+                  View Receipts
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Members */}
       <PakyawanGroupMembers group={group} fareShares={fareShares} />

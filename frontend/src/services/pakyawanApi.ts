@@ -74,6 +74,32 @@ export const pakyawanApi = {
     return response.data;
   },
 
+  // Driver declines a pakyawan group request
+  declineGroup: async (groupId: string): Promise<{
+    message: string;
+    group: PakyawanGroup;
+  }> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/decline/`
+    );
+    return response.data;
+  },
+
+  // Passenger pays their fare share for a completed pakyawan group ride
+  payShare: async (
+    groupId: string,
+    data: { payment_method?: string }
+  ): Promise<{
+    message: string;
+    fare_share: FareShare;
+  }> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/pay-share/`,
+      data
+    );
+    return response.data;
+  },
+
   // Start the pakyawan group ride (all legs ongoing)
   startGroup: async (groupId: string): Promise<{
     message: string;

@@ -25,6 +25,7 @@ from .serializers import (
 )
 from accounts.models import User, Passenger, Driver
 from analytics.models import SurgePeriod, Rating
+from payments.models import Payment, Wallet, Receipt, Payout
 from core.permissions import IsPassenger, IsDriver, IsAccreditedDriver, IsRideParticipant, IsRidePassenger, IsRideDriver
 from core.exceptions import (
     NoDriverAvailableError, RideNotFoundError,
@@ -35,7 +36,7 @@ from core.services import IGeocodingService, IFareCalculator, IDriverMatchingSer
 from core.osm_services import maps_service
 
 
-def _broadcast_ride_status(ride, status):
+def _broadcast_ride_status(ride, status, group_id=None):
     """Broadcast a ride status change to the ride's WebSocket group so every
     participant (owner, driver, and Pakyawan group members) is notified in
     real time of matched / ongoing / completed / cancelled transitions."""
@@ -48,6 +49,7 @@ def _broadcast_ride_status(ride, status):
                     'type': 'ride.status_changed',
                     'ride_id': str(ride.id),
                     'status': status,
+                    'group_id': str(group_id) if group_id else None,
                     'timestamp': timezone.now().isoformat(),
                 }
             )
@@ -1312,7 +1314,7 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         group.save(update_fields=['group_status'])
 
         # Notify all group members (owner + passengers) that the ride is matched
-        _broadcast_ride_status(ride, ride.status)
+        _broadcast_ride_status(ride, ride.status, group_id=group.id)
 
         serializer = self.get_serializer(group)
         return Response({
@@ -1332,7 +1334,7 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         group.save(update_fields=['group_status'])
 
         # Notify all group members that the ride is now ongoing
-        _broadcast_ride_status(ride, ride.status)
+        _broadcast_ride_status(ride, ride.status, group_id=group.id)
 
         serializer = self.get_serializer(group)
         return Response({
@@ -1504,7 +1506,7 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
             group.group_status = PakyawanGroup.GroupStatus.ONGOING
             group.save(update_fields=['group_status'])
 
-            _broadcast_ride_status(ride, ride.status)
+            _broadcast_ride_status(ride, ride.status, group_id=group.id)
 
             serializer = StartVoteSerializer(start_vote)
             return Response({
@@ -1548,7 +1550,7 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
             group.group_status = PakyawanGroup.GroupStatus.ONGOING
             group.save(update_fields=['group_status'])
 
-        _broadcast_ride_status(ride, ride.status)
+        _broadcast_ride_status(ride, ride.status, group_id=group.id)
 
         serializer = StartVoteSerializer(start_vote)
         return Response({
@@ -1568,7 +1570,7 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         group.save(update_fields=['group_status'])
 
         # Notify all group members that the ride has ended
-        _broadcast_ride_status(ride, ride.status)
+        _broadcast_ride_status(ride, ride.status, group_id=group.id)
 
         serializer = self.get_serializer(group)
         return Response({
@@ -1628,7 +1630,7 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
             ride.save(update_fields=['status'])
 
             # Notify all group members that the ride was cancelled
-            _broadcast_ride_status(ride, ride.status)
+            _broadcast_ride_status(ride, ride.status, group_id=group.id)
 
             serializer = self.get_serializer(group)
             return Response({
@@ -1665,7 +1667,7 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         ride.save(update_fields=['status'])
 
         # Notify all group members that the ride was cancelled
-        _broadcast_ride_status(ride, ride.status)
+        _broadcast_ride_status(ride, ride.status, group_id=group.id)
 
         # Soft-delete unpaid fare shares
         FareShare.objects.filter(group=group, is_paid=False).delete()
@@ -1712,4 +1714,187 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         return Response({
             'message': 'Ownership transferred.',
             'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def decline(self, request, pk=None):
+        """Driver declines a pakyawan group request.
+
+        Removes the driver from the ride, returns the group to FORMING,
+        and broadcasts ride_declined to all group members.
+        """
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        ride = group.ride
+
+        # Only the assigned driver can decline
+        if ride.driver_id != request.user.id:
+            return Response(
+                {'error': 'Only the assigned driver can decline this group.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        if group.group_status != PakyawanGroup.GroupStatus.MATCHED:
+            return Response(
+                {'error': 'Group is not in matched state.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+            ride.driver = None
+            ride.status = Ride.RideStatus.REQUESTED
+            ride.save(update_fields=['driver', 'status'])
+
+            group.group_status = PakyawanGroup.GroupStatus.FORMING
+            group.save(update_fields=['group_status'])
+
+        # Broadcast ride_declined to all group members
+        try:
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    f'ride_{ride.id}',
+                    {
+                        'type': 'ride.declined',
+                        'ride_id': str(ride.id),
+                        'group_id': str(group.id),
+                        'driver_id': str(request.user.id),
+                        'driver_name': getattr(request.user, 'full_name', ''),
+                        'timestamp': timezone.now().isoformat(),
+                    }
+                )
+        except Exception:
+            pass
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Driver declined the pakyawan group. Group returned to forming.',
+            'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def pay_share(self, request, pk=None):
+        """Passenger pays their fare share for a completed pakyawan group ride."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        ride = group.ride
+
+        # Only group members can pay their share
+        fare_share = FareShare.objects.filter(group=group, passenger=request.user).first()
+        if not fare_share:
+            return Response(
+                {'error': 'You are not a member of this pakyawan group.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        if fare_share.is_paid:
+            return Response(
+                {'error': 'Your fare share has already been paid.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if ride.status != Ride.RideStatus.COMPLETED:
+            return Response(
+                {'error': 'Payment is only available for completed rides.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        payment_method = request.data.get('payment_method', Payment.PaymentMethod.WALLET)
+
+        with transaction.atomic():
+            # Create payment record for this passenger's share
+            payment = Payment.objects.create(
+                user=request.user,
+                ride=ride,
+                payment_type=Payment.PaymentType.RIDE_FARE,
+                payment_method=payment_method,
+                amount=fare_share.share_amount,
+                status=Payment.PaymentStatus.PROCESSING,
+            )
+
+            # Process wallet deduction
+            if payment_method == Payment.PaymentMethod.WALLET:
+                wallet = get_object_or_404(Wallet, user=request.user)
+                share_amount = fare_share.share_amount
+                if wallet.balance < share_amount:
+                    payment.status = Payment.PaymentStatus.FAILED
+                    payment.save()
+                    return Response(
+                        {'error': 'Insufficient wallet balance.'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+                wallet.balance -= share_amount
+                wallet.last_transaction_at = timezone.now()
+                wallet.save()
+
+                # Credit driver's wallet
+                driver_wallet, _ = Wallet.objects.get_or_create(
+                    user=ride.driver,
+                    wallet_type=Wallet.WalletType.DRIVER,
+                    defaults={'balance': Decimal('0.00'), 'currency': 'PHP'},
+                )
+                driver_wallet.balance += share_amount
+                driver_wallet.last_transaction_at = timezone.now()
+                driver_wallet.save()
+
+                # Create driver payout record
+                Payout.objects.create(
+                    driver=ride.driver,
+                    amount=share_amount,
+                    status=Payout.PayoutStatus.COMPLETED,
+                    period_start=timezone.now(),
+                    period_end=timezone.now(),
+                    payout_method=payment_method,
+                    payout_account='',
+                    payout_name='',
+                    external_reference=payment.external_reference or f"PAY-{uuid.uuid4().hex[:8].upper()}",
+                    gateway_response=payment.gateway_response,
+                    processed_at=timezone.now(),
+                )
+
+            external_ref = f"{payment_method.upper()}-{uuid.uuid4().hex[:8].upper()}"
+            payment.external_reference = external_ref
+            payment.gateway_response = {
+                'transaction_id': external_ref,
+                'status': 'success',
+                'gateway': payment_method,
+                'processed_at': timezone.now().isoformat(),
+            }
+            payment.status = Payment.PaymentStatus.COMPLETED
+            payment.processed_at = timezone.now()
+            payment.save()
+
+            # Mark fare share as paid
+            fare_share.is_paid = True
+            fare_share.paid_at = timezone.now()
+            fare_share.payment = payment
+            fare_share.save()
+
+            # Create receipt
+            Receipt.objects.create(
+                payment=payment,
+                receipt_type=Receipt.ReceiptType.RIDE_FARE,
+            )
+
+        # Broadcast fare share paid to all group members
+        try:
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    f'ride_{ride.id}',
+                    {
+                        'type': 'fare_share_paid',
+                        'ride_id': str(ride.id),
+                        'group_id': str(group.id),
+                        'passenger_id': str(request.user.id),
+                        'passenger_name': getattr(request.user, 'full_name', ''),
+                        'share_amount': str(fare_share.share_amount),
+                        'timestamp': timezone.now().isoformat(),
+                    }
+                )
+        except Exception:
+            pass
+
+        serializer = FareShareSerializer(fare_share)
+        return Response({
+            'message': 'Fare share paid successfully.',
+            'fare_share': serializer.data,
         }, status=status.HTTP_200_OK)
