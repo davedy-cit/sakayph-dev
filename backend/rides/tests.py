@@ -25,7 +25,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from channels.testing import WebsocketCommunicator
 
 from accounts.models import User, Passenger, Driver
-from rides.models import RideMode, Location, Ride, RideLeg, PakyawanGroup
+from rides.models import RideMode, Location, Ride, RideLeg, PakyawanGroup, FareShare
 from rides.consumers import RideTrackingConsumer
 from core.services import FareCalculatorService, OSRMDriverMatchingService
 from core.services import ServiceRegistry
@@ -1030,6 +1030,90 @@ class RideBookingApiTests(TestCase):
         url = reverse('passenger-ride-list')
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+
+    def test_retrieve_ride_owner(self):
+        """Test ride owner can retrieve their own ride details."""
+        self.authenticate_passenger()
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+            is_shared=True,
+        )
+        url = reverse('passenger-ride-detail', kwargs={'ride_id': ride.id})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['ride']['id'], str(ride.id))
+
+    def test_retrieve_ride_joining_passenger(self):
+        """Test a passenger who joined a Pakyawan group can retrieve ride details.
+
+        Regression test: joining a Pakyawan group previously returned
+        500 INTERNAL_SERVER_ERROR because retrieve() filtered by
+        ride.passenger only and raised RideNotFoundError() without a
+        message argument, which surfaced as an unhandled TypeError.
+        """
+        self.authenticate_passenger()
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+            is_shared=True,
+        )
+        group = PakyawanGroup.objects.create(
+            ride=ride,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.FORMING,
+            owner=self.passenger_user,
+        )
+        # A different passenger joins the group (has a FareShare membership)
+        joining_passenger = create_user(
+            phone='+639123456781', full_name='Joining Passenger', role='passenger'
+        )
+        FareShare.objects.create(
+            group=group,
+            passenger=joining_passenger,
+            passenger_count=1,
+            share_amount=Decimal('25.00'),
+            is_paid=False,
+        )
+
+        refresh = RefreshToken.for_user(joining_passenger)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+
+        url = reverse('passenger-ride-detail', kwargs={'ride_id': ride.id})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['ride']['id'], str(ride.id))
+
+    def test_retrieve_ride_non_member_404(self):
+        """Test a passenger who is not a ride participant gets 404."""
+        self.authenticate_passenger()
+        ride = Ride.objects.create(
+            passenger=self.passenger_user,
+            mode=self.mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+        stranger = create_user(
+            phone='+639123456782', full_name='Stranger', role='passenger'
+        )
+        refresh = RefreshToken.for_user(stranger)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+
+        url = reverse('passenger-ride-detail', kwargs={'ride_id': ride.id})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 404)
 
     def test_driver_list_requests(self):
         """Test driver listing ride requests."""

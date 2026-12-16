@@ -334,13 +334,25 @@ class PassengerRideViewSet(viewsets.GenericViewSet):
         return Response({'rides': serializer.data})
 
     def retrieve(self, request, ride_id=None):
-        """Get ride details."""
-        try:
-            ride = Ride.objects.select_related('passenger', 'mode', 'pickup_location', 'dropoff_location').get(
-                id=ride_id, passenger=request.user
+        """Get ride details.
+
+        Accessible to the ride's passenger (owner) and to any passenger who
+        joined the ride's Pakyawan group (shared ride), so that joining
+        passengers can refresh the Ride Details on the Pakyawan group page.
+        """
+        ride = (
+            Ride.objects.select_related(
+                'passenger', 'mode', 'pickup_location', 'dropoff_location'
             )
-        except Ride.DoesNotExist:
-            raise RideNotFoundError()
+            .filter(id=ride_id)
+            .filter(
+                models.Q(passenger=request.user)
+                | models.Q(pakyawan_group__fare_shares__passenger=request.user)
+            )
+            .first()
+        )
+        if ride is None:
+            raise RideNotFoundError("Ride not found.")
         serializer = RideSerializer(ride)
         return Response({'ride': serializer.data})
 
@@ -389,7 +401,7 @@ class PassengerRideViewSet(viewsets.GenericViewSet):
                 }, status=status.HTTP_200_OK)
 
         except Ride.DoesNotExist:
-            raise RideNotFoundError()
+            raise RideNotFoundError("Ride not found.")
         except Exception as e:
             return Response(
                 {'error': str(e)},
@@ -608,7 +620,7 @@ class DriverRideViewSet(viewsets.GenericViewSet):
         try:
             ride = Ride.objects.select_related('passenger', 'mode', 'pickup_location', 'dropoff_location').get(id=ride_id)
         except Ride.DoesNotExist:
-            raise RideNotFoundError()
+            raise RideNotFoundError("Ride not found.")
         serializer = RideSerializer(ride)
         return Response({'request': serializer.data})
 
@@ -776,7 +788,7 @@ class DriverRideViewSet(viewsets.GenericViewSet):
                 id=ride_id, driver=driver
             )
         except Ride.DoesNotExist:
-            raise RideNotFoundError()
+            raise RideNotFoundError("Ride not found.")
         serializer = RideSerializer(ride)
         return Response({'ride': serializer.data})
 
