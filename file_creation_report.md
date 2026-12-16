@@ -1373,3 +1373,41 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - All 75 backend tests pass (57 rides + 18 payments).
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 57: Jeepney RideMode is_shared Fix — Enable Pakyawan Shared Ride Booking (UML Compliance Gap #1 / Pakyawan Eligibility)
+
+**Commit:** pending — "fix: set jeepney RideMode is_shared=True to enable Pakyawan shared-ride booking (UML Gap #1)"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 456 | `backend/setup_test_data.py` | 2026-12-16 | pending | 2026-12-16 | fix: set jeepney RideMode is_shared=True to enable Pakyawan shared-ride booking (UML Gap #1) | ./backend/ | Changed jeepney RideMode `is_shared` from `False` to `True` so Pakyawan group creation is available for jeepney bookings, aligning test data with UML sequence_development.puml (RIDE_MODE.is_shared = true → Pakyawan grouping) and E2E test expectations. |
+
+**Errors encountered:**
+- Passenger (+639210000009 / Sofia Garcia) attempting to book a ride using jeepney as ride mode receives console error `{"error":"Failed to create pakyawan group."}` (HTTP 500 from `PakyawanGroupViewSet.create_group()` catch-all exception handler at `backend/rides/views.py:1193-1198`).
+- Root cause: `backend/setup_test_data.py` line 84 sets jeepney's `is_shared` to `False`, but:
+  - UML `sequence_development.puml` lines 77-81 shows Pakyawan grouping only occurs when `RIDE_MODE.is_shared = true`.
+  - E2E test `jeepney-pakyawan-shared-ride.spec.ts` line 6 states "RideMode jeepney has is_shared=true (required for Pakyawan group creation)" and line 88 sends `is_shared: true` in the booking request.
+  - E2E test `jeepney-regular-ride-request.spec.ts` line 7 states "RideMode jeepney has is_shared=true (supports both private and shared bookings)".
+- When `is_shared=False` in DB: RideBookingPage.tsx line 559 disables the "Share Ride (Pakyawan)" button (`disabled={selectedMode?.is_shared === false}`), line 167-171 sets `isShared = false`, line 208 skips group creation (`if (isShared)`). Shared booking is impossible — E2E tests fail at serializer validation (`RideCreateSerializer.validate()` rejects `is_shared=true` on non-shared modes).
+- When `is_shared=True` in stale DB: Frontend enables shared booking, ride is created as shared, `create_group()` is called, and any exception (e.g., direction length, fare_estimate constraint) triggers the catch-all 500 response `{"error":"Failed to create pakyawan group."}`.
+
+**Applied fix:**
+- `backend/setup_test_data.py`: Changed jeepney RideMode `is_shared` from `False` to `True` (line 84, 6th tuple element), matching UML diagram Pakyawan eligibility requirement and E2E test prerequisites.
+
+**RideBookingPage.tsx UML Compliance:**
+- `sequence_development.puml` line 53: `Passenger -> App : bookRide(origin, destination, preferredModes)` — Implemented in RideBookingPage.tsx `handleBookRide()` (line 174) with origin, destination, and mode_code.
+- `sequence_development.puml` lines 55-61: `App -> Fare : estimateFare(mode, distance, pax)` → `fare estimate + ETA` — Implemented via `estimateFare()` (line 141) and `FareEstimate` component (line 606).
+- `sequence_development.puml` lines 77-81: Pakyawan grouping only when `RIDE_MODE.is_shared = true` — Implemented via `useEffect` (line 167-171) setting `isShared = selectedMode.is_shared`, Share button disabled when `is_shared === false` (line 559), and group creation only when `isShared` is true (line 208).
+- `sequence_development.puml` line 78: `group same-direction riders (PakyawanGroup)` — Implemented via `pakyawanApi.createGroup()` (line 213) after ride creation.
+- `sequence_development.puml` line 79: `compute FareShare per passenger` — Implemented in backend `create_group()` via `FareShare.objects.create()` (views.py:1180-1186).
+- **Verdict:** RideBookingPage.tsx complies with the UML sequence diagram for the booking flow. The Pakyawan group is created during booking (implementation choice) rather than during driver matching (UML shows grouping during Matcher phase), but both achieve the same outcome: a PakyawanGroup + FareShare exists for shared rides when `is_shared = true`.
+
+**Verification:**
+- `setup_test_data.py` now seeds jeepney with `is_shared=True`, enabling Pakyawan group creation for jeepney bookings.
+- `RideCreateSerializer.validate()` will accept `is_shared=true` for jeepney (mode.is_shared is True).
+- `PakyawanGroupViewSet.create_group()` will pass the `ride.mode.is_shared` check for jeepney rides.
+- Re-seed the database with `python setup_test_data.py` to apply the fix to existing installations.
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.

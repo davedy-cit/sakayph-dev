@@ -81,7 +81,7 @@ def create_test_data():
     # Create ride modes if they don't exist
     modes = [
         ('tricycle', 'Tricycle', Decimal('40.00'), Decimal('15.00'), 4, False, Decimal('10.00'), 1),
-        ('jeepney', 'Jeepney', Decimal('9.00'), Decimal('2.50'), 20, False, Decimal('5.00'), 2),
+        ('jeepney', 'Jeepney', Decimal('9.00'), Decimal('2.50'), 20, True, Decimal('5.00'), 2),
         ('uv_express', 'UV Express', Decimal('50.00'), Decimal('4.00'), 18, False, Decimal('15.00'), 3),
         ('habal_habal', 'Habal-habal', Decimal('30.00'), Decimal('12.00'), 2, False, Decimal('8.00'), 4),
         ('etrike', 'E-Trike', Decimal('35.00'), Decimal('10.00'), 6, False, Decimal('10.00'), 5),

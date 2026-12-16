@@ -1,0 +1,382 @@
+<title>E2E Phase Coverage Report — UML Gaps 1–6</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Maps Playwright E2E test files to the six UML workflow compliance phases (Gap #1–Gap #6), flags phases lacking E2E coverage, and recommends whether new tests should be written. A coverage gap analysis for the Sakay.ph ride-hailing project.">
+<style>
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a1a;
+  --muted: #555566;
+  --accent: #0b6b9e;
+  --accent-dark: #084d73;
+  --border: #d9d9dd;
+  --card-bg: #f7f8fa;
+  --gap1: #0b6b9e;
+  --gap2: #1f6fb2;
+  --gap3: #2d8cc3;
+  --gap4: #3fa8cf;
+  --gap5: #e8a33d;
+  --gap6: #d97706;
+  --cover: #eef3f7;
+  --gap-cover: #e7f0f6;
+  --warning-bg: #fffbf0;
+  --warning-border: #e3c98a;
+  --none-bg: #fbeeee;
+  --none-border: #d9a4a4;
+  --good-bg: #eef7f0;
+  --good-border: #a8d5a8;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1115;
+    --fg: #e8e8ea;
+    --muted: #9aa0aa;
+    --accent: #4d9fd4;
+    --accent-dark: #7fb8dc;
+    --border: #2d3038;
+    --card-bg: #16181d;
+    --gap1: #4d9fd4;
+    --gap2: #6baed6;
+    --gap3: #7fbfdd;
+    --gap4: #9fd4e8;
+    --gap5: #f0c27a;
+    --gap6: #e0a04d;
+    --cover: #141820;
+    --gap-cover: #192230;
+    --warning-bg: #2a2412;
+    --warning-border: #7a6430;
+    --none-bg: #2d1a1a;
+    --none-border: #8a5252;
+    --good-bg: #1d2a20;
+    --good-border: #4a7a4a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1115;
+  --fg: #e8e8ea;
+  --muted: #9aa0aa;
+  --accent: #4d9fd4;
+  --accent-dark: #7fb8dc;
+  --border: #2d3038;
+  --card-bg: #16181d;
+  --gap1: #4d9fd4;
+  --gap2: #6baed6;
+  --gap3: #7fbfdd;
+  --gap4: #9fd4e8;
+  --gap5: #f0c27a;
+  --gap6: #e0a04d;
+  --cover: #141820;
+  --gap-cover: #192230;
+  --warning-bg: #2a2412;
+  --warning-border: #7a6430;
+  --none-bg: #2d1a1a;
+  --none-border: #8a5252;
+  --good-bg: #1d2a20;
+  --good-border: #4a7a4a;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  margin: 0;
+}
+h1, h2, h3, h4 {
+  font-family: "Space Grotesk", Inter, sans-serif;
+  text-wrap: balance;
+  margin-top: 0;
+}
+h1 {
+  font-size: 2rem;
+  margin-bottom: 0.25rem;
+  color: var(--accent-dark);
+}
+h2 {
+  font-size: 1.35rem;
+  margin: 1.5rem 0 0.5rem;
+  color: var(--accent-dark);
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 0.3rem;
+}
+h3 {
+  font-size: 1.1rem;
+  margin: 1rem 0 0.3rem;
+  color: var(--fg);
+}
+p { margin: 0.5rem 0; }
+a { color: var(--accent); text-decoration: underline; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em; background: var(--card-bg); padding: 0.15em 0.35em; border-radius: 3px; }
+pre { background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; margin: 0.75rem 0; font-size: 0.9rem; }
+th, td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; vertical-align: top; }
+th { background: var(--card-bg); color: var(--accent-dark); font-family: "Space Grotesk", sans-serif; }
+tr:nth-child(even) td { background: #f2f3f5; }
+:root[data-theme="dark"] tr:nth-child(even) td { background: #1b1d24; }
+.badge {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid;
+  vertical-align: middle;
+}
+.badge-good { background: var(--good-bg); color: #2f6b3f; border-color: var(--good-border); }
+.badge-partial { background: var(--warning-bg); color: #8a5a00; border-color: var(--warning-border); }
+.badge-none { background: var(--none-bg); color: #a33c3c; border-color: var(--none-border); }
+.phase-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  margin: 0.75rem 0;
+  background: var(--card-bg);
+}
+.phase-header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+}
+.phase-id {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--accent-dark);
+}
+.phase-title { font-size: 1.05rem; font-weight: 600; }
+.phase-meta {
+  margin-top: 0.4rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.coverage-table td:first-child { font-family: ui-monospace, monospace; font-weight: 600; white-space: nowrap; }
+.callout {
+  border-left: 4px solid;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+  border-radius: 0 6px 6px 0;
+}
+.callout-none { border-color: var(--none-border); background: var(--none-bg); color: var(--fg); }
+.callout-partial { border-color: var(--warning-border); background: var(--warning-bg); color: var(--fg); }
+.callout-good { border-color: var(--good-border); background: var(--good-bg); color: #2f6b3f; }
+.callout h4 { margin-top: 0; margin-bottom: 0.35rem; color: inherit; }
+.callout ul { margin: 0.35rem 0 0; padding-left: 1.1rem; }
+.callout li { margin: 0.2rem 0; }
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.summary-tile {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  background: var(--card-bg);
+}
+.summary-tile .num { font-family: "Space Grotesk", sans-serif; font-size: 1.5rem; font-weight: 700; color: var(--accent-dark); display: block; }
+.summary-tile .lbl { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; }
+.footer {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+</style>
+
+<header>
+  <h1>E2E Phase Coverage Report — UML Gaps 1–6</h1>
+  <p style="color: var(--muted); font-size: 0.95rem;">Sakay.ph Ride-Hailing Project &mdash; Playwright E2E test scope mapped to each UML workflow compliance phase</p>
+</header>
+
+<section class="summary-grid">
+  <div class="summary-tile"><span class="num">26</span><span class="lbl">Playwright E2E test files scanned</span></div>
+  <div class="summary-tile"><span class="num">6</span><span class="lbl">UML compliance phases (Gap #1–6)</span></div>
+  <div class="summary-tile"><span class="num">5</span><span class="lbl">Phases with direct E2E coverage</span></div>
+  <div class="summary-tile"><span class="num">1</span><span class="lbl">Phase with zero E2E coverage</span></div>
+</section>
+
+<section>
+  <h2>How to read this report</h2>
+  <p>Each UML compliance phase (Gap #1 through Gap #6, tracked as file_creation_report phases 51–56) is listed below with the Playwright E2E test file(s) that exercise it, the coverage level, and whether any new tests should be written. Coverage levels:</p>
+  <ul>
+    <li><span class="badge badge-good">Good</span> &mdash; E2E tests directly exercise the phase's implemented behavior.</li>
+    <li><span class="badge badge-partial">Partial</span> &mdash; E2E tests touch the feature area but do not assert the specific UML-compliance behavior.</li>
+    <li><span class="badge badge-none">None</span> &mdash; no E2E test covers this phase.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Phase-by-phase mapping</h2>
+
+  <div class="phase-card">
+    <div class="phase-header">
+      <span class="phase-id">Phase 51</span>
+      <span class="phase-title">Gap #1 — Ride Serializer <code>is_shared</code> Fix</span>
+    </div>
+    <div class="phase-meta">Commit <code>5eea23d</code> &mdash; exposes <code>is_shared</code> on RideSerializer, validates shared-mode constraint in RideCreateSerializer</div>
+    <table class="coverage-table">
+      <tr><th>E2E test file</th><th>What it exercises</th><th>Coverage</th></tr>
+      <tr><td><code>frontend/e2e/pakyawan-share-ride.spec.ts</code></td><td>Books shared rides with <code>is_shared: true</code>, verifies <code>mode.is_shared</code> is truthy, verifies group status <code>forming</code></td><td><span class="badge badge-partial">Partial</span></td></tr>
+      <tr><td><code>frontend/e2e/jeepney-pakyawan-shared-ride.spec.ts</code></td><td>Books shared jeepney ride, asserts <code>ride1.mode.is_shared === true</code>, creates Pakyawan group, joins, matches driver</td><td><span class="badge badge-partial">Partial</span></td></tr>
+      <tr><td><code>frontend/e2e/jeepney-regular-ride-request.spec.ts</code></td><td>Books non-shared jeepney ride with <code>is_shared: false</code>, asserts status <code>requested</code></td><td><span class="badge badge-partial">Partial</span></td></tr>
+    </table>
+    <div class="callout callout-partial">
+      <h4>Coverage assessment: Partial</h4>
+      <ul>
+        <li>E2E tests confirm shared vs non-shared ride booking works end-to-end through the booking API.</li>
+        <li><strong>Not directly asserted:</strong> the serializer exposing <code>is_shared</code> at top level in the ride resource, and the validation rejecting <code>is_shared=true</code> on non-shared ride modes (HTTP 400). These are backend serializer behaviors that E2E does not currently probe.</li>
+        <li>New tests recommended: <strong>No</strong> &mdash; backend unit tests (57 passing) already cover the serializer change; E2E coverage of the booking path is sufficient.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="phase-card">
+    <div class="phase-header">
+      <span class="phase-id">Phase 52</span>
+      <span class="phase-title">Gap #2 — Payment Page Status Guard</span>
+    </div>
+    <div class="phase-meta">Commit <code>d902c14</code> &mdash; blocks payment unless ride is COMPLETED; disables Pay Now button and shows error message</div>
+    <table class="coverage-table">
+      <tr><th>E2E test file</th><th>What it exercises</th><th>Coverage</th></tr>
+      <tr><td><code>frontend/e2e/payment-wallet.spec.ts</code></td><td>Loads payment page for a completed ride, verifies Pay Now button visible, processes payment via <code>PAYMENTS_PROCESS</code> API</td><td><span class="badge badge-partial">Partial</span></td></tr>
+    </table>
+    <div class="callout callout-partial">
+      <h4>Coverage assessment: Partial</h4>
+      <ul>
+        <li>E2E tests load the payment page and process payment for a <strong>completed</strong> ride &mdash; the happy path where the guard permits payment.</li>
+        <li><strong>Not directly tested:</strong> the guard itself &mdash; attempting to pay when the ride is <em>not</em> COMPLETED should show the error and disable Pay Now. No E2E test books a non-completed ride, navigates to its payment page, and verifies the block.</li>
+        <li>New tests recommended: <strong>Yes</strong> &mdash; add an E2E test that books a ride (leaves it REQUESTED/MATCHED), navigates to <code>/passenger/payment/:rideId</code>, and asserts the error message appears and Pay Now is disabled.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="phase-card">
+    <div class="phase-header">
+      <span class="phase-id">Phase 53</span>
+      <span class="phase-title">Gap #3 — Passenger Receipt Endpoint</span>
+    </div>
+    <div class="phase-meta">Commit <code>0426f14</code> &mdash; replaces HTTP 501 stub in <code>PassengerHistoryViewSet.receipt()</code> with full receipt retrieval (ride lookup, status validation, payment lookup, idempotent receipt creation)</div>
+    <table class="coverage-table">
+      <tr><th>E2E test file</th><th>What it exercises</th><th>Coverage</th></tr>
+      <tr><td><code>frontend/e2e/payment-wallet.spec.ts</code></td><td>Loads receipts page, tops up wallet to generate a receipt, verifies receipts endpoint returns data, full payment flow asserts <code>receiptsData.length &gt; 0</code></td><td><span class="badge badge-good">Good</span></td></tr>
+    </table>
+    <div class="callout callout-good">
+      <h4>Coverage assessment: Good</h4>
+      <ul>
+        <li>E2E tests exercise the receipt generation flow end-to-end: top-up creates a payment, the receipts page loads, and the full flow verifies a receipt was generated after payment.</li>
+        <li><strong>Not directly asserted via E2E:</strong> the 404 when ride not found, the 400 when ride is not COMPLETED, and idempotent <code>get_or_create</code> behavior &mdash; these are backend edge cases covered by unit tests (75 passing across rides + payments).</li>
+        <li>New tests recommended: <strong>No</strong>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="phase-card">
+    <div class="phase-header">
+      <span class="phase-id">Phase 54</span>
+      <span class="phase-title">Gap #4 — Pakyawan Seeded-Group Data Hygiene</span>
+    </div>
+    <div class="phase-meta">Commit <code>4f66fd8</code> &mdash; cancels stale FORMING Pakyawan groups older than 24 hours with unmatched seats before filtering available groups</div>
+    <table class="coverage-table">
+      <tr><th>E2E test file</th><th>What it exercises</th><th>Coverage</th></tr>
+      <tr><td><code>frontend/e2e/pakyawan-share-ride.spec.ts</code></td><td>Creates shared ride + group, verifies available groups list, excludes own groups, filters full groups, joins groups, matches driver</td><td><span class="badge badge-partial">Partial</span></td></tr>
+      <tr><td><code>frontend/e2e/jeepney-pakyawan-shared-ride.spec.ts</code></td><td>Books shared jeepney, auto-creates group, joins as second passenger, driver matches via Pakyawan dashboard</td><td><span class="badge badge-partial">Partial</span></td></tr>
+    </table>
+    <div class="callout callout-partial">
+      <h4>Coverage assessment: Partial</h4>
+      <ul>
+        <li>E2E tests cover Pakyawan group creation, join, match-driver, available-groups filtering, and own-group exclusion.</li>
+        <li><strong>Not directly tested:</strong> the stale-group cleanup itself &mdash; no E2E test creates a FORMING group older than 24 hours and verifies it is cancelled and removed from the available list. This is a time-dependent backend behavior hard to test via UI.</li>
+        <li>New tests recommended: <strong>No</strong> &mdash; backend unit tests cover the cleanup logic; E2E covers the resulting available-groups list behavior.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="phase-card">
+    <div class="phase-header">
+      <span class="phase-id">Phase 55</span>
+      <span class="phase-title">Gap #5 — WebSocket Status Broadcasts in Sequence Diagrams</span>
+    </div>
+    <div class="phase-meta">Commit <code>e4bd562</code> &mdash; documentation-only: adds WebSocket participant and <code>ride.status_changed</code> broadcasts to sequence_development.puml and sequence_overview.puml (regenerated PNGs)</div>
+    <div class="callout callout-none">
+      <h4>Coverage assessment: None</h4>
+      <ul>
+        <li>This phase is <strong>diagram/documentation-only</strong> &mdash; no code change, no backend or frontend behavior to exercise via E2E.</li>
+        <li>The underlying WebSocket infrastructure (consumer, routing, ASGI/Daphne) already exists from Feature #4 and is exercised indirectly by ride status transition tests, but no E2E test verifies <code>ride.status_changed</code> WebSocket broadcasts specifically.</li>
+        <li>New tests recommended: <strong>Optional</strong> &mdash; a WebSocket E2E test could connect to the ride tracking WebSocket and assert <code>ride.status_changed</code> messages fire on accept/start/end/cancel transitions. Given this phase is documentation-only, this is a low-priority enhancement, not a blocker.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="phase-card">
+    <div class="phase-header">
+      <span class="phase-id">Phase 56</span>
+      <span class="phase-title">Gap #6 — Payment Gateway Integration Simulation</span>
+    </div>
+    <div class="phase-meta">Commit <code>5d32108</code> &mdash; <code>PaymentViewSet.process()</code> generates <code>external_reference</code>, stores <code>gateway_response</code>, creates COMPLETED Payout; <code>PayoutViewSet.request_payout()</code> confirms via simulated gateway</div>
+    <table class="coverage-table">
+      <tr><th>E2E test file</th><th>What it exercises</th><th>Coverage</th></tr>
+      <tr><td><code>frontend/e2e/payment-wallet.spec.ts</code></td><td>Calls <code>PAYMENTS_PROCESS</code> with <code>ride_id</code> + <code>payment_method</code>, asserts success message; calls <code>PAYOUTS_REQUEST</code>, asserts success message; verifies payouts list endpoint</td><td><span class="badge badge-partial">Partial</span></td></tr>
+    </table>
+    <div class="callout callout-partial">
+      <h4>Coverage assessment: Partial</h4>
+      <ul>
+        <li>E2E tests call the payment process and payout request endpoints and assert success messages &mdash; the happy paths that now flow through the gateway simulation.</li>
+        <li><strong>Not directly asserted via E2E:</strong> presence of <code>external_reference</code> and <code>gateway_response</code> on payment/payout responses, and the payout being COMPLETED (not PENDING) with <code>processed_at</code> set. These are backend response-field behaviors covered by unit tests (75 passing).</li>
+        <li>New tests recommended: <strong>No</strong> &mdash; backend unit tests explicitly verify these fields; E2E coverage of the process/payout endpoints is sufficient.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Coverage summary table</h2>
+  <table>
+    <tr><th>Phase</th><th>UML Gap</th><th>What changed</th><th>E2E test file(s)</th><th>Coverage</th><th>New test needed?</th></tr>
+    <tr><td>Phase 51</td><td>Gap #1</td><td>is_shared on RideSerializer + shared-mode validation</td><td>pakyawan-share-ride.spec.ts, jeepney-pakyawan-shared-ride.spec.ts, jeepney-regular-ride-request.spec.ts</td><td><span class="badge badge-partial">Partial</span></td><td>No</td></tr>
+    <tr><td>Phase 52</td><td>Gap #2</td><td>Payment page blocks unless ride COMPLETED</td><td>payment-wallet.spec.ts</td><td><span class="badge badge-partial">Partial</span></td><td><strong>Yes</strong> &mdash; test payment block on non-completed ride</td></tr>
+    <tr><td>Phase 53</td><td>Gap #3</td><td>receipt() endpoint replaces 501 stub</td><td>payment-wallet.spec.ts</td><td><span class="badge badge-good">Good</span></td><td>No</td></tr>
+    <tr><td>Phase 54</td><td>Gap #4</td><td>Cancel stale FORMING Pakyawan groups &gt;24h</td><td>pakyawan-share-ride.spec.ts, jeepney-pakyawan-shared-ride.spec.ts</td><td><span class="badge badge-partial">Partial</span></td><td>No</td></tr>
+    <tr><td>Phase 55</td><td>Gap #5</td><td>WebSocket status broadcasts (diagram only)</td><td>None</td><td><span class="badge badge-none">None</span></td><td>Optional &mdash; WebSocket broadcast test</td></tr>
+    <tr><td>Phase 56</td><td>Gap #6</td><td>Payment gateway simulation (external_reference, gateway_response, COMPLETED Payout)</td><td>payment-wallet.spec.ts</td><td><span class="badge badge-partial">Partial</span></td><td>No</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Test files with no UML-gap mapping</h2>
+  <p>The following Playwright E2E test files exist but do not map to any UML compliance phase (Gap #1–6). They cover other feature areas (auth, driver onboarding, ride booking/tracking, surge pricing, ratings/history/admin, LGU workflows):</p>
+  <ul>
+    <li><code>ride-booking.spec.ts</code> &mdash; Feature #3 ride booking UI (fare estimate, mode selection, validation)</li>
+    <li><code>trip-execution-flow.spec.ts</code> &mdash; login flow, auth redirects</li>
+    <li><code>trip-execution-full-flow.spec.ts</code> &mdash; Start Ride → End Ride transition</li>
+    <li><code>driver-ride-request-monitoring.spec.ts</code> &mdash; real passenger ride requests, no seeded duplicates</li>
+    <li><code>feature9-ratings-history-admin.spec.ts</code> &mdash; ride history, ratings, admin dashboard</li>
+    <li><code>feature8-surge-pricing.spec.ts</code> &mdash; surge CRUD, surge applied to fare estimate</li>
+    <li><code>feature2-ui-flow.spec.ts</code> &mdash; driver registration, accreditation, documents, LGU dashboard</li>
+    <li><code>feature2-driver-onboarding.spec.ts</code> &mdash; driver onboarding UI flow</li>
+    <li><code>passenger-dashboard.spec.ts</code> &mdash; passenger dashboard load/auth redirects</li>
+    <li><code>lgu-officer-registration.spec.ts</code> &mdash; LGU officer registration redirect loop</li>
+    <li><code>driver-accreditation-workflow.spec.ts</code> &mdash; driver accreditation E2E</li>
+    <li><code>lgu-vehicle-franchise-view.spec.ts</code> &mdash; LGU View Docs vehicles/franchises</li>
+    <li><code>driver-franchise-registration.spec.ts</code> &mdash; driver franchise registration</li>
+    <li><code>lgu-document-review.spec.ts</code>, <code>lgu-document-resubmission-review.spec.ts</code>, <code>lgu-document-resubmission-count.spec.ts</code>, <code>lgu-document-image-view.spec.ts</code> &mdash; LGU document review flows</li>
+    <li><code>lgu-officer-workflow.cjs</code> &mdash; LGU officer workflow script</li>
+    <li><code>comprehensive-login-and-ride-booking.spec.ts</code> &mdash; login all user types + ride booking</li>
+    <li><code>registration-test.spec.ts</code>, <code>registration-step1.spec.ts</code> &mdash; registration flows</li>
+    <li><code>driver-login-redirect.spec.ts</code> &mdash; driver login redirect</li>
+    <li><code>single-test.spec.ts</code>, <code>simple-test.spec.ts</code>, <code>debug-page.spec.ts</code>, <code>debug-create.spec.ts</code> &mdash; debug/scratch tests</li>
+    <li><code>maps-api.spec.ts</code> &mdash; maps integration</li>
+  </ul>
+</section>
+
+<footer class="footer">
+  <p><strong>Recommendation:</strong> Of the six UML compliance phases, five have at least partial E2E coverage through existing Playwright tests. Only Phase 55 (Gap #5, WebSocket status broadcasts) has no E2E coverage, but it is a documentation/diagram-only change with no runtime behavior to assert. The one concrete gap worth closing is Phase 52 (Gap #2): add an E2E test that verifies the payment page blocks payment when a ride is not COMPLETED.</p>
+  <p>All 75 backend tests pass (57 rides + 18 payments) across phases 51–56, so backend behavior is verified at the unit level even where E2E coverage is partial or absent.</p>
+  <p style="font-size: 0.8rem; color: #888;">Generated from Playwright E2E test files in <code>frontend/e2e/</code> and UML compliance phase documentation in <code>file_creation_report.md</code> (phases 51–56).</p>
+</footer>
