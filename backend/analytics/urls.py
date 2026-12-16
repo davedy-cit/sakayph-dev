@@ -20,15 +20,13 @@ router.register(r'auto-surge-triggers', AutoSurgeTriggerViewSet, basename='auto-
 router.register(r'surge-notifications', SurgeNotificationViewSet, basename='surge-notification')
 
 urlpatterns = [
-    path('', include(router.urls)),
-
-    # Admin Dashboard endpoints
+    # Admin Dashboard endpoints (must come before router include to avoid conflicts)
     path('admin/dashboard/', AdminDashboardViewSet.as_view({'get': 'list'}), name='admin-dashboard'),
     path('admin/dashboard/driver-performance/', AdminDashboardViewSet.as_view({'get': 'driver_performance'}), name='admin-driver-performance'),
     path('admin/dashboard/surge-summary/', AdminDashboardViewSet.as_view({'get': 'surge_summary'}), name='admin-surge-summary'),
     path('admin/dashboard/pending-accreditations/', AdminDashboardViewSet.as_view({'get': 'pending_accreditations'}), name='admin-pending-accreditations'),
 
-    # Rating actions
+    # Rating actions (must come before router include to avoid pk="rate-ride" conflict)
     path('ratings/rate-ride/', RatingViewSet.as_view({'post': 'rate_ride'}), name='rating-rate-ride'),
     path('ratings/my-ratings/', RatingViewSet.as_view({'get': 'my_ratings'}), name='rating-my-ratings'),
     path('ratings/received-ratings/', RatingViewSet.as_view({'get': 'received_ratings'}), name='rating-received-ratings'),
@@ -38,4 +36,6 @@ urlpatterns = [
 
     # Auto surge trigger actions
     path('auto-surge-triggers/{lookup}/test-trigger/', AutoSurgeTriggerViewSet.as_view({'post': 'test_trigger'}), name='auto-surge-trigger-test'),
+
+    path('', include(router.urls)),
 ]

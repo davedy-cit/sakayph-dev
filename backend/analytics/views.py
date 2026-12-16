@@ -238,7 +238,17 @@ class RatingViewSet(viewsets.ModelViewSet):
             )
 
         # Verify user is a participant in the ride
-        if user not in [ride.passenger, ride.driver]:
+        is_participant = user == ride.passenger or user == ride.driver
+        if not is_participant:
+            # Check if user is a Pakyawan group member for this ride
+            try:
+                from rides.models import PakyawanGroup
+                group = PakyawanGroup.objects.get(ride=ride)
+                is_participant = group.fare_shares.filter(passenger=user).exists()
+            except PakyawanGroup.DoesNotExist:
+                pass
+
+        if not is_participant:
             return Response(
                 {'error': 'You are not a participant in this ride.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -246,11 +256,20 @@ class RatingViewSet(viewsets.ModelViewSet):
 
         # Determine ratee based on rating_type
         if rating_type == Rating.RatingType.DRIVER:
+            # Only passengers (including Pakyawan group members) can rate drivers
             if user != ride.passenger:
-                return Response(
-                    {'error': 'Only passengers can rate drivers.'},
-                    status=status.HTTP_403_FORBIDDEN
-                )
+                # Check if user is a Pakyawan group member
+                try:
+                    from rides.models import PakyawanGroup
+                    group = PakyawanGroup.objects.get(ride=ride)
+                    is_group_member = group.fare_shares.filter(passenger=user).exists()
+                except PakyawanGroup.DoesNotExist:
+                    is_group_member = False
+                if not is_group_member:
+                    return Response(
+                        {'error': 'Only passengers can rate drivers.'},
+                        status=status.HTTP_403_FORBIDDEN
+                    )
             ratee = ride.driver
         elif rating_type == Rating.RatingType.PASSENGER:
             if user != ride.driver:
