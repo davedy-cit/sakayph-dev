@@ -173,6 +173,23 @@
 - `frontend/src/pages/passenger/PakyawanPage.test.tsx` — Removed tests for removed Create Group form
 
 
+### Pakyawan Join Logic Fix — Any Passenger Can Join Any Group Without Own Ride (2026-12-16)
+
+**Defect**: A joining passenger could not join another passenger's Pakyawan group because the `join` endpoint required `ride_id` to belong to the joining passenger (`get_object_or_404(Ride, id=ride_id, passenger=request.user)`). This forced every joining passenger to book their own ride before joining any group.
+
+**Fix**: Changed `PakyawanGroupViewSet.join()` to use `group.ride` (the OneToOne relationship to the group owner's ride) instead of validating ride ownership against the joining user. The joining passenger no longer needs their own ride to join a group.
+
+- **`backend/rides/views.py`**: `join` action now uses `ride = group.ride`; added guard preventing group owner from joining their own group (400 "Cannot join your own pakyawan group.")
+- **`frontend/src/services/pakyawanApi.ts`**: `joinGroup` now sends only `{ group_id }` (removed `ride_id` from payload).
+- **`frontend/src/types/index.ts`**: `JoinPakyawanGroupRequest.ride_id` changed from required to optional (`ride_id?: string`).
+- **`frontend/src/components/pakyawan/PakyawanGroupCard.tsx`**: `onJoin(group.id)` — no longer passes `group.ride`.
+- **`frontend/src/components/pakyawan/PakyawanGroupList.tsx`**: `onJoin` prop type simplified to `(groupId: string) => void`.
+- **`frontend/src/pages/passenger/PakyawanPage.tsx`**: `handleJoinGroup` no longer takes `rideId` param.
+- **Tests**: Updated `pakyawanApi.test.ts` and `PakyawanPage.test.tsx` to match new contract.
+
+**Verification**: TypeScript compiles cleanly; 23/23 frontend unit tests pass; 9/9 backend Pakyawan tests pass; `match_driver` already used `group.ride` — `join` is now consistent.
+
+
 ---
 
 ## Backend Implementation Steps

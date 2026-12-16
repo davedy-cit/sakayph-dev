@@ -375,7 +375,7 @@ test.describe('Full Jeepney Pakyawan Shared Ride Flow', () => {
         20
       );
 
-      // Passenger 2 books his own ride (needed for join endpoint ride_id validation)
+      // Passenger 2 joins Passenger 1's group — ride_id not needed (backend uses group owner's ride)
       const markTokens = await loginAndAuthenticate(
         request,
         PASSENGER2_PHONE,

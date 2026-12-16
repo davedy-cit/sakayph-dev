@@ -267,7 +267,7 @@ test.describe('Pakyawan Passenger-Driver Flow (Ranel +639210000012 → Sofia +63
   // Phase 4: Sofia Joins Ranel's Group Using Her Own Ride ID
   // ------------------------------------------------------------------
   test.describe('Phase 4: Sofia Joins Ranel\'s Group', () => {
-    test('should allow Sofia to join Ranel\'s Pakyawan group using her OWN ride_id', async ({
+    test('should allow Sofia to join Ranel\'s Pakyawan group', async ({
       page,
       request,
     }) => {
@@ -290,36 +290,19 @@ test.describe('Pakyawan Passenger-Driver Flow (Ranel +639210000012 → Sofia +63
         20
       );
 
-      // KEY FIX: Sofia must book her OWN ride and use HER OWN ride_id when joining.
-      // The join endpoint validates: Ride.objects.get(id=ride_id, passenger=request.user)
-      // If Sofia passes Ranel's ride_id, the query returns 404 "No Ride matches the given query".
+      // Sofia joins Ranel's group — no need for her own ride_id.
+      // The join endpoint now uses group.ride (the group owner's ride),
+      // so any passenger can join any Pakyawan group directly.
       const sofiaTokens = await loginAndAuthenticate(
         request,
         SOFIA_PHONE,
         TEST_PASSWORD
       );
-      const sofiaRide = await bookSharedJeepneyRide(
-        request,
-        sofiaTokens.access_token
-      );
 
-      // Verify Sofia's ride exists before joining (pre-acceptance ride existence check)
-      const sofiaRideDetailResp = await request.get(RIDES_DETAIL(sofiaRide.id), {
-        headers: { Authorization: `Bearer ${sofiaTokens.access_token}` },
-      });
-      expect(sofiaRideDetailResp.ok()).toBeTruthy();
-      const sofiaRideDetail = await sofiaRideDetailResp.json();
-      const sofiaRideStatus = (
-        sofiaRideDetail.ride?.status || sofiaRideDetail.status || ''
-      ).toUpperCase();
-      console.log(
-        `Phase 4: Sofia's ride ${sofiaRide.id} status before join: ${sofiaRideStatus}`
-      );
-
-      // Sofia joins Ranel's group using HER OWN ride_id (sofiaRide.id, NOT ranelRide.id)
+      // Sofia joins Ranel's group — ride_id is ignored by backend (uses group.ride instead)
       const joinResp = await request.post(PAKYAWAN_JOIN(ranelGroup.id), {
         headers: { Authorization: `Bearer ${sofiaTokens.access_token}` },
-        data: { group_id: ranelGroup.id, ride_id: sofiaRide.id },
+        data: { group_id: ranelGroup.id },
       });
       expect(joinResp.ok(), `Join failed: ${await joinResp.text()}`).toBeTruthy();
       const joinData = await joinResp.json();
@@ -342,7 +325,7 @@ test.describe('Pakyawan Passenger-Driver Flow (Ranel +639210000012 → Sofia +63
       );
     });
 
-    test('should reject Sofia joining with Ranel\'s ride_id (wrong ride owner)', async ({
+    test('should allow Sofia to join Ranel\'s Pakyawan group using Ranel\'s ride_id (ride_id ignored)', async ({
       page,
       request,
     }) => {
@@ -365,30 +348,25 @@ test.describe('Pakyawan Passenger-Driver Flow (Ranel +639210000012 → Sofia +63
         20
       );
 
-      // Sofia books her own ride
+      // Sofia joins using Ranel's ride_id — backend now ignores ride_id and uses group.ride instead
       const sofiaTokens = await loginAndAuthenticate(
         request,
         SOFIA_PHONE,
         TEST_PASSWORD
       );
-      const sofiaRide = await bookSharedJeepneyRide(
-        request,
-        sofiaTokens.access_token
-      );
 
-      // Attempt to join using Ranel's ride_id (WRONG - should fail with 404)
+      // Join using Ranel's ride_id — should succeed because backend uses group.ride (owner's ride)
       const joinResp = await request.post(PAKYAWAN_JOIN(ranelGroup.id), {
         headers: { Authorization: `Bearer ${sofiaTokens.access_token}` },
         data: { group_id: ranelGroup.id, ride_id: ranelRide.id },
       });
-      expect(joinResp.status()).toBe(404);
-      const errorData = await joinResp.json();
-      expect(JSON.stringify(errorData.detail || errorData.error || errorData || '')).toContain(
-        'No Ride matches'
-      );
+      expect(joinResp.ok(), `Join failed: ${await joinResp.text()}`).toBeTruthy();
+      const joinData = await joinResp.json();
+      expect(joinData.message).toBe('Joined pakyawan group.');
+      expect(joinData.share_amount).toBeTruthy();
 
       console.log(
-        'Phase 4 PASS: Join with wrong ride_id correctly rejected (404 - No Ride matches the given query)'
+        'Phase 4 PASS: Join using Ranel\'s ride_id accepted (ride_id ignored, group.ride used instead)'
       );
     });
   });

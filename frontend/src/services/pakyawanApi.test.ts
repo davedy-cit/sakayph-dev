@@ -44,7 +44,6 @@ const mockCreateRequest: CreatePakyawanGroupRequest = {
 
 const mockJoinRequest: JoinPakyawanGroupRequest = {
   group_id: 'group-123',
-  ride_id: 'ride-789',
 };
 
 beforeEach(() => {
@@ -155,7 +154,7 @@ describe('pakyawanApi', () => {
 
       expect(mockPost).toHaveBeenCalledWith(
         '/passenger/pakyawan/groups/group-123/join/',
-        { group_id: 'group-123', ride_id: 'ride-789' }
+        { group_id: 'group-123' }
       );
       expect(result).toEqual(mockResponse);
     });

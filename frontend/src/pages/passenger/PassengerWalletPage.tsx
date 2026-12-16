@@ -96,8 +96,8 @@ export const PassengerWalletPage: React.FC = () => {
       await fetchReceipts();
       showToast({ type: 'success', title: 'Wallet topped up successfully.' });
     } catch (error: any) {
-      setTopupError(error.response?.data?.error || 'Failed to top up wallet.');
-      showToast({ type: 'error', title: error.response?.data?.error || 'Failed to top up wallet.' });
+      setTopupError(error.response?.data?.error?.message || 'Failed to top up wallet.');
+      showToast({ type: 'error', title: error.response?.data?.error?.message || 'Failed to top up wallet.' });
     } finally {
       setTopupLoading(false);
     }

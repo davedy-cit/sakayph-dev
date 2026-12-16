@@ -116,8 +116,8 @@ export const DriverEarningsPayoutsPage: React.FC = () => {
       await fetchReceipts();
       showToast({ type: 'success', title: 'Payout requested successfully.' });
     } catch (error: any) {
-      setPayoutError(error.response?.data?.error || 'Failed to request payout.');
-      showToast({ type: 'error', title: error.response?.data?.error || 'Failed to request payout.' });
+      setPayoutError(error.response?.data?.error?.message || 'Failed to request payout.');
+      showToast({ type: 'error', title: error.response?.data?.error?.message || 'Failed to request payout.' });
     } finally {
       setPayoutLoading(false);
     }

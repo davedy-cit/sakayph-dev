@@ -7,7 +7,7 @@ import type { PakyawanGroup } from '../../types';
 
 interface PakyawanGroupListProps {
   groups: PakyawanGroup[];
-  onJoin: (groupId: string, rideId: string) => void;
+  onJoin: (groupId: string) => void;
   onSelect?: (group: PakyawanGroup) => void;
   loading?: boolean;
   disabled?: boolean;

@@ -1591,3 +1591,45 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - Join endpoint validation confirmed at `backend/rides/views.py:1112`: `get_object_or_404(Ride, id=ride_id, passenger=request.user)`
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 64: Pakyawan Join Logic Fix — Any Passenger Can Join Any Group Without Own Ride
+
+**Commit:** `pending` — 2026-12-16 — "fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 484 | `backend/rides/views.py` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id | ./backend/rides/ | `join` action now uses `group.ride` (OneToOne to group owner's ride) instead of requiring joining passenger's own ride_id; added guard preventing owner from joining own group |
+| 485 | `frontend/src/services/pakyawanApi.ts` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id | ./frontend/src/services/ | `joinGroup` now sends only `{ group_id }` (removed `ride_id` from POST payload) |
+| 486 | `frontend/src/types/index.ts` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id | ./frontend/src/types/ | `JoinPakyawanGroupRequest.ride_id` changed from required to optional (`ride_id?: string`) |
+| 487 | `frontend/src/components/pakyawan/PakyawanGroupCard.tsx` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id | ./frontend/src/components/pakyawan/ | `onJoin(group.id)` — no longer passes `group.ride` |
+| 488 | `frontend/src/components/pakyawan/PakyawanGroupList.tsx` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id | ./frontend/src/components/pakyawan/ | `onJoin` prop type simplified to `(groupId: string) => void` |
+| 489 | `frontend/src/pages/passenger/PakyawanPage.tsx` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id | ./frontend/src/pages/passenger/ | `handleJoinGroup` no longer takes `rideId` param; calls `pakyawanApi.joinGroup({ group_id: groupId })` |
+| 490 | `frontend/src/services/pakyawanApi.test.ts` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id | ./frontend/src/services/ | Updated `mockJoinRequest` and payload assertion to match new contract (no `ride_id`) |
+| 491 | `frontend/src/pages/passenger/PakyawanPage.test.tsx` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id | ./frontend/src/pages/passenger/ | Updated expected `mockJoinGroup` call to match new contract |
+| 492 | `docs/ERROR_LOG.md` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id | ./docs/ | Added issue #120 "Pakyawan Join Logic Fix — Any Passenger Can Join Any Group Without Own Ride"; supersedes issue #119 workaround |
+| 493 | `docs/steps/feature-05-pakyawan-share-ride.md` | 2026-12-16 | pending | 2026-12-16 | fix: Pakyawan join uses group.ride so any passenger can join any group without own ride_id | ./docs/steps/ | Added "Pakyawan Join Logic Fix — Any Passenger Can Join Any Group Without Own Ride (2026-12-16)" to Errors & Fixes Log |
+
+**Errors encountered:**
+- "No Ride matches the given query" — Root cause: join endpoint validated `Ride.objects.get(id=ride_id, passenger=request.user)`. Joining passenger was forced to book their own ride before joining any group. Supersedes issue #119 workaround (which documented the ride_id ownership requirement as expected behavior).
+
+**Applied fix:**
+- `backend/rides/views.py` — `join` uses `group.ride` instead of validating ride ownership against joining user
+- `frontend/src/services/pakyawanApi.ts` — `joinGroup` sends only `{ group_id }`
+- `frontend/src/types/index.ts` — `ride_id?: string` optional in `JoinPakyawanGroupRequest`
+- `frontend/src/components/pakyawan/PakyawanGroupCard.tsx` — `onJoin(group.id)`
+- `frontend/src/components/pakyawan/PakyawanGroupList.tsx` — `onJoin` prop type simplified
+- `frontend/src/pages/passenger/PakyawanPage.tsx` — `handleJoinGroup` removed `rideId` param
+- `frontend/src/services/pakyawanApi.test.ts` — updated mock payload/assertion
+- `frontend/src/pages/passenger/PakyawanPage.test.tsx` — updated expected `mockJoinGroup` call
+- `docs/ERROR_LOG.md` — added issue #120
+- `docs/steps/feature-05-pakyawan-share-ride.md` — documented the fix
+
+**Verification:**
+- TypeScript compiles cleanly (`tsc --noEmit`, 0 errors)
+- Frontend unit tests: 23/23 pass (pakyawanApi.test.ts + PakyawanPage.test.tsx)
+- Backend Pakyawan tests: 9/9 pass (PakyawanGroupViewSetTests)
+- `match_driver` action already used `group.ride` — `join` is now consistent
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.

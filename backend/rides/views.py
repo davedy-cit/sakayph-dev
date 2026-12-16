@@ -1107,9 +1107,10 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
     def join(self, request, pk=None):
         """Join an existing pakyawan group as a passenger."""
         group = get_object_or_404(PakyawanGroup, id=pk)
-        ride_id = request.data.get('ride_id')
 
-        ride = get_object_or_404(Ride, id=ride_id, passenger=request.user)
+        # Use the group owner's ride (OneToOne relationship) so any passenger
+        # can join any pakyawan group without needing their own ride.
+        ride = group.ride
 
         if group.ride.passenger_id == request.user.id:
             return Response(

@@ -751,7 +751,7 @@ export interface CreatePakyawanGroupRequest {
 
 export interface JoinPakyawanGroupRequest {
   group_id: string;
-  ride_id: string;
+  ride_id?: string;
 }
 
 export interface LeaveGroupResponse {

@@ -92,7 +92,7 @@ export const PakyawanGroupCard: React.FC<PakyawanGroupCardProps> = ({
           onClick={(e) => {
             e.stopPropagation();
             if (!isOwnGroup) {
-              onJoin(group.id, group.ride);
+              onJoin(group.id);
             }
           }}
           disabled={disabled || !canJoin}

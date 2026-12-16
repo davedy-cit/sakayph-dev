@@ -85,7 +85,6 @@ describe('PakyawanPage', () => {
     await waitFor(() => expect(mockJoinGroup).toHaveBeenCalledTimes(1));
     expect(mockJoinGroup).toHaveBeenCalledWith({
       group_id: 'group-123',
-      ride_id: 'ride-456',
     });
   });
 });

@@ -2389,7 +2389,53 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 **Verification**: E2E test covers Phase 4 (join with own ride_id succeeds, join with wrong ride_id returns 404).
 
 ---
+
+### 120. Pakyawan Join Logic Fix — Any Passenger Can Join Any Group Without Own Ride
+
+**Error**: A joining passenger (e.g., Sofia +639210000009) could NOT join another passenger's (e.g., Ranel +639210000012) Pakyawan group because the `join` endpoint required `ride_id` to belong to the joining passenger (`get_object_or_404(Ride, id=ride_id, passenger=request.user)`). This forced every joining passenger to first create their own ride before they could join any group — defeating the purpose of Pakyawan share-ride grouping.
+
+**Root cause**: `PakyawanGroupViewSet.join()` (`backend/rides/views.py:1112`) looked up the ride with `Ride.objects.get(id=ride_id, passenger=request.user)`. If the joining passenger passed the group creator's `ride_id` (or no ride at all), the query returned 404 "No Ride matches the given query." The `match_driver` action already used `group.ride` consistently, but `join` did not.
+
+**Fix**: Changed `join` to use `group.ride` (the OneToOne relationship to the group owner's ride) instead of validating ride ownership against the joining user. The joining passenger no longer needs their own ride to join a group.
+
+1. **`backend/rides/views.py`** (`join` action): Replaced
+   ```python
+   ride_id = request.data.get('ride_id')
+   ride = get_object_or_404(Ride, id=ride_id, passenger=request.user)
+   ```
+   with
+   ```python
+   ride = group.ride
+   ```
+   Added guard: if `group.ride.passenger_id == request.user.id` → return 400 "Cannot join your own pakyawan group." (prevents owner from joining their own group).
+2. **`frontend/src/services/pakyawanApi.ts`** (`joinGroup`): Removed `ride_id` from the POST payload — now sends only `{ group_id }`.
+3. **`frontend/src/types/index.ts`** (`JoinPakyawanGroupRequest`): Changed `ride_id: string` → `ride_id?: string` (optional).
+4. **`frontend/src/components/pakyawan/PakyawanGroupCard.tsx`**: `onJoin(group.id)` — no longer passes `group.ride`.
+5. **`frontend/src/components/pakyawan/PakyawanGroupList.tsx`**: `onJoin` prop type simplified to `(groupId: string) => void`.
+6. **`frontend/src/pages/passenger/PakyawanPage.tsx`** (`handleJoinGroup`): Removed `rideId` param; calls `pakyawanApi.joinGroup({ group_id: groupId })`.
+7. **`frontend/src/services/pakyawanApi.test.ts`** & **`frontend/src/pages/passenger/PakyawanPage.test.tsx`**: Updated mock payloads/assertions to match new contract (no `ride_id`).
+
+**Files**:
+- `backend/rides/views.py`
+- `frontend/src/services/pakyawanApi.ts`
+- `frontend/src/types/index.ts`
+- `frontend/src/components/pakyawan/PakyawanGroupCard.tsx`
+- `frontend/src/components/pakyawan/PakyawanGroupList.tsx`
+- `frontend/src/pages/passenger/PakyawanPage.tsx`
+- `frontend/src/services/pakyawanApi.test.ts`
+- `frontend/src/pages/passenger/PakyawanPage.test.tsx`
+
+**Verification**:
+- TypeScript compiles cleanly (`tsc --noEmit`, 0 errors)
+- Frontend unit tests: 23/23 pass (pakyawanApi.test.ts + PakyawanPage.test.tsx)
+- Backend Pakyawan tests: 9/9 pass (PakyawanGroupViewSetTests)
+- `match_driver` action already used `group.ride` — `join` is now consistent
+
+**Note**: Issue #119 (Pakyawan Join — "No Ride matches the given query") previously documented the workaround (joining passenger must use their own ride_id). Issue #120 supersedes #119 with the actual implemented fix — no ride_id required from the joining passenger.
+
+---
 **Last updated: 2026-12-16**
+*Fixed: Issues #108-#119 plus #120 (Pakyawan Join Logic Fix — any passenger can join any group without own ride, using group.ride)*
 *Fixed: Issues #108-#117 plus #118 (Driver Ride Request Decline — Declined Rides Reappear After Page Refresh) plus #119 (Pakyawan Join — "No Ride matches the given query" validation error)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*

@@ -47,7 +47,7 @@ export const pakyawanApi = {
   }> => {
     const response = await api.post(
       `/passenger/pakyawan/groups/${data.group_id}/join/`,
-      { group_id: data.group_id, ride_id: data.ride_id }
+      { group_id: data.group_id }
     );
     return response.data;
   },

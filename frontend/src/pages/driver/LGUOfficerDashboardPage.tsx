@@ -155,7 +155,7 @@ export const LGUOfficerDashboardPage: React.FC = () => {
       loadApplications();
       loadStats();
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to submit review', message: error.response?.data?.error || error.response?.data?.detail });
+      showToast({ type: 'error', title: 'Failed to submit review', message: error.response?.data?.error?.message || error.response?.data?.detail || undefined });
     } finally {
       setIsSubmitting(false);
     }
@@ -188,11 +188,11 @@ export const LGUOfficerDashboardPage: React.FC = () => {
           loadApplications();
           loadStats();
         } catch (error: any) {
-          showToast({ type: 'error', title: 'Failed to finalize accreditation', message: error.response?.data?.error || error.response?.data?.detail });
+          showToast({ type: 'error', title: 'Failed to finalize accreditation', message: error.response?.data?.error?.message || error.response?.data?.detail || undefined });
         }
       }
     } catch (error: any) {
-      showToast({ type: 'error', title: `Failed to approve "${doc.file_name}"`, message: error.response?.data?.error || error.response?.data?.detail });
+      showToast({ type: 'error', title: `Failed to approve "${doc.file_name}"`, message: error.response?.data?.error?.message || error.response?.data?.detail || undefined });
     } finally {
       setReviewingDocumentId(null);
     }
@@ -213,7 +213,7 @@ export const LGUOfficerDashboardPage: React.FC = () => {
         )
       );
     } catch (error: any) {
-      showToast({ type: 'error', title: `Failed to reject "${doc.file_name}"`, message: error.response?.data?.error || error.response?.data?.detail });
+      showToast({ type: 'error', title: `Failed to reject "${doc.file_name}"`, message: error.response?.data?.error?.message || error.response?.data?.detail || undefined });
     } finally {
       setReviewingDocumentId(null);
     }
@@ -261,7 +261,7 @@ export const LGUOfficerDashboardPage: React.FC = () => {
         loadStats();
       }
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to finalize review', message: error.response?.data?.error || error.response?.data?.detail });
+      showToast({ type: 'error', title: 'Failed to finalize review', message: error.response?.data?.error?.message || error.response?.data?.detail || undefined });
     } finally {
       setIsFinalizing(false);
     }
@@ -282,7 +282,7 @@ export const LGUOfficerDashboardPage: React.FC = () => {
       loadApplications();
       loadStats();
     } catch (error: any) {
-      showToast({ type: 'error', title: 'Failed to finalize review', message: error.response?.data?.error || error.response?.data?.detail });
+      showToast({ type: 'error', title: 'Failed to finalize review', message: error.response?.data?.error?.message || error.response?.data?.detail || undefined });
     } finally {
       setIsFinalizing(false);
     }
