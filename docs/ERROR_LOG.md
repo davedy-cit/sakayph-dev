@@ -2372,9 +2372,25 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 **Verification**: All 57 backend tests pass including `test_driver_decline_ride`. Playwright E2E `driver-ride-request-monitoring.spec.ts` passes (PASS 1, FAIL 0). Driver monitoring still only shows real passenger REQUESTED ride requests — declined rides are properly excluded via backend `status=REQUESTED` filter. Fix applies to all drivers (new and existing) since it's a backend endpoint change, not driver-specific.
 
+### 119. Pakyawan Join — "No Ride matches the given query" Validation Error
+
+**Error**: When a joining passenger (e.g., Sofia +639210000009) calls `POST /api/v1/passenger/pakyawan/groups/{group_id}/join/` with `ride_id` set to the group creator's ride ID instead of their own, the backend returns HTTP 404 with `{"detail": "No Ride matches the given query."}`.
+
+**Root cause**: The `join` action in `PakyawanGroupViewSet` (`backend/rides/views.py:1112`) validates the ride with `Ride.objects.get(id=ride_id, passenger=request.user)`. This requires the ride to both exist AND belong to the requesting user. Passing another passenger's ride ID fails the `passenger=request.user` filter, producing the 404.
+
+**Fix**: The joining passenger must book their own shared ride first and use their OWN `ride_id` when calling `joinGroup(group_id, own_ride_id)`. Documented in `frontend/e2e/pakyawan-passenger-driver-flow.spec.ts` Phase 4, which includes:
+- Positive test: Sofia joins Ranel's group using `sofiaRide.id` (her own ride_id) → HTTP 200 "Joined pakyawan group."
+- Negative test: Sofia attempts to join using `ranelRide.id` (Ranel's ride_id) → HTTP 404 "No Ride matches the given query."
+
+**Files**:
+- `frontend/e2e/pakyawan-passenger-driver-flow.spec.ts` — New E2E test with positive and negative ride_id validation cases
+- `docs/steps/feature-05-pakyawan-share-ride.md` — Documented the fix in Errors & Fixes Log
+
+**Verification**: E2E test covers Phase 4 (join with own ride_id succeeds, join with wrong ride_id returns 404).
+
 ---
-**Last updated: 2026-12-15**
-*Fixed: Issues #108-#117 plus #118 (Driver Ride Request Decline — Declined Rides Reappear After Page Refresh)*
+**Last updated: 2026-12-16**
+*Fixed: Issues #108-#117 plus #118 (Driver Ride Request Decline — Declined Rides Reappear After Page Refresh) plus #119 (Pakyawan Join — "No Ride matches the given query" validation error)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
 *Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*

@@ -58,6 +58,31 @@
 - **Retrieve endpoint returns data directly**: `GET /pakyawan/groups/{pk}/` returns serializer data directly (not wrapped in `group` key like `create_group`). Fixed by accessing `detailData.group_status` and `detailData.matched_seats` directly instead of `detailData.group.*`.
 - **Empty state not testable in parallel**: Other parallel tests create groups, so the "No groups available" empty state can't be asserted. Changed to verify the page loads and API endpoint works instead.
 
+### New E2E Test File: Pakyawan Passenger-Driver Flow (2026-12-16)
+
+**File**: `frontend/e2e/pakyawan-passenger-driver-flow.spec.ts` — New E2E test covering the full passenger-driver Pakyawan workflow with the ride_id ownership fix.
+
+**Workflow**:
+1. Ranel (+639210000012) books a shared jeepney ride (`is_shared=true`)
+2. Pakyawan group auto-created for Ranel (group owner, `group_status=FORMING`)
+3. Sofia (+639210000009) sees Ranel's group in her Available Groups list
+4. Sofia books her own ride and joins Ranel's group using HER OWN `ride_id` — the key fix for "No Ride matches the given query" validation error
+5. Driver (+639210000002) matches to the Pakyawan group
+6. Pre-acceptance check: verifies both rides exist in `REQUESTED` status before driver matches; post-match verifies ride status is `MATCHED`
+
+**Key fix — "No Ride matches the given query"**: The `join` endpoint validates `Ride.objects.get(id=ride_id, passenger=request.user)`. If the joining passenger (Sofia) passes the group creator's (Ranel's) `ride_id` instead of her own, the query returns 404 because no ride matches both that ID AND Sofia as the passenger. The test includes a negative case confirming that joining with the wrong `ride_id` returns 404.
+
+**Phases**:
+- Phase 1: Ranel Books Shared Jeepney Ride
+- Phase 2: Pakyawan Group Auto-Creation for Ranel
+- Phase 3: Group Visibility to Sofia
+- Phase 4: Sofia Joins Ranel's Group Using Her Own Ride ID (plus negative test)
+- Phase 5: Driver Matches to Group
+- Phase 6: Pre-Acceptance Ride Existence Check + Full Flow Verification
+
+**Files changed**:
+- `frontend/e2e/pakyawan-passenger-driver-flow.spec.ts` — New E2E test file (657 lines, 6 phases across 9 tests)
+
 - **2026-12-09: Step 5.7 Fare Splitting UI implementation**: Created `FareShareBreakdown.tsx` (total fare, passenger count, per-passenger share, paid/unpaid counts) and `FareShareList.tsx` (passenger names, share amounts, payment status badges). Integrated both components into `PakyawanPage.tsx`. Added Vitest tests: `FareShareBreakdown.test.tsx` (4 tests) and `FareShareList.test.tsx` (5 tests). All 30 Pakyawan frontend tests pass; all 12 Pakyawan E2E tests pass.
 - **Fix**: Test text matching — `getByText('2 Paid')` and `getByText('3 Paid')` failed because payment status text ("✓ 2 Paid") spans multiple text nodes within a span element. `getByText` does exact matching against element textContent, so it couldn't match "2 Paid" when the full text was "✓ 2 Paid". Fixed by using regex matchers (`/2 Paid/`, `/1 Unpaid/`, etc.) instead of exact strings.
 

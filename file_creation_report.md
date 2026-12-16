@@ -1564,3 +1564,30 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - Existing E2E test suite for Pakyawan Group Detail Page (pakyawan-group-detail-page.spec.ts) unaffected
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 63: Pakyawan Passenger-Driver Flow E2E Test with ride_id Ownership Fix
+
+**Commit:** `557bea0` — 2026-12-16 13:42:14 +0800 — "feat: add Pakyawan passenger-driver flow E2E test with ride_id ownership fix"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 481 | `frontend/e2e/pakyawan-passenger-driver-flow.spec.ts` | 2026-12-16 | 557bea0 | 2026-12-16 13:42:14 +0800 | feat: add Pakyawan passenger-driver flow E2E test with ride_id ownership fix | ./frontend/e2e/ | NEW — E2E test covering full passenger-driver Pakyawan workflow: Ranel (+639210000012) books shared jeepney → Pakyawan group auto-created → Sofia (+639210000009) books own ride → joins group using HER OWN ride_id (fixes 'No Ride matches the given query' — joining passenger must use their own ride_id, not group creator's) → Driver (+639210000002) matches → pre-acceptance ride existence check. 657 lines, 6 phases across 9 tests. Includes positive test (own ride_id → 200) and negative test (creator's ride_id → 404). |
+| 482 | `docs/steps/feature-05-pakyawan-share-ride.md` | 2026-12-16 | pending | 2026-12-16 | docs: document Pakyawan Passenger-Driver Flow E2E test and ride_id ownership fix | ./docs/steps/ | Added "New E2E Test File: Pakyawan Passenger-Driver Flow (2026-12-16)" section documenting workflow, key fix, phases, and files changed |
+| 483 | `docs/ERROR_LOG.md` | 2026-12-16 | pending | 2026-12-16 | docs: add error log issue #119 Pakyawan Join ride_id ownership validation error | ./docs/ | Added error log entry #119 "Pakyawan Join — 'No Ride matches the given query' Validation Error" documenting root cause, fix, files, and verification |
+
+**Errors encountered:**
+- "No Ride matches the given query" — Root cause: join endpoint validates `Ride.objects.get(id=ride_id, passenger=request.user)`. Joining passenger must use their OWN ride_id, not the group creator's. Documented as issue #119 in ERROR_LOG.md and as Phase 4 in the E2E test with both positive (own ride_id → 200) and negative (creator's ride_id → 404) cases.
+
+**Applied fix:**
+- `frontend/e2e/pakyawan-passenger-driver-flow.spec.ts` — New E2E test file with the ride_id ownership fix validated in Phase 4 (positive + negative cases)
+- `docs/steps/feature-05-pakyawan-share-ride.md` — Documented the workflow and fix
+- `docs/ERROR_LOG.md` — Added issue #119 entry
+
+**Verification:**
+- E2E test committed as 557bea0 (657 lines, 6 phases, 9 tests)
+- All backend tests pass (57 rides tests)
+- Join endpoint validation confirmed at `backend/rides/views.py:1112`: `get_object_or_404(Ride, id=ride_id, passenger=request.user)`
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
