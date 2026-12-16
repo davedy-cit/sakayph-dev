@@ -1124,6 +1124,13 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        # Check for duplicate membership before attempting to add
+        if group.fare_shares.filter(passenger=request.user).exists():
+            return Response(
+                {'error': 'You are already a member of this pakyawan group.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         if not group.add_passenger(request.user):
             return Response(
                 {'error': 'Group is full.'},
@@ -1143,6 +1150,28 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         )
 
         serializer = self.get_serializer(group)
+
+        # Notify group members via WebSocket that a new passenger joined
+        try:
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    f'ride_{ride.id}',
+                    {
+                        'type': 'pakyawan.passenger_joined',
+                        'ride_id': str(ride.id),
+                        'group_id': str(group.id),
+                        'passenger_id': str(request.user.id),
+                        'passenger_name': request.user.full_name or request.user.phone,
+                        'matched_seats': group.matched_seats,
+                        'share_amount': str(share_amount),
+                        'timestamp': timezone.now().isoformat(),
+                    }
+                )
+        except Exception:
+            # Don't fail the join if WebSocket notification fails
+            pass
+
         return Response({
             'message': 'Joined pakyawan group.',
             'group': serializer.data,

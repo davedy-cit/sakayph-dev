@@ -57,16 +57,17 @@ export const PakyawanPage: React.FC = () => {
   const handleJoinGroup = async (groupId: string) => {
     try {
       const result = await pakyawanApi.joinGroup({ group_id: groupId });
+      // Update the joined group's matched_seats from the API response
       setGroups((prev) =>
         prev.map((g) =>
           g.id === groupId
-            ? { ...g, matched_seats: g.matched_seats + 1 }
+            ? { ...g, matched_seats: result.group?.matched_seats ?? g.matched_seats + 1 }
             : g
         )
       );
       showToast({ type: 'success', title: `Joined group! Your fare share: ₱${result.share_amount}` });
-      // Refresh groups and fare shares
-      await fetchGroups();
+      // Redirect to the group detail page so the passenger can track the ride
+      navigate(`/passenger/pakyawan/groups/${groupId}`);
     } catch (error: any) {
       showToast({ type: 'error', title: error.response?.data?.error?.message || 'Failed to join group.' });
     }

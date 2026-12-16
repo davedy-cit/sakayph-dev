@@ -419,7 +419,10 @@ class PakyawanGroup(TimeStampedUUIDModel, SoftDeleteModel):
         return f"Pakyawan Group {self.id} - {self.direction}"
 
     def add_passenger(self, passenger) -> bool:
-        """Add passenger to group if space available."""
+        """Add passenger to group if space available and not already a member."""
+        # Reject duplicate joins: passenger already has a fare share in this group
+        if self.fare_shares.filter(passenger=passenger).exists():
+            return False
         if self.matched_seats < self.max_seats:
             self.matched_seats += 1
             self.save(update_fields=['matched_seats'])

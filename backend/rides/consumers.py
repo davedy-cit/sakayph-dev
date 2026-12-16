@@ -173,6 +173,19 @@ class RideTrackingConsumer(AsyncWebsocketConsumer):
             'timestamp': event.get('timestamp'),
         }))
 
+    async def pakyawan_passenger_joined(self, event):
+        """Send pakyawan passenger joined event to WebSocket client."""
+        await self.send(text_data=json.dumps({
+            'type': 'pakyawan.passenger_joined',
+            'ride_id': event['ride_id'],
+            'group_id': event['group_id'],
+            'passenger_id': event['passenger_id'],
+            'passenger_name': event['passenger_name'],
+            'matched_seats': event['matched_seats'],
+            'share_amount': event['share_amount'],
+            'timestamp': event['timestamp'],
+        }))
+
     # Database helpers
 
     @database_sync_to_async
