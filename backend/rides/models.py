@@ -389,6 +389,15 @@ class PakyawanGroup(TimeStampedUUIDModel, SoftDeleteModel):
         related_name='pakyawan_group',
         verbose_name=_('ride')
     )
+    owner = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='owned_pakyawan_groups',
+        verbose_name=_('group owner'),
+        help_text=_('Passenger who owns/manages this group. Defaults to the ride passenger; can be transferred.'),
+    )
     direction = models.CharField(_('direction'), max_length=500)
     max_seats = models.PositiveSmallIntegerField(_('max seats'))
     matched_seats = models.PositiveSmallIntegerField(_('matched seats'), default=0)

@@ -34,6 +34,9 @@ urlpatterns = [
     path('pakyawan/groups/<uuid:pk>/match-driver/', PakyawanGroupViewSet.as_view({'post': 'match_driver'}), name='passenger-pakyawan-match-driver'),
     path('pakyawan/groups/<uuid:pk>/start/', PakyawanGroupViewSet.as_view({'post': 'start'}), name='passenger-pakyawan-start'),
     path('pakyawan/groups/<uuid:pk>/complete/', PakyawanGroupViewSet.as_view({'post': 'complete'}), name='passenger-pakyawan-complete'),
+    path('pakyawan/groups/<uuid:pk>/leave/', PakyawanGroupViewSet.as_view({'post': 'leave_group'}), name='passenger-pakyawan-leave'),
+    path('pakyawan/groups/<uuid:pk>/cancel/', PakyawanGroupViewSet.as_view({'post': 'cancel_group'}), name='passenger-pakyawan-cancel'),
+    path('pakyawan/groups/<uuid:pk>/transfer-ownership/', PakyawanGroupViewSet.as_view({'post': 'transfer_ownership'}), name='passenger-pakyawan-transfer-ownership'),
 
     # History
     path('history/', PassengerHistoryViewSet.as_view({'get': 'list'}), name='passenger-history'),

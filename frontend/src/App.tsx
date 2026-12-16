@@ -9,6 +9,7 @@ import { RegisterPage } from './pages/auth/RegisterPage';
 import { RideBookingPage } from './pages/passenger/RideBookingPage';
 import { PassengerRideTrackingPage } from './pages/passenger/PassengerRideTrackingPage';
 import { PakyawanPage } from './pages/passenger/PakyawanPage';
+import { PakyawanGroupDetailPage } from './pages/passenger/PakyawanGroupDetailPage';
 import { PassengerWalletPage } from './pages/passenger/PassengerWalletPage';
 import { PaymentPage } from './pages/passenger/PaymentPage';
 import { ReceiptPage } from './pages/passenger/ReceiptPage';
@@ -73,6 +74,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/passenger/history" element={<RideHistoryPage />} />
           <Route path="/passenger/rides/:rideId" element={<PassengerRideTrackingPage />} />
           <Route path="/passenger/pakyawan" element={<PakyawanPage />} />
+          <Route path="/passenger/pakyawan/groups/:groupId" element={<PakyawanGroupDetailPage />} />
           <Route path="/passenger/wallet" element={<PassengerWalletPage />} />
           <Route path="/passenger/payment/:rideId" element={<PaymentPage />} />
           <Route path="/passenger/receipts" element={<ReceiptPage />} />

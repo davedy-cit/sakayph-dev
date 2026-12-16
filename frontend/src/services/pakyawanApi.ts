@@ -8,6 +8,10 @@ import type {
   FareShare,
   CreatePakyawanGroupRequest,
   JoinPakyawanGroupRequest,
+  LeaveGroupResponse,
+  CancelGroupResponse,
+  TransferOwnershipRequest,
+  TransferOwnershipResponse,
 } from '../types';
 import api from './api';
 
@@ -83,6 +87,34 @@ export const pakyawanApi = {
   }> => {
     const response = await api.post(
       `/passenger/pakyawan/groups/${groupId}/complete/`
+    );
+    return response.data;
+  },
+
+  // Leave a pakyawan group (member)
+  leaveGroup: async (groupId: string): Promise<LeaveGroupResponse> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/leave/`
+    );
+    return response.data;
+  },
+
+  // Cancel a pakyawan group (owner only)
+  cancelGroup: async (groupId: string): Promise<CancelGroupResponse> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/cancel/`
+    );
+    return response.data;
+  },
+
+  // Transfer group ownership to another member (owner only)
+  transferOwnership: async (
+    groupId: string,
+    data: TransferOwnershipRequest
+  ): Promise<TransferOwnershipResponse> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/transfer-ownership/`,
+      data
     );
     return response.data;
   },

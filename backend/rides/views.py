@@ -1177,6 +1177,7 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
 
             group = PakyawanGroup.objects.create(
                 ride=ride,
+                owner=ride.passenger,
                 direction=direction,
                 max_seats=max_seats,
                 matched_seats=1,
@@ -1275,5 +1276,136 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(group)
         return Response({
             'message': 'Pakyawan group ride completed.',
+            'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def leave_group(self, request, pk=None):
+        """Member leaves a pakyawan group.
+        Owner leaving with others remaining transfers ownership;
+        owner leaving alone cancels the group.
+        """
+        group = get_object_or_404(PakyawanGroup, id=pk)
+
+        if group.group_status != PakyawanGroup.GroupStatus.FORMING:
+            return Response(
+                {'error': 'Cannot leave a group that is not forming.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Verify user is a member of the group
+        fare_share = FareShare.objects.filter(group=group, passenger=request.user).first()
+        if not fare_share:
+            return Response(
+                {'error': 'You are not a member of this group.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        is_owner = group.owner_id == request.user.id
+
+        # Remove the member's fare share (soft delete via SoftDeleteModel)
+        fare_share.delete()
+
+        # Decrement matched seats
+        if group.matched_seats > 0:
+            group.matched_seats -= 1
+            group.save(update_fields=['matched_seats'])
+
+        if is_owner:
+            if group.matched_seats > 0:
+                # Transfer ownership to earliest-joined remaining member
+                remaining = FareShare.objects.filter(group=group).order_by('created_at').first()
+                if remaining:
+                    group.owner = remaining.passenger
+                    group.save(update_fields=['owner'])
+                    serializer = self.get_serializer(group)
+                    return Response({
+                        'message': 'You left the group. Ownership transferred to another member.',
+                        'group': serializer.data,
+                    }, status=status.HTTP_200_OK)
+            # No members remain — cancel the group and underlying ride
+            group.group_status = PakyawanGroup.GroupStatus.CANCELLED
+            group.save(update_fields=['group_status'])
+            ride = group.ride
+            ride.status = Ride.RideStatus.CANCELLED
+            ride.save(update_fields=['status'])
+            serializer = self.get_serializer(group)
+            return Response({
+                'message': 'You left the group. Group cancelled as no members remain.',
+                'group': serializer.data,
+            }, status=status.HTTP_200_OK)
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'You left the pakyawan group.',
+            'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def cancel_group(self, request, pk=None):
+        """Owner cancels the pakyawan group and underlying ride."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+
+        if group.owner_id != request.user.id:
+            return Response(
+                {'error': 'Only the group owner can cancel the group.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        if group.group_status != PakyawanGroup.GroupStatus.FORMING:
+            return Response(
+                {'error': 'Cannot cancel a group that is not forming.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Cancel underlying ride
+        ride = group.ride
+        ride.status = Ride.RideStatus.CANCELLED
+        ride.save(update_fields=['status'])
+
+        # Soft-delete unpaid fare shares
+        FareShare.objects.filter(group=group, is_paid=False).delete()
+
+        group.group_status = PakyawanGroup.GroupStatus.CANCELLED
+        group.save(update_fields=['group_status'])
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Pakyawan group cancelled.',
+            'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def transfer_ownership(self, request, pk=None):
+        """Transfer group ownership to another member."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+
+        if group.owner_id != request.user.id:
+            return Response(
+                {'error': 'Only the group owner can transfer ownership.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        new_owner_id = request.data.get('new_owner_id')
+        if not new_owner_id:
+            return Response(
+                {'error': 'new_owner_id is required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Verify target is a member of the group
+        membership = FareShare.objects.filter(group=group, passenger_id=new_owner_id).first()
+        if not membership:
+            return Response(
+                {'error': 'Target passenger is not a member of this group.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        group.owner_id = new_owner_id
+        group.save(update_fields=['owner'])
+
+        serializer = self.get_serializer(group)
+        return Response({
+            'message': 'Ownership transferred.',
             'group': serializer.data,
         }, status=status.HTTP_200_OK)

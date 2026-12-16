@@ -209,8 +209,9 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
         // Auto-create Pakyawan group with derived direction and max seats
         const direction = `${pickupAddress} → ${dropoffAddress}`.substring(0, 499);
         const maxSeats = selectedMode?.seat_capacity || 4;
+        let group;
         try {
-          await pakyawanApi.createGroup({
+          group = await pakyawanApi.createGroup({
             ride_id: newRide.id,
             direction,
             max_seats: maxSeats,
@@ -227,7 +228,7 @@ export const RideBookingPage: React.FC<RideBookingPageProps> = () => {
             message: groupError.response?.data?.error || 'You can create a Pakyawan group from the Pakyawan page.',
           });
         }
-        navigate(`/passenger/pakyawan?ride_id=${newRide.id}`);
+        navigate(group ? `/passenger/pakyawan/groups/${group.id}` : `/passenger/pakyawan`);
       } else {
         navigate(`/passenger/rides/${newRide.id}`);
       }

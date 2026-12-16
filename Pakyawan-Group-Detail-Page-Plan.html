@@ -1,0 +1,500 @@
+<title>Pakyawan Group Detail Page — Implementation Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Scoped implementation plan for a dedicated Pakyawan group detail page at /passenger/pakyawan/groups/:groupId, replacing the post-booking redirect to the general groups listing. Covers new frontend components, backend endpoints (leave_group, cancel_group, transfer_ownership), ownership transfer model, real-time join monitoring, route changes, implications on driver matching/ride tracking/fare sharing, and E2E test scope. For the Sakay.ph ride-hailing project.">
+
+<style>
+/* Layout: single-column reading page with section cards */
+body {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2rem max(16px, env(safe-area-inset-top, 0px)) 3rem;
+  min-width: 0;
+}
+
+/* --- Tokens: light --- */
+:root {
+  --bg: #ffffff;
+  --fg: #0f172a;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --accent: #0ea5e9;
+  --accent-hover: #0284c7;
+  --panel: #f8fafc;
+  --panel-border: #e2e8f0;
+  --success: #059669;
+  --success-bg: #ecfdf5;
+  --warning: #d97706;
+  --warning-bg: #fffbeb;
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
+  --info: #0369a1;
+  --info-bg: #eff6ff;
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-data: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1021;
+    --fg: #f1f5f9;
+    --muted: #94a3b8;
+    --line: #1e293b;
+    --accent: #38bdf8;
+    --accent-hover: #7dd3fc;
+    --panel: #0f172a;
+    --panel-border: #334155;
+    --success: #34d399;
+    --success-bg: #064e3b;
+    --warning: #fbbf24;
+    --warning-bg: #451a03;
+    --danger: #f87171;
+    --danger-bg: #450a0a;
+    --info: #67e8f9;
+    --info-bg: #0c4a6e;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b1021;
+  --fg: #f1f5f9;
+  --muted: #94a3b8;
+  --line: #1e293b;
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --panel: #0f172a;
+  --panel-border: #334155;
+  --success: #34d399;
+  --success-bg: #064e3b;
+  --warning: #fbbf24;
+  --warning-bg: #451a03;
+  --danger: #f87171;
+  --danger-bg: #450a0a;
+  --info: #67e8f9;
+  --info-bg: #0c4a6e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  margin: 0;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  line-height: 1.25;
+  color: var(--fg);
+  margin-top: 1.5rem;
+}
+
+h1 { font-size: 2rem; margin-top: 0; text-wrap: balance; }
+h2 { font-size: 1.5rem; border-bottom: 2px solid var(--line); padding-bottom: 0.4rem; }
+h3 { font-size: 1.15rem; color: var(--accent); }
+h4 { font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+p { margin: 0.6rem 0; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.header {
+  margin-bottom: 2rem;
+}
+.header .kicker {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  margin-bottom: 0.5rem;
+}
+.header h1 { font-size: 2.25rem; margin: 0.25rem 0 0.5rem 0; }
+.header .subtitle {
+  color: var(--muted);
+  font-size: 1rem;
+  max-width: 62ch;
+}
+
+/* Section cards */
+.section {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  padding: 1.25rem 1.5rem;
+  margin: 1.5rem 0;
+  min-width: 0;
+}
+.section h3 { margin-top: 0; }
+
+/* Lists */
+ul { margin: 0.5rem 0 1rem 1.25rem; padding: 0; }
+li { margin: 0.35rem 0; }
+li code { font-family: var(--font-data); }
+
+/* Code / file paths */
+.filepath {
+  font-family: var(--font-data);
+  font-size: 0.875rem;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 0.15rem 0.4rem;
+  display: inline-block;
+  margin: 0.15rem 0.15rem 0.15rem 0;
+  color: var(--fg);
+}
+
+/* Table */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  margin: 0.75rem 0;
+  min-width: 0;
+}
+th, td {
+  border: 1px solid var(--panel-border);
+  padding: 0.5rem 0.7rem;
+  text-align: left;
+  vertical-align: top;
+}
+th { background: var(--panel-border); color: var(--fg); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+tr:nth-child(even) td { background: #f1f5f9; }
+
+/* Badges */
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  margin: 0.1rem;
+}
+.badge-new { background: var(--success-bg); color: var(--success); border: 1px solid var(--success); }
+.badge-mod { background: var(--info-bg); color: var(--info); border: 1px solid var(--info); }
+.badge-backend { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning); }
+.badge-fe { background: var(--accent); color: #ffffff; border: 1px solid var(--accent-hover); }
+
+/* Callout */
+.callout {
+  border-left: 4px solid var(--accent);
+  background: var(--panel);
+  padding: 1rem 1.25rem;
+  margin: 1rem 0;
+  border-radius: 0 8px 8px 0;
+  min-width: 0;
+}
+.callout.danger { border-left-color: var(--danger); }
+.callout.warning { border-left-color: var(--warning); }
+
+/* Horizontal rule */
+.hr { border: none; border-top: 1px solid var(--line); margin: 1.5rem 0; }
+
+/* Two-col implications grid */
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.implication {
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 1rem;
+  background: var(--panel);
+  min-width: 0;
+}
+.implication h4 { margin-top: 0; color: var(--accent); font-size: 0.95rem; }
+.implication p { font-size: 0.9rem; margin: 0.4rem 0 0 0; }
+
+/* Phase chips */
+.phase-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--panel-border);
+  color: var(--fg);
+  padding: 0.2rem 0.7rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+.phase-chip .num {
+  background: var(--accent);
+  color: #fff;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Footer */
+.footer {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  h1 { font-size: 1.6rem; }
+  .header h1 { font-size: 1.75rem; }
+  .section { padding: 1rem; }
+  table { font-size: 0.8rem; }
+  th, td { padding: 0.4rem 0.5rem; }
+}
+</style>
+
+<div class="header">
+  <div class="kicker">Sakay.ph &middot; Feature #5 &middot; Pakyawan Share-Ride</div>
+  <h1>Pakyawan Group Detail Page</h1>
+  <div class="subtitle">Scoped implementation plan for a dedicated group detail page at /passenger/pakyawan/groups/:groupId, replacing the post-booking redirect to the general groups listing.</div>
+</div>
+
+<h2>1. Overview</h2>
+<p>
+  After a passenger books a shared (Pakyawan) jeepney ride, the app currently auto-creates a PakyawanGroup and redirects to
+  <span class="filepath">/passenger/pakyawan</span> &mdash; the general groups listing. The user wants a dedicated detail page
+  at <span class="filepath">/passenger/pakyawan/groups/:groupId</span> instead. That page shows all shared-ride details
+  (pickup, dropoff, fare, mode, direction, seats), lets the creator cancel the ride or leave the group, transfers ownership
+  to another passenger when the creator leaves with others still joined, and actively monitors for new passengers joining in real time.
+</p>
+
+<h2>2. Phase Scope</h2>
+<div class="section">
+  <div class="phase-chip"><span class="num">1</span> Backend: add owner field, leave/cancel/transfer endpoints, URL routes</div>
+  <div class="phase-chip"><span class="num">2</span> Frontend: types, API methods, new components, route registration</div>
+  <div class="phase-chip"><span class="num">3</span> Real-time monitoring: WebSocket join/leave/cancel events on the group</div>
+  <div class="phase-chip"><span class="num">4</span> Redirect wiring: RideBookingPage and PakyawanPage navigate to detail page</div>
+  <div class="phase-chip"><span class="num">5</span> Tests: backend unit tests, frontend component tests, E2E test updates</div>
+</div>
+
+<h2>3. New Files</h2>
+<div class="section">
+  <table>
+    <thead>
+      <tr><th style="width:34%">File</th><th>Purpose</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="filepath">frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx</span><span class="badge new">new</span></td>
+        <td>Main detail page. Fetches group + fare shares, renders ride details, member list, action buttons (cancel / leave / transfer ownership), and real-time join monitor.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">frontend/src/components/pakyawan/PakyawanGroupMembers.tsx</span><span class="badge new">new</span></td>
+        <td>Member list component showing each passenger, their fare share, payment status, and owner badge.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">frontend/src/components/pakyawan/PakyawanGroupActions.tsx</span><span class="badge new">new</span></td>
+        <td>Action buttons: cancel group (owner only), leave group, transfer ownership (owner only, shown when leaving with other members present).</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>4. Modified Frontend Files</h2>
+<div class="section">
+  <table>
+    <thead>
+      <tr><th style="width:34%">File</th><th>Change</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="filepath">frontend/src/App.tsx</span><span class="badge mod">modify</span></td>
+        <td>Add route: <span class="filepath">/passenger/pakyawan/groups/:groupId</span> rendering PakyawanGroupDetailPage, inside the protected passenger route group.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">frontend/src/pages/passenger/PakyawanPage.tsx</span><span class="badge mod">modify</span></td>
+        <td>Change group card onSelect (and card click) to navigate to the detail page URL instead of selecting for the fare-sharing sidebar. Remove the now-redundant fare-sharing breakdown panel or keep it as a secondary view for non-selected groups.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">frontend/src/pages/passenger/RideBookingPage.tsx</span><span class="badge mod">modify</span></td>
+        <td>After <span class="filepath">createGroup()</span> returns the group object, extract <span class="filepath">group.id</span> and navigate to <span class="filepath">/passenger/pakyawan/groups/${group.id}</span> instead of <span class="filepath">/passenger/pakyawan?ride_id=...</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">frontend/src/services/pakyawanApi.ts</span><span class="badge mod">modify</span></td>
+        <td>Add <span class="filepath">leaveGroup(groupId)</span>, <span class="filepath">cancelGroup(groupId)</span>, <span class="filepath">transferOwnership(groupId, newOwnerId)</span> API methods.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">frontend/src/types/index.ts</span><span class="badge mod">modify</span></td>
+        <td>Add <span class="filepath">LeaveGroupResponse</span>, <span class="filepath">CancelGroupResponse</span>, <span class="filepath">TransferOwnershipRequest</span>, <span class="filepath">TransferOwnershipResponse</span> types. Add optional <span class="filepath">owner</span> field to <span class="filepath">PakyawanGroup</span> interface.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">frontend/src/components/pakyawan/PakyawanGroupCard.tsx</span><span class="badge mod">modify</span></td>
+        <td>Card click now navigates to the group detail page (via onSelect or a new onNavigate prop). Keep the Join button for non-owners; keep &ldquo;Your Group&rdquo; badge for owners.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>5. Backend Changes</h2>
+<div class="section">
+  <table>
+    <thead>
+      <tr><th style="width:34%">File</th><th>Change</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="filepath">backend/rides/models.py</span><span class="badge backend">backend</span></td>
+        <td>Add <span class="filepath">owner = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name=&rsquo;owned_pakyawan_groups&rsquo;)</span> to PakyawanGroup. Default to <span class="filepath">ride.passenger</span> on creation. Required so ownership can be transferred independently of the ride&rsquo;s passenger.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">backend/rides/views.py</span><span class="badge backend">backend</span></td>
+        <td>Add three <span class="filepath">@action(detail=True, methods=[&rsquo;post&rsquo;])</span> handlers:<ul>
+          <li><span class="filepath">leave_group</span> &mdash; remove caller&rsquo;s FareShare, decrement matched_seats; if caller is owner and others remain, auto-transfer ownership to the earliest-joined remaining member; if caller is owner and no one remains, cancel the group.</li>
+          <li><span class="filepath">cancel_group</span> (owner only) &mdash; set group_status to CANCELLED, cancel the underlying ride, mark unpaid FareShares as void.</li>
+          <li><span class="filepath">transfer_ownership</span> (owner only) &mdash; set owner to the specified member (must be an existing FareShare passenger).</li>
+        </ul></td>
+      </tr>
+      <tr>
+        <td><span class="filepath">backend/rides/urls/passenger.py</span><span class="badge backend">backend</span></td>
+        <td>Add routes: <span class="filepath">pakyawan/groups/<uuid:pk>/leave/</span>, <span class="filepath">pakyawan/groups/<uuid:pk>/cancel/</span>, <span class="filepath">pakyawan/groups/<uuid:pk>/transfer-ownership/</span>.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">backend/rides/serializers.py</span><span class="badge backend">backend</span></td>
+        <td>Add optional <span class="filepath">owner</span> SerializerMethodField / read-only owner info to PakyawanGroupSerializer. Add transfer request serializer validating the target is a group member.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">backend/rides/migrations/</span><span class="badge backend">backend</span></td>
+        <td>New migration for the owner FK on PakyawanGroup. Backfill existing rows: <span class="filepath">owner = ride.passenger</span>.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>6. Ownership Transfer Model (Key Design Decision)</h2>
+<div class="section">
+  <p>Today <span class="filepath">is_owner</span> is computed as <span class="filepath">obj.ride.passenger_id == request.user.id</span>, which ties ownership forever to the ride&rsquo;s original passenger. Because PakyawanGroup is OneToOne to Ride, the group cannot simply &ldquo;re-point&rdquo; to a different ride. Two options:</p>
+  <ul>
+    <li><strong>Option A (chosen):</strong> Add an explicit <span class="filepath">owner</span> FK to PakyawanGroup, defaulting to <span class="filepath">ride.passenger</span> at creation. Transfer writes <span class="filepath">group.owner = new_owner</span>. The serializer&rsquo;s <span class="filepath">is_owner</span> then compares <span class="filepath">obj.owner_id == request.user.id</span>.</li>
+    <li>Option B: Keep ownership tied to ride.passenger and cancel the group when the creator leaves. Simpler but destroys the group for remaining members &mdash; not acceptable per requirements.</li>
+  </ul>
+  <div class="callout">
+    <strong>Data-integrity note:</strong> FareShare rows are per-passenger. When a member leaves, their FareShare should be soft-deleted or marked void (not hard-deleted) to preserve payment history. When ownership transfers, the new owner&rsquo;s FareShare remains; the old owner&rsquo;s is handled by leave_group.
+  </div>
+</div>
+
+<h2>7. Real-Time Monitoring for New Passengers</h2>
+<div class="section">
+  <p>The detail page must actively monitor for new passengers joining. Two approaches:</p>
+  <ul>
+    <li><strong>Option A (chosen):</strong> Extend the existing <span class="filepath">RideTrackingConsumer</span> at <span class="filepath">/ws/ride/{ride_id}/</span>. Since PakyawanGroup is OneToOne to Ride, the ride WebSocket already carries the group&rsquo;s ride. Add message types <span class="filepath">pakyawan.passenger_joined</span>, <span class="filepath">pakyawan.passenger_left</span>, <span class="filepath">pakyawan.group_cancelled</span>. The detail page joins the ride room and re-fetches group/fare-shares on those events.</li>
+    <li>Option B: New <span class="filepath">PakyawanConsumer</span> at <span class="filepath">/ws/pakyawan/{group_id}/</span>. Cleaner separation but requires a second WebSocket connection and channel-layer group.</li>
+  </ul>
+  <p>Fallback: 30-second polling of <span class="filepath">GET /passenger/pakyawan/groups/:id/</span> when WebSocket is unavailable, so the join monitor never stalls completely.</p>
+</div>
+
+<h2>8. Implications on Related Features</h2>
+<div class="grid2">
+  <div class="implication">
+    <h4>Driver matching (match_driver)</h4>
+    <p>match_driver assigns the driver to the group&rsquo;s primary ride (group.ride, the creator&rsquo;s ride) and flips status to MATCHED. Ownership transfer does not change which ride the driver matches to &mdash; the driver still matches to group.ride. The detail page should show &ldquo;Driver matched&rdquo; state and link to ride tracking once matched.</p>
+  </div>
+  <div class="implication">
+    <h4>Ride tracking page</h4>
+    <p>Existing <span class="filepath">/passenger/rides/:rideId</span> tracks a single ride. The group detail page is group-scoped (OneToOne to one ride). Add a &ldquo;Track ride&rdquo; button linking to <span class="filepath">/passenger/rides/{group.ride.id}</span> so members can watch the vehicle live.</p>
+  </div>
+  <div class="implication">
+    <h4>Fare sharing &amp; payments</h4>
+    <p>FareShare rows already exist per passenger. Leave/cancel must decide what happens to unpaid shares (mark void/refund). If Feature #3 (Payments) credits driver per group, cancelled groups need the driver&rsquo;s payout adjusted. Paid shares on cancel require refund logic &mdash; flagged as out of scope for Phase 1, documented as follow-up.</p>
+  </div>
+  <div class="implication">
+    <h4>PakyawanPage (general listing)</h4>
+    <p>After this phase, the listing is &ldquo;join other people&rsquo;s groups&rdquo; only. Owners&rsquo; own groups still appear (per the own-group exclusion removal) but clicking them now opens the detail page where the owner sees cancel/leave controls instead of a Join button.</p>
+  </div>
+  <div class="implication">
+    <h4>RideBookingPage redirect</h4>
+    <p>CreateGroup response already wraps the group in <span class="filepath">data.group</span>. The redirect changes from <span class="filepath">?ride_id=</span> query to the group detail URL. If group creation fails, fall back to the existing behavior (ride tracking page or general Pakyawan page).</p>
+  </div>
+  <div class="implication">
+    <h4>Driver dashboard (PakyawanDashboardPage)</h4>
+    <p>Driver-facing pakyawan page lists groups available for matching. Unchanged by this feature; group status transitions (forming &rarr; matched &rarr; ongoing) still flow through match_driver/start/complete.</p>
+  </div>
+</div>
+
+<h2>9. API Contract Summary (New Endpoints)</h2>
+<div class="section">
+  <table>
+    <thead><tr><th style="width:22%">Endpoint</th><th style="width:14%">Method</th><th>Behavior / Auth</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="filepath">/passenger/pakyawan/groups/:id/leave/</span></td>
+        <td>POST</td>
+        <td>Authenticated member. Removes FareShare, decrements matched_seats. Auto-transfers ownership if caller is owner &amp; others remain; cancels group if caller is owner &amp; alone.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">/passenger/pakyawan/groups/:id/cancel/</span></td>
+        <td>POST</td>
+        <td>Owner only. Sets group_status = CANCELLED, cancels underlying ride, voids unpaid FareShares.</td>
+      </tr>
+      <tr>
+        <td><span class="filepath">/passenger/pakyawan/groups/:id/transfer-ownership/</span></td>
+        <td>POST</td>
+        <td>Owner only. Body: { new_owner_id: uuid }. Target must be an existing FareShare passenger in the group.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>10. Testing Strategy</h2>
+<div class="section">
+  <h3>Backend unit tests (rides/tests/)</h3>
+  <ul>
+    <li>leave_group: member leaves, matched_seats decrements, FareShare removed.</li>
+    <li>leave_group: owner leaves with others &rarr; ownership transfers to earliest-joined member.</li>
+    <li>leave_group: owner leaves alone &rarr; group cancelled.</li>
+    <li>cancel_group: owner cancels &rarr; status CANCELLED, ride cancelled.</li>
+    <li>cancel_group: non-owner attempt &rarr; 403/400.</li>
+    <li>transfer_ownership: valid member &rarr; owner updated; invalid target &rarr; 400.</li>
+    <li>retrieve: returns owner and is_owner correctly for both owner and non-owner requesters.</li>
+  </ul>
+  <h3>Frontend component tests</h3>
+  <ul>
+    <li>PakyawanGroupDetailPage renders ride details, member list, action buttons.</li>
+    <li>Owner sees Cancel + Leave; non-owner sees Leave only.</li>
+    <li>Leave with others present shows transfer-ownership confirmation.</li>
+    <li>WebSocket passenger_joined event re-renders member list and increments matched_seats.</li>
+  </ul>
+  <h3>E2E test scope (Playwright)</h3>
+  <ul>
+    <li>Book a shared jeepney ride &rarr; assert redirected to <span class="filepath">/passenger/pakyawan/groups/:groupId</span> (not the general listing).</li>
+    <li>On the detail page, assert ride details (pickup/dropoff/fare/direction/seats) display correctly.</li>
+    <li>Owner clicks Leave with others joined &rarr; ownership transfers; remaining member sees themselves as owner.</li>
+    <li>Owner clicks Cancel &rarr; group status becomes cancelled; ride tracking no longer available.</li>
+    <li>Second passenger joins via the general listing &rarr; detail page (opened by owner) updates in real time (WebSocket) showing the new member.</li>
+  </ul>
+</div>
+
+<h2>11. File Creation / Migration Notes</h2>
+<div class="section">
+  <ul>
+    <li>New Django migration required for <span class="filepath">PakyawanGroup.owner</span> FK (run <span class="filepath">makemigrations</span> + <span class="filepath">migrate</span>).</li>
+    <li>Existing PakyawanGroups should be backfilled: <span class="filepath">owner = ride.passenger</span> for all rows where owner is null.</li>
+    <li>Daphne must be restarted after backend code changes (ASGI server, port 8000).</li>
+    <li>Frontend dev server on port 5173; no build step changes needed beyond new files.</li>
+  </ul>
+</div>
+
+<h2>12. Out of Scope (Deferred)</h2>
+<div class="section">
+  <ul>
+    <li>Refund/payout adjustment for paid FareShares on cancel (depends on Feature #3 Payments being complete).</li>
+    <li>Driver-initiated group actions from the driver dashboard.</li>
+    <li>Group chat or in-group messaging.</li>
+    <li>Push notifications (in-app toast only via WebSocket events).</li>
+  </ul>
+</div>
+
+<div class="footer">
+  Prepared for the Sakay.ph ride-hailing project. Backend: Django + DRF + Daphne ASGI on port 8000. Frontend: React + TypeScript + Vite on port 5173. WebSocket channel layer: Redis on port 6379.
+</div>

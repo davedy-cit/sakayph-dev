@@ -297,12 +297,14 @@ class PakyawanGroupSerializer(serializers.ModelSerializer):
 
     group_status_display = serializers.CharField(source='get_group_status_display', read_only=True)
     is_owner = serializers.SerializerMethodField(read_only=True)
+    owner = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = PakyawanGroup
         fields = [
             'id',
             'ride',
+            'owner',
             'direction',
             'max_seats',
             'matched_seats',
@@ -313,14 +315,24 @@ class PakyawanGroupSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'matched_seats', 'is_seeded', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'owner', 'matched_seats', 'is_seeded', 'created_at', 'updated_at']
 
     def get_is_owner(self, obj) -> bool:
-        """Check if the requesting user owns the ride that created this group."""
+        """Check if the requesting user is the group owner."""
         request = self.context.get('request')
         if request and hasattr(request, 'user'):
-            return obj.ride.passenger_id == request.user.id
+            return obj.owner_id == request.user.id
         return False
+
+    def get_owner(self, obj) -> dict | None:
+        """Return basic info about the group owner."""
+        if not obj.owner_id:
+            return None
+        return {
+            'id': str(obj.owner_id),
+            'full_name': getattr(obj.owner, 'full_name', ''),
+            'phone': str(getattr(obj.owner, 'phone', '')),
+        }
 
 
 # ==================== Fare Share Serializer ====================

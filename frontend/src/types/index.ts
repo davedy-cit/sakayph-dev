@@ -717,6 +717,11 @@ export type PakyawanGroupStatus = 'forming' | 'matched' | 'ongoing' | 'completed
 export interface PakyawanGroup {
   id: string;
   ride: string;
+  owner?: {
+    id: string;
+    full_name: string;
+    phone: string;
+  } | null;
   direction: string;
   max_seats: number;
   matched_seats: number;
@@ -747,6 +752,25 @@ export interface CreatePakyawanGroupRequest {
 export interface JoinPakyawanGroupRequest {
   group_id: string;
   ride_id: string;
+}
+
+export interface LeaveGroupResponse {
+  message: string;
+  group: PakyawanGroup;
+}
+
+export interface CancelGroupResponse {
+  message: string;
+  group: PakyawanGroup;
+}
+
+export interface TransferOwnershipRequest {
+  new_owner_id: string;
+}
+
+export interface TransferOwnershipResponse {
+  message: string;
+  group: PakyawanGroup;
 }
 
 // ==================== UI STATE ====================
