@@ -10,7 +10,7 @@ Following SOLID principles:
 from rest_framework import serializers
 from decimal import Decimal
 
-from .models import RideMode, Location, Ride, RideLeg, PakyawanGroup, FareShare
+from .models import RideMode, Location, Ride, RideLeg, PakyawanGroup, FareShare, StartVote, Vote
 from accounts.models import User
 
 
@@ -353,6 +353,7 @@ class FareShareSerializer(serializers.ModelSerializer):
             'passenger_count',
             'share_amount',
             'is_paid',
+            'accepted',
             'paid_at',
             'created_at',
             'updated_at',
@@ -391,3 +392,42 @@ class RideRateSerializer(serializers.Serializer):
         default='driver',
         required=False,
     )
+
+
+# ==================== Start Vote Serializers ====================
+
+class StartVoteSerializer(serializers.ModelSerializer):
+    """Serializer for StartVote model."""
+
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+
+    class Meta:
+        model = StartVote
+        fields = [
+            'id',
+            'group',
+            'status',
+            'status_display',
+            'timer_seconds',
+            'extensions_used',
+            'max_extensions',
+            'expires_at',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'status', 'extensions_used', 'created_at', 'updated_at']
+
+
+class VoteSerializer(serializers.ModelSerializer):
+    """Serializer for a single Vote."""
+
+    class Meta:
+        model = Vote
+        fields = [
+            'id',
+            'start_vote',
+            'passenger',
+            'choice',
+            'created_at',
+        ]
+        read_only_fields = ['id', 'passenger', 'created_at']

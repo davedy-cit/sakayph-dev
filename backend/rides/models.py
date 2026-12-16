@@ -464,6 +464,9 @@ class FareShare(TimeStampedUUIDModel, SoftDeleteModel):
     share_amount = models.DecimalField(_('share amount'), max_digits=10, decimal_places=2)
     is_paid = models.BooleanField(_('is paid'), default=False)
     paid_at = models.DateTimeField(_('paid at'), null=True, blank=True)
+    accepted = models.BooleanField(_('accepted start vote'), default=False)
+    # Tracks whether this passenger has accepted the current start vote.
+    # Reset to False when a new StartVote is opened for the group.
 
     class Meta:
         db_table = 'fare_shares'
@@ -476,3 +479,108 @@ class FareShare(TimeStampedUUIDModel, SoftDeleteModel):
 
     def __str__(self):
         return f"Share {self.share_amount} for {self.passenger}"
+
+
+class StartVote(TimeStampedUUIDModel, SoftDeleteModel):
+    """Timer-based start confirmation vote for a Pakyawan group.
+
+    When a driver asks passengers to start the ride, a StartVote is opened.
+    Each group member votes accept/decline. The vote can be extended up to
+    max_extensions times. If all members accept before expiry, the ride starts.
+    If any member declines, the vote ends without starting. The driver may
+    also force-start at any time.
+    """
+
+    class VoteStatus(models.TextChoices):
+        OPEN = 'open', _('Open')
+        EXTENDED = 'extended', _('Extended')
+        COMPLETED = 'completed', _('Completed')
+        FORCE_STARTED = 'force_started', _('Force Started')
+        EXPIRED = 'expired', _('Expired')
+
+    group = models.ForeignKey(
+        PakyawanGroup,
+        on_delete=models.CASCADE,
+        related_name='start_votes',
+        verbose_name=_('pakyawan group'),
+    )
+    status = models.CharField(
+        _('vote status'),
+        max_length=16,
+        choices=VoteStatus.choices,
+        default=VoteStatus.OPEN,
+        db_index=True,
+    )
+    timer_seconds = models.PositiveIntegerField(
+        _('timer seconds'),
+        default=60,
+        help_text=_('Seconds remaining for the vote.'),
+    )
+    extensions_used = models.PositiveSmallIntegerField(
+        _('extensions used'),
+        default=0,
+    )
+    max_extensions = models.PositiveSmallIntegerField(
+        _('max extensions'),
+        default=3,
+    )
+    expires_at = models.DateTimeField(_('expires at'), null=True, blank=True)
+
+    class Meta:
+        db_table = 'start_votes'
+        verbose_name = _('start vote')
+        verbose_name_plural = _('start votes')
+        indexes = [
+            models.Index(fields=['group', 'status']),
+        ]
+
+    def __str__(self):
+        return f"StartVote {self.id} for group {self.group_id} ({self.status})"
+
+    @property
+    def is_open(self) -> bool:
+        return self.status == self.VoteStatus.OPEN
+
+    @property
+    def is_expired(self) -> bool:
+        if self.expires_at and timezone.now() > self.expires_at:
+            return True
+        return False
+
+
+class Vote(TimeStampedUUIDModel, SoftDeleteModel):
+    """A single passenger's accept/decline vote on a StartVote."""
+
+    class Choice(models.TextChoices):
+        ACCEPT = 'accept', _('Accept')
+        DECLINE = 'decline', _('Decline')
+
+    start_vote = models.ForeignKey(
+        StartVote,
+        on_delete=models.CASCADE,
+        related_name='votes',
+        verbose_name=_('start vote'),
+    )
+    passenger = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.CASCADE,
+        related_name='start_votes_cast',
+        verbose_name=_('passenger'),
+    )
+    choice = models.CharField(
+        _('vote choice'),
+        max_length=8,
+        choices=Choice.choices,
+    )
+
+    class Meta:
+        db_table = 'start_votes_votes'
+        verbose_name = _('vote')
+        verbose_name_plural = _('votes')
+        unique_together = ['start_vote', 'passenger']
+        indexes = [
+            models.Index(fields=['start_vote', 'passenger']),
+        ]
+
+    def __str__(self):
+        return f"Vote {self.passenger} -> {self.choice} on {self.start_vote_id}"

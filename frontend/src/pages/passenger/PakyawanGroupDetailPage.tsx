@@ -9,6 +9,7 @@ import { pakyawanApi } from '../../services/pakyawanApi';
 import { rideApi } from '../../services/rideApi';
 import type { PakyawanGroup } from '../../types';
 import type { FareShare } from '../../types';
+import type { StartVote } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { CardHeader } from '../../components/ui/Card';
@@ -17,7 +18,9 @@ import { CardFooter } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
 import { PakyawanGroupMembers } from '../../components/pakyawan/PakyawanGroupMembers';
 import { PakyawanGroupActions } from '../../components/pakyawan/PakyawanGroupActions';
+import { PakyawanStartVoteTimer } from '../../components/pakyawan/PakyawanStartVoteTimer';
 import { useToast } from '../../contexts/ToastContext';
+import { useAuth } from '../../contexts/AuthContext';
 
 export const PakyawanGroupDetailPage: React.FC = () => {
   const navigate = useNavigate();
@@ -33,6 +36,9 @@ export const PakyawanGroupDetailPage: React.FC = () => {
   const [isCancelling, setIsCancelling] = useState(false);
   const [isTransferring, setIsTransferring] = useState(false);
   const [showingTransferOptions, setShowingTransferOptions] = useState(false);
+  const [startVote, setStartVote] = useState<StartVote | null>(null);
+  const [isVoting, setIsVoting] = useState(false);
+  const { user } = useAuth();
 
   const loadGroup = useCallback(async () => {
     try {
@@ -154,6 +160,37 @@ export const PakyawanGroupDetailPage: React.FC = () => {
             navigate('/passenger/pakyawan');
           }
         }
+
+        if (data.type === 'start_vote_opened') {
+          console.log(`[PakyawanGroupDetailPage] Start vote opened: ${data.start_vote_id}`);
+          setStartVote({
+            id: data.start_vote_id,
+            group: groupId!,
+            status: 'open',
+            status_display: 'Open',
+            timer_seconds: data.timer_seconds,
+            extensions_used: 0,
+            max_extensions: 3,
+            expires_at: data.expires_at,
+            created_at: data.timestamp,
+            updated_at: data.timestamp,
+          });
+          showToast({
+            type: 'info',
+            title: 'Start vote opened',
+            message: 'The driver is asking to start the ride. Please vote.',
+          });
+        }
+
+        if (data.type === 'start_vote_updated') {
+          console.log(`[PakyawanGroupDetailPage] Start vote updated: ${data.start_vote_id}`);
+          loadAllRef.current();
+          showToast({
+            type: 'info',
+            title: 'Vote updated',
+            message: `${data.passenger_name || 'A member'} voted to ${data.choice}.`,
+          });
+        }
       } catch (err) {
         // Ignore parse errors
       }
@@ -247,6 +284,54 @@ export const PakyawanGroupDetailPage: React.FC = () => {
       });
     } finally {
       setIsTransferring(false);
+    }
+  };
+
+  const handleAskStart = async () => {
+    if (!group) return;
+    setIsVoting(true);
+    try {
+      const response = await pakyawanApi.askStartGroup(groupId!, {
+        timer_seconds: 60,
+      });
+      setStartVote(response.start_vote);
+      showToast({
+        type: 'info',
+        title: 'Start vote opened',
+        message: 'Asking group members to confirm starting the ride.',
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Failed to start vote',
+        message: err.response?.data?.error || 'Unknown error',
+      });
+    } finally {
+      setIsVoting(false);
+    }
+  };
+
+  const handleVoteStart = async (choice: 'accept' | 'decline') => {
+    if (!group) return;
+    setIsVoting(true);
+    try {
+      const response = await pakyawanApi.voteStartGroup(groupId!, {
+        choice,
+      });
+      setStartVote(response.start_vote);
+      showToast({
+        type: 'success',
+        title: 'Vote recorded',
+        message: `You voted to ${choice === 'accept' ? 'accept' : 'decline'} starting the ride.`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Failed to vote',
+        message: err.response?.data?.error || 'Unknown error',
+      });
+    } finally {
+      setIsVoting(false);
     }
   };
 
@@ -394,6 +479,72 @@ export const PakyawanGroupDetailPage: React.FC = () => {
 
       {/* Members */}
       <PakyawanGroupMembers group={group} fareShares={fareShares} />
+
+      {/* Start Vote */}
+      {group && (
+        <Card>
+          <CardHeader
+            title="Start Vote"
+            subtitle="Timer-based ride start confirmation"
+          />
+          <CardContent>
+            {/* Driver: Ask to Start */}
+            {group.group_status === 'matched' &&
+              ride?.driver?.id === user?.id && !startVote && (
+              <div className="mb-4">
+                <Button
+                  onClick={handleAskStart}
+                  variant="primary"
+                  size="sm"
+                  disabled={isVoting}
+                >
+                  {isVoting ? 'Opening vote...' : 'Ask to Start'}
+                </Button>
+                <p className="text-xs text-gray-500 mt-1">
+                  Request all group members to confirm starting the ride.
+                </p>
+              </div>
+            )}
+
+            {/* Active vote: timer + vote buttons */}
+            {startVote && startVote.status === 'open' && (
+              <div className="space-y-4">
+                <PakyawanStartVoteTimer
+                  startVote={startVote}
+                  onVote={handleVoteStart}
+                  isVoting={isVoting}
+                />
+                <p className="text-xs text-gray-500">
+                  Vote to confirm starting the ride. The driver may also
+                  force-start at any time.
+                </p>
+              </div>
+            )}
+
+            {/* Vote result */}
+            {startVote &&
+              (startVote.status === 'completed' ||
+                startVote.status === 'force_started' ||
+                startVote.status === 'expired') && (
+              <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                <p className="text-sm font-medium text-gray-900 mb-1">
+                  Vote {startVote.status.replace('_', ' ')}
+                </p>
+                {startVote.status === 'force_started' && (
+                  <p className="text-xs text-green-700">
+                    The driver force-started the ride.
+                  </p>
+                )}
+                {startVote.status === 'expired' && (
+                  <p className="text-xs text-amber-700">
+                    The start vote expired. No action was taken.
+                  </p>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Actions */}
       <Card>

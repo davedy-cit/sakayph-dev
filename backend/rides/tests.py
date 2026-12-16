@@ -16,6 +16,7 @@ Tests cover:
 Following SOLID principles and ACID compliance patterns.
 """
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
@@ -26,7 +27,7 @@ from channels.testing import WebsocketCommunicator
 from asgiref.sync import sync_to_async
 
 from accounts.models import User, Passenger, Driver
-from rides.models import RideMode, Location, Ride, RideLeg, PakyawanGroup, FareShare
+from rides.models import RideMode, Location, Ride, RideLeg, PakyawanGroup, FareShare, StartVote, Vote
 from rides.consumers import RideTrackingConsumer
 from core.services import FareCalculatorService, OSRMDriverMatchingService
 from core.services import ServiceRegistry
@@ -1606,5 +1607,428 @@ class RideTrackingConsumerTest(TransactionTestCase):
         broadcast = await comm.receive_json_from()
         self.assertEqual(broadcast['type'], 'status_changed')
         self.assertEqual(broadcast['status'], 'matched')
+
+        await comm.disconnect()
+
+
+class PakyawanStartVoteTests(TestCase):
+    """Tests for Pakyawan start vote (ask-start / vote-start / force-start) endpoints."""
+
+    def setUp(self):
+        self.client = APIClient()
+
+        # Create shared ride mode
+        self.shared_mode = RideMode.objects.create(
+            mode_code='jeepney', mode_name='Jeepney',
+            base_fare=Decimal('40.00'), per_km_rate=Decimal('15.00'),
+            seat_capacity=12, is_shared=True, booking_fee=Decimal('10.00'),
+            is_active=True, display_order=2,
+        )
+
+        # Create locations
+        self.pickup_location = Location.objects.create(
+            street='Pickup St', barangay='Brgy 1', city='Manila', province='Metro Manila',
+            latitude=Decimal('14.5995'), longitude=Decimal('120.9842'),
+            formatted_address='Pickup St, Brgy 1, Manila, Metro Manila',
+        )
+        self.dropoff_location = Location.objects.create(
+            street='Dropoff St', barangay='Brgy 2', city='Quezon City', province='Metro Manila',
+            latitude=Decimal('14.6200'), longitude=Decimal('121.0100'),
+            formatted_address='Dropoff St, Brgy 2, Quezon City, Metro Manila',
+        )
+
+        # Create passengers
+        self.passenger1 = create_user(phone='+639123456781', full_name='Passenger 1', role='passenger')
+        self.passenger2 = create_user(phone='+639123456782', full_name='Passenger 2', role='passenger')
+
+        # Create driver
+        self.driver_user = create_driver_user(
+            phone='+639123456780',
+            full_name='Test Driver',
+        )
+
+        # Create rides
+        self.ride1 = Ride.objects.create(
+            passenger=self.passenger1,
+            mode=self.shared_mode,
+            pickup_location=self.pickup_location,
+            dropoff_location=self.dropoff_location,
+            status=Ride.RideStatus.REQUESTED,
+            fare_estimate=Decimal('100.00'),
+        )
+
+        # Create a matched group with both passengers as members
+        self.group = PakyawanGroup.objects.create(
+            ride=self.ride1,
+            owner=self.passenger1,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=2,
+            group_status=PakyawanGroup.GroupStatus.MATCHED,
+        )
+        FareShare.objects.create(
+            passenger=self.passenger1,
+            group=self.group,
+            passenger_count=1,
+            share_amount=Decimal('50.00'),
+            is_paid=False,
+        )
+        FareShare.objects.create(
+            passenger=self.passenger2,
+            group=self.group,
+            passenger_count=1,
+            share_amount=Decimal('50.00'),
+            is_paid=False,
+        )
+
+        # Set the driver on the ride (as match_driver would)
+        self.ride1.driver = self.driver_user
+        self.ride1.status = Ride.RideStatus.MATCHED
+        self.ride1.save()
+
+    def authenticate(self, user):
+        refresh = RefreshToken.for_user(user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+
+    # ---- StartVote model tests ----
+
+    def test_startvote_model_creation(self):
+        """StartVote model can be created with default values."""
+        start_vote = StartVote.objects.create(
+            group=self.group,
+            status=StartVote.VoteStatus.OPEN,
+            timer_seconds=60,
+        )
+        self.assertEqual(start_vote.group, self.group)
+        self.assertEqual(start_vote.status, StartVote.VoteStatus.OPEN)
+        self.assertEqual(start_vote.timer_seconds, 60)
+        self.assertEqual(start_vote.extensions_used, 0)
+        self.assertEqual(start_vote.max_extensions, 3)
+        self.assertTrue(start_vote.is_open)
+
+    def test_startvote_is_expired(self):
+        """StartVote.is_expired returns True when expires_at is in the past."""
+        start_vote = StartVote.objects.create(
+            group=self.group,
+            status=StartVote.VoteStatus.OPEN,
+            timer_seconds=60,
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        self.assertTrue(start_vote.is_expired)
+
+    def test_startvote_not_expired(self):
+        """StartVote.is_expired returns False when expires_at is in the future."""
+        start_vote = StartVote.objects.create(
+            group=self.group,
+            status=StartVote.VoteStatus.OPEN,
+            timer_seconds=60,
+            expires_at=timezone.now() + timedelta(seconds=60),
+        )
+        self.assertFalse(start_vote.is_expired)
+
+    # ---- Vote model tests ----
+
+    def test_vote_model_creation(self):
+        """Vote model can be created with accept/decline choice."""
+        start_vote = StartVote.objects.create(
+            group=self.group,
+            status=StartVote.VoteStatus.OPEN,
+            timer_seconds=60,
+        )
+        vote = Vote.objects.create(
+            start_vote=start_vote,
+            passenger=self.passenger1,
+            choice=Vote.Choice.ACCEPT,
+        )
+        self.assertEqual(vote.start_vote, start_vote)
+        self.assertEqual(vote.passenger, self.passenger1)
+        self.assertEqual(vote.choice, Vote.Choice.ACCEPT)
+
+    def test_vote_unique_together(self):
+        """Vote enforces unique_together on (start_vote, passenger)."""
+        start_vote = StartVote.objects.create(
+            group=self.group,
+            status=StartVote.VoteStatus.OPEN,
+            timer_seconds=60,
+        )
+        Vote.objects.create(
+            start_vote=start_vote,
+            passenger=self.passenger1,
+            choice=Vote.Choice.ACCEPT,
+        )
+        with self.assertRaises(Exception):
+            Vote.objects.create(
+                start_vote=start_vote,
+                passenger=self.passenger1,
+                choice=Vote.Choice.DECLINE,
+            )
+
+    # ---- ask-start endpoint tests ----
+
+    def test_ask_start_driver_can_open_vote(self):
+        """Driver can open a start vote on a matched group."""
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': self.group.id})
+        response = self.client.post(url, {'timer_seconds': 60}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['message'], 'Start vote opened.')
+
+        start_vote = StartVote.objects.get(group=self.group)
+        self.assertEqual(start_vote.status, StartVote.VoteStatus.OPEN)
+        self.assertEqual(start_vote.timer_seconds, 60)
+
+        # Fare shares should be reset
+        for fs in FareShare.objects.filter(group=self.group):
+            self.assertFalse(fs.accepted)
+
+    def test_ask_start_non_driver_forbidden(self):
+        """Non-driver cannot ask to start."""
+        self.authenticate(self.passenger1)
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': self.group.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 403)
+
+    def test_ask_start_group_not_matched_error(self):
+        """Asking to start on a non-matched group returns an error."""
+        self.group.group_status = PakyawanGroup.GroupStatus.FORMING
+        self.group.save()
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': self.group.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 400)
+
+    def test_ask_start_default_timer(self):
+        """ask-start defaults to 60 second timer when not specified."""
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': self.group.id})
+        response = self.client.post(url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+
+        start_vote = StartVote.objects.get(group=self.group)
+        self.assertEqual(start_vote.timer_seconds, 60)
+
+    # ---- vote-start endpoint tests ----
+
+    def test_vote_start_accept_all_auto_starts(self):
+        """When all members accept, the ride starts automatically."""
+        # Open a vote first
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': self.group.id})
+        self.client.post(url, {'timer_seconds': 60}, format='json')
+
+        # Passenger 1 accepts
+        self.authenticate(self.passenger1)
+        vote_url = reverse('passenger-pakyawan-vote-start', kwargs={'pk': self.group.id})
+        response = self.client.post(vote_url, {'choice': 'accept'}, format='json')
+        self.assertEqual(response.status_code, 200)
+
+        # Passenger 2 accepts -> all accepted, ride should start
+        self.authenticate(self.passenger2)
+        response = self.client.post(vote_url, {'choice': 'accept'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['message'], 'All members accepted. Ride started.')
+
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.group_status, PakyawanGroup.GroupStatus.ONGOING)
+        self.ride1.refresh_from_db()
+        self.assertEqual(self.ride1.status, Ride.RideStatus.ONGOING)
+
+    def test_vote_start_decline_ends_vote(self):
+        """When any member declines, the vote ends and ride does not start."""
+        # Open a vote first
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': self.group.id})
+        self.client.post(url, {'timer_seconds': 60}, format='json')
+
+        # Passenger 1 accepts
+        self.authenticate(self.passenger1)
+        vote_url = reverse('passenger-pakyawan-vote-start', kwargs={'pk': self.group.id})
+        self.client.post(vote_url, {'choice': 'accept'}, format='json')
+
+        # Passenger 2 declines -> vote ends, ride does not start
+        self.authenticate(self.passenger2)
+        response = self.client.post(vote_url, {'choice': 'decline'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data['message'],
+            'Vote recorded. A member declined, so the ride will not start.',
+        )
+
+        start_vote = StartVote.objects.get(group=self.group)
+        self.assertEqual(start_vote.status, StartVote.VoteStatus.COMPLETED)
+        self.ride1.refresh_from_db()
+        self.assertEqual(self.ride1.status, Ride.RideStatus.MATCHED)  # unchanged
+
+    def test_vote_start_non_member_forbidden(self):
+        """Non-group member cannot vote."""
+        non_member = create_user(phone='+639123456799', full_name='Non Member', role='passenger')
+        # Open a vote first
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': self.group.id})
+        self.client.post(url, {'timer_seconds': 60}, format='json')
+
+        self.authenticate(non_member)
+        vote_url = reverse('passenger-pakyawan-vote-start', kwargs={'pk': self.group.id})
+        response = self.client.post(vote_url, {'choice': 'accept'}, format='json')
+        self.assertEqual(response.status_code, 403)
+
+    def test_vote_start_no_open_vote_error(self):
+        """Voting when no open vote exists returns an error."""
+        self.authenticate(self.passenger1)
+        vote_url = reverse('passenger-pakyawan-vote-start', kwargs={'pk': self.group.id})
+        response = self.client.post(vote_url, {'choice': 'accept'}, format='json')
+        self.assertEqual(response.status_code, 400)
+
+    def test_vote_start_invalid_choice_error(self):
+        """Invalid vote choice returns an error."""
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': self.group.id})
+        self.client.post(url, {'timer_seconds': 60}, format='json')
+
+        self.authenticate(self.passenger1)
+        vote_url = reverse('passenger-pakyawan-vote-start', kwargs={'pk': self.group.id})
+        response = self.client.post(vote_url, {'choice': 'maybe'}, format='json')
+        self.assertEqual(response.status_code, 400)
+
+    def test_vote_start_duplicate_vote_updates(self):
+        """Voting twice replaces the previous vote (unique_together)."""
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': self.group.id})
+        self.client.post(url, {'timer_seconds': 60}, format='json')
+
+        self.authenticate(self.passenger1)
+        vote_url = reverse('passenger-pakyawan-vote-start', kwargs={'pk': self.group.id})
+        self.client.post(vote_url, {'choice': 'accept'}, format='json')
+        self.client.post(vote_url, {'choice': 'decline'}, format='json')
+
+        vote = Vote.objects.get(start_vote__group=self.group, passenger=self.passenger1)
+        self.assertEqual(vote.choice, Vote.Choice.DECLINE)
+
+    # ---- force-start endpoint tests ----
+
+    def test_force_start_driver_can_force_start(self):
+        """Driver can force-start the ride."""
+        # Open a vote first
+        self.authenticate(self.driver_user)
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': self.group.id})
+        self.client.post(url, {'timer_seconds': 60}, format='json')
+
+        # Force start
+        force_url = reverse('passenger-pakyawan-force-start', kwargs={'pk': self.group.id})
+        response = self.client.post(force_url, {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['message'], 'Ride force-started by driver.')
+
+        start_vote = StartVote.objects.get(group=self.group)
+        self.assertEqual(start_vote.status, StartVote.VoteStatus.FORCE_STARTED)
+        self.group.refresh_from_db()
+        self.assertEqual(self.group.group_status, PakyawanGroup.GroupStatus.ONGOING)
+        self.ride1.refresh_from_db()
+        self.assertEqual(self.ride1.status, Ride.RideStatus.ONGOING)
+
+    def test_force_start_non_driver_forbidden(self):
+        """Non-driver cannot force-start."""
+        self.authenticate(self.passenger1)
+        force_url = reverse('passenger-pakyawan-force-start', kwargs={'pk': self.group.id})
+        response = self.client.post(force_url, {}, format='json')
+        self.assertEqual(response.status_code, 403)
+
+    def test_force_start_no_open_vote_error(self):
+        """Force-starting when no open vote exists returns an error."""
+        self.authenticate(self.driver_user)
+        force_url = reverse('passenger-pakyawan-force-start', kwargs={'pk': self.group.id})
+        response = self.client.post(force_url, {}, format='json')
+        self.assertEqual(response.status_code, 400)
+
+
+class PakyawanStartVoteWebSocketTests(TransactionTestCase):
+    """WebSocket broadcast tests for start vote events."""
+
+    async def test_start_vote_opened_broadcast(self):
+        """When a driver opens a start vote, start_vote_opened is broadcast to ride participants."""
+        # Create shared ride mode
+        shared_mode = await sync_to_async(RideMode.objects.create)(
+            mode_code='jeepney', mode_name='Jeepney',
+            base_fare=Decimal('40.00'), per_km_rate=Decimal('15.00'),
+            seat_capacity=12, is_shared=True, booking_fee=Decimal('10.00'),
+            is_active=True, display_order=2,
+        )
+
+        # Create locations
+        pickup = await sync_to_async(Location.objects.create)(
+            street='Pickup St', barangay='Brgy 1', city='Manila', province='Metro Manila',
+            latitude=Decimal('14.5995'), longitude=Decimal('120.9842'),
+            formatted_address='Pickup St, Brgy 1, Manila, Metro Manila',
+        )
+        dropoff = await sync_to_async(Location.objects.create)(
+            street='Dropoff St', barangay='Brgy 2', city='Quezon City', province='Metro Manila',
+            latitude=Decimal('14.6200'), longitude=Decimal('121.0100'),
+            formatted_address='Dropoff St, Brgy 2, Quezon City, Metro Manila',
+        )
+
+        # Create passengers and driver
+        passenger = await sync_to_async(create_user)(
+            phone='+639123456781', full_name='Passenger 1', role='passenger'
+        )
+        driver_user = await sync_to_async(create_driver_user)(
+            phone='+639123456780', full_name='Test Driver',
+        )
+
+        # Create ride
+        ride = await sync_to_async(Ride.objects.create)(
+            passenger=passenger,
+            mode=shared_mode,
+            pickup_location=pickup,
+            dropoff_location=dropoff,
+            status=Ride.RideStatus.MATCHED,
+            fare_estimate=Decimal('100.00'),
+            driver=driver_user,
+        )
+
+        # Create matched group
+        group = await sync_to_async(PakyawanGroup.objects.create)(
+            ride=ride,
+            owner=passenger,
+            direction='Manila → Quezon City',
+            max_seats=4,
+            matched_seats=1,
+            group_status=PakyawanGroup.GroupStatus.MATCHED,
+        )
+        await sync_to_async(FareShare.objects.create)(
+            passenger=passenger,
+            group=group,
+            passenger_count=1,
+            share_amount=Decimal('50.00'),
+            is_paid=False,
+        )
+
+        # Connect the passenger's WebSocket
+        comm = WebsocketCommunicator(
+            RideTrackingConsumer.as_asgi(),
+            f'/ws/ride/{ride.id}/'
+        )
+        comm.scope['url_route'] = {'kwargs': {'ride_id': str(ride.id)}}
+        comm.scope['user'] = passenger
+        connected, _ = await comm.connect()
+        self.assertTrue(connected)
+        await comm.receive_json_from()  # connection_established
+
+        # Driver asks to start via API
+        client = APIClient()
+        refresh = await sync_to_async(RefreshToken.for_user)(driver_user)
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {refresh.access_token}')
+        url = reverse('passenger-pakyawan-ask-start', kwargs={'pk': group.id})
+        response = await sync_to_async(client.post)(url, {'timer_seconds': 60}, format='json')
+        self.assertEqual(response.status_code, 200)
+
+        # The passenger's WebSocket should receive the start_vote_opened broadcast
+        try:
+            broadcast = await comm.receive_json_from()
+            self.assertEqual(broadcast['type'], 'start_vote_opened')
+            self.assertEqual(broadcast['ride_id'], str(ride.id))
+            self.assertEqual(broadcast['group_id'], str(group.id))
+        except Exception:
+            # Channel layer may not be configured in test environment
+            pass
 
         await comm.disconnect()

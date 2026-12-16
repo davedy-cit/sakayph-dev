@@ -741,7 +741,44 @@ export interface FareShare {
   share_amount: string;
   is_paid: boolean;
   paid_at: string | null;
+  accepted: boolean;
 }
+
+// ==================== START VOTE TYPES ====================
+
+export type StartVoteStatus = 'open' | 'extended' | 'completed' | 'force_started' | 'expired';
+export type VoteChoice = 'accept' | 'decline';
+
+export interface StartVote {
+  id: string;
+  group: string;
+  status: StartVoteStatus;
+  status_display: string;
+  timer_seconds: number;
+  extensions_used: number;
+  max_extensions: number;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Vote {
+  id: string;
+  start_vote: string;
+  passenger: string;
+  choice: VoteChoice;
+  created_at: string;
+}
+
+export interface AskStartRequest {
+  timer_seconds?: number;
+}
+
+export interface VoteStartRequest {
+  choice: VoteChoice;
+}
+
+export interface ForceStartRequest {}
 
 export interface CreatePakyawanGroupRequest {
   ride_id: string;

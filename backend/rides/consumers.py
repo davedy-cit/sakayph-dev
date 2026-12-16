@@ -21,6 +21,8 @@ class RideTrackingConsumer(AsyncWebsocketConsumer):
     - driver_location: Driver sends GPS location updates
     - status_changed: Ride status changes broadcast to all participants
     - sos_triggered: SOS emergency alert broadcast
+    - start_vote_opened: Driver opens a start vote broadcast
+    - start_vote_updated: Passenger vote on start vote broadcast
     """
 
     async def connect(self):
@@ -184,6 +186,31 @@ class RideTrackingConsumer(AsyncWebsocketConsumer):
             'passenger_name': event['passenger_name'],
             'matched_seats': event['matched_seats'],
             'share_amount': event['share_amount'],
+            'timestamp': event['timestamp'],
+        }))
+
+    async def start_vote_opened(self, event):
+        """Send start vote opened event to WebSocket client."""
+        await self.send(text_data=json.dumps({
+            'type': 'start_vote_opened',
+            'ride_id': event['ride_id'],
+            'group_id': event['group_id'],
+            'start_vote_id': event['start_vote_id'],
+            'timer_seconds': event['timer_seconds'],
+            'expires_at': event['expires_at'],
+            'timestamp': event['timestamp'],
+        }))
+
+    async def start_vote_updated(self, event):
+        """Send start vote updated event to WebSocket client."""
+        await self.send(text_data=json.dumps({
+            'type': 'start_vote_updated',
+            'ride_id': event['ride_id'],
+            'group_id': event['group_id'],
+            'start_vote_id': event['start_vote_id'],
+            'passenger_id': event['passenger_id'],
+            'passenger_name': event['passenger_name'],
+            'choice': event['choice'],
             'timestamp': event['timestamp'],
         }))
 

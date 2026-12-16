@@ -12,6 +12,11 @@ import type {
   CancelGroupResponse,
   TransferOwnershipRequest,
   TransferOwnershipResponse,
+  StartVote,
+  Vote,
+  AskStartRequest,
+  VoteStartRequest,
+  ForceStartRequest,
 } from '../types';
 import api from './api';
 
@@ -76,6 +81,47 @@ export const pakyawanApi = {
   }> => {
     const response = await api.post(
       `/passenger/pakyawan/groups/${groupId}/start/`
+    );
+    return response.data;
+  },
+
+  // Driver asks group members to start the ride (opens a timer-based start vote)
+  askStartGroup: async (
+    groupId: string,
+    data: AskStartRequest = {}
+  ): Promise<{
+    message: string;
+    start_vote: StartVote;
+  }> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/ask-start/`,
+      data
+    );
+    return response.data;
+  },
+
+  // Passenger votes accept/decline on the current start vote
+  voteStartGroup: async (
+    groupId: string,
+    data: VoteStartRequest
+  ): Promise<{
+    message: string;
+    start_vote: StartVote;
+  }> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/vote-start/`,
+      data
+    );
+    return response.data;
+  },
+
+  // Driver force-starts the ride without waiting for all votes
+  forceStartGroup: async (groupId: string): Promise<{
+    message: string;
+    start_vote: StartVote;
+  }> => {
+    const response = await api.post(
+      `/passenger/pakyawan/groups/${groupId}/force-start/`
     );
     return response.data;
   },

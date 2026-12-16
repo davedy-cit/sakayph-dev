@@ -15,12 +15,13 @@ from rest_framework.response import Response
 from channels.layers import get_channel_layer
 from asgiref.sync import async_to_sync
 
-from .models import Ride, RideLeg, RideMode, Location, PakyawanGroup, FareShare
+from .models import Ride, RideLeg, RideMode, Location, PakyawanGroup, FareShare, StartVote, Vote
 from .serializers import (
     RideCreateSerializer, RideSerializer, RideListSerializer,
     FareEstimateSerializer, RideModeSerializer, LocationSerializer,
     RideCancelSerializer, RideRateSerializer, RideAcceptSerializer,
     PakyawanGroupSerializer, FareShareSerializer,
+    StartVoteSerializer, VoteSerializer,
 )
 from accounts.models import User, Passenger, Driver
 from analytics.models import SurgePeriod, Rating
@@ -1337,6 +1338,222 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         return Response({
             'message': 'Pakyawan group ride started.',
             'group': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def ask_start(self, request, pk=None):
+        """Driver asks group members to start the ride (opens a timer-based start vote)."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        ride = group.ride
+
+        # Only the driver can ask to start
+        if ride.driver_id != request.user.id:
+            return Response(
+                {'error': 'Only the driver can ask to start the ride.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        if group.group_status != PakyawanGroup.GroupStatus.MATCHED:
+            return Response(
+                {'error': 'Group must be matched before starting a vote.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Close any existing open vote (counts as an extension if re-asked)
+        existing_open = StartVote.objects.filter(
+            group=group, status=StartVote.VoteStatus.OPEN
+        ).first()
+        if existing_open:
+            existing_open.status = StartVote.VoteStatus.EXPIRED
+            existing_open.save(update_fields=['status'])
+
+        timer_seconds = int(request.data.get('timer_seconds', 60))
+        expires_at = timezone.now() + timedelta(seconds=timer_seconds)
+
+        with transaction.atomic():
+            start_vote = StartVote.objects.create(
+                group=group,
+                status=StartVote.VoteStatus.OPEN,
+                timer_seconds=timer_seconds,
+                expires_at=expires_at,
+            )
+            # Reset all fare shares' accepted flag for the new vote
+            FareShare.objects.filter(group=group).update(accepted=False)
+
+        # Broadcast start vote opened to all ride participants
+        try:
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    f'ride_{ride.id}',
+                    {
+                        'type': 'start_vote_opened',
+                        'ride_id': str(ride.id),
+                        'group_id': str(group.id),
+                        'start_vote_id': str(start_vote.id),
+                        'timer_seconds': timer_seconds,
+                        'expires_at': expires_at.isoformat(),
+                        'timestamp': timezone.now().isoformat(),
+                    }
+                )
+        except Exception:
+            # Never fail the vote action because WebSocket notification failed
+            pass
+
+        serializer = StartVoteSerializer(start_vote)
+        return Response({
+            'message': 'Start vote opened.',
+            'start_vote': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def vote_start(self, request, pk=None):
+        """Passenger votes accept/decline on the current start vote."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        ride = group.ride
+
+        # Must be a group member (has a FareShare)
+        fare_share = FareShare.objects.filter(group=group, passenger=request.user).first()
+        if not fare_share:
+            return Response(
+                {'error': 'You are not a member of this pakyawan group.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        # Get the current open vote
+        start_vote = StartVote.objects.filter(
+            group=group, status=StartVote.VoteStatus.OPEN
+        ).first()
+        if not start_vote:
+            return Response(
+                {'error': 'No open start vote for this group.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Check if vote expired
+        if start_vote.is_expired:
+            start_vote.status = StartVote.VoteStatus.EXPIRED
+            start_vote.save(update_fields=['status'])
+            return Response(
+                {'error': 'Start vote has expired.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        choice = request.data.get('choice')
+        if choice not in [Vote.Choice.ACCEPT, Vote.Choice.DECLINE]:
+            return Response(
+                {'error': 'Invalid vote choice. Must be "accept" or "decline".'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+            # Create or update vote (unique_together on start_vote + passenger)
+            vote, created = Vote.objects.update_or_create(
+                start_vote=start_vote,
+                passenger=request.user,
+                defaults={'choice': choice},
+            )
+            # Update fare share accepted flag
+            fare_share.accepted = (choice == Vote.Choice.ACCEPT)
+            fare_share.save(update_fields=['accepted'])
+
+        # Broadcast vote update to all ride participants
+        try:
+            channel_layer = get_channel_layer()
+            if channel_layer:
+                async_to_sync(channel_layer.group_send)(
+                    f'ride_{ride.id}',
+                    {
+                        'type': 'start_vote_updated',
+                        'ride_id': str(ride.id),
+                        'group_id': str(group.id),
+                        'start_vote_id': str(start_vote.id),
+                        'passenger_id': str(request.user.id),
+                        'passenger_name': getattr(request.user, 'full_name', ''),
+                        'choice': choice,
+                        'timestamp': timezone.now().isoformat(),
+                    }
+                )
+        except Exception:
+            pass
+
+        # Check voting outcome
+        total_members = FareShare.objects.filter(group=group).count()
+        votes_cast = Vote.objects.filter(start_vote=start_vote).count()
+        declined = Vote.objects.filter(
+            start_vote=start_vote, choice=Vote.Choice.DECLINE
+        ).count()
+
+        if declined > 0:
+            # Someone declined - end the vote, ride does not start
+            start_vote.status = StartVote.VoteStatus.COMPLETED
+            start_vote.save(update_fields=['status'])
+            serializer = StartVoteSerializer(start_vote)
+            return Response({
+                'message': 'Vote recorded. A member declined, so the ride will not start.',
+                'start_vote': serializer.data,
+            }, status=status.HTTP_200_OK)
+
+        if votes_cast >= total_members:
+            # All accepted - start the ride
+            start_vote.status = StartVote.VoteStatus.COMPLETED
+            start_vote.save(update_fields=['status'])
+
+            ride.status = Ride.RideStatus.ONGOING
+            ride.save(update_fields=['status'])
+            group.group_status = PakyawanGroup.GroupStatus.ONGOING
+            group.save(update_fields=['group_status'])
+
+            _broadcast_ride_status(ride, ride.status)
+
+            serializer = StartVoteSerializer(start_vote)
+            return Response({
+                'message': 'All members accepted. Ride started.',
+                'start_vote': serializer.data,
+            }, status=status.HTTP_200_OK)
+
+        serializer = StartVoteSerializer(start_vote)
+        return Response({
+            'message': 'Vote recorded.',
+            'start_vote': serializer.data,
+        }, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=['post'])
+    def force_start(self, request, pk=None):
+        """Driver force-starts the ride without waiting for all votes."""
+        group = get_object_or_404(PakyawanGroup, id=pk)
+        ride = group.ride
+
+        if ride.driver_id != request.user.id:
+            return Response(
+                {'error': 'Only the driver can force-start the ride.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        start_vote = StartVote.objects.filter(
+            group=group, status=StartVote.VoteStatus.OPEN
+        ).first()
+        if not start_vote:
+            return Response(
+                {'error': 'No open start vote for this group.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        with transaction.atomic():
+            start_vote.status = StartVote.VoteStatus.FORCE_STARTED
+            start_vote.save(update_fields=['status'])
+
+            ride.status = Ride.RideStatus.ONGOING
+            ride.save(update_fields=['status'])
+            group.group_status = PakyawanGroup.GroupStatus.ONGOING
+            group.save(update_fields=['group_status'])
+
+        _broadcast_ride_status(ride, ride.status)
+
+        serializer = StartVoteSerializer(start_vote)
+        return Response({
+            'message': 'Ride force-started by driver.',
+            'start_vote': serializer.data,
         }, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'])
