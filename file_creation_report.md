@@ -1818,3 +1818,31 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - Committed as `3eee025`
 
 Also updated `docs/ERROR_LOG.md` with entry #122 documenting the same 3 errors and fixes (commit pending).
+
+---
+
+## Phase 72: Pakyawan Driver-Accept Real-Time Update Bug Fix — Refresh Group/Ride State on status_changed
+
+**Commit:** `8280b4c` — 2026-12-17 21:50:05 +0800 — "fix: Pakyawan driver-accept real-time update — refresh group/ride state on status_changed"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 524 | `frontend/src/pages/driver/DriverPakyawanTrackingPage.tsx` | 2026-12-17 21:50:05 | 8280b4c | 2026-12-17 21:50:05 +0800 | fix: Pakyawan driver-accept real-time update — refresh group/ride state on status_changed | ./frontend/src/pages/driver/ | Add `loadAllRef.current()` call to `status_changed` WebSocket handler matched/ongoing/completed branches so group and ride data refresh in real time after driver accept, resolving stale badges, hidden driver control buttons, missing map, and persistent Waiting-for-Driver card |
+| 525 | `frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx` | 2026-12-17 21:50:05 | 8280b4c | 2026-12-17 21:50:05 +0800 | fix: Pakyawan driver-accept real-time update — refresh group/ride state on status_changed | ./frontend/src/pages/passenger/ | Add `loadAllRef.current()` call to `status_changed` WebSocket handler matched/ongoing/completed/cancelled branches so passenger group/ride data refresh in real time after driver accept, resolving stale badges and missing map |
+| 526 | `frontend/e2e/pakyawan-driver-accept-realtime-update.spec.ts` | 2026-12-17 21:50:05 | 8280b4c | 2026-12-17 21:50:05 +0800 | fix: Pakyawan driver-accept real-time update — refresh group/ride state on status_changed | ./frontend/e2e/ | New Playwright E2E spec (9 tests, serial mode) verifying Pakyawan driver-accept real-time update bug fix: Phase 1 book shared jeepney + group creation, Phase 2 second passenger joins, Phase 3 pre-match UI baseline (Forming badges, no map), Phase 4 driver matches to group via API, Phase 5 DriverPakyawanTrackingPage shows Matching badge + control buttons + map + Waiting for Driver card, Phase 6 both passenger pages show Matching/Matched badges + map |
+| 527 | `PAKYAWAN-BUG-INVESTIGATION-REPORT.md` | 2026-12-17 21:50:05 | 8280b4c | 2026-12-17 21:50:05 +0800 | fix: Pakyawan driver-accept real-time update — refresh group/ride state on status_changed | ./ | Root cause investigation report: frontend-only defect — both Pakyawan tracking pages show toast on `status_changed` but never call `loadAllRef.current()`, leaving `group.group_status='forming'` and `ride.status='requested'` stale; backend `match_driver` correctly sets both to `matched` and broadcasts `status_changed`; includes complete trace, backend/frontend analysis, symptom mapping, and recommended fixes |
+| 528 | `frontend/e2e/pakyawan-scope-changes-residual-data-report.md` | 2026-12-17 21:50:05 | 8280b4c | 2026-12-17 21:50:05 +0800 | fix: Pakyawan driver-accept real-time update — refresh group/ride state on status_changed | ./frontend/e2e/ | Residual test data report for Pakyawan scope changes E2E tests: 7 REQUESTED (unmatched) passenger rides remain across 2 users (Sofia +639210000011: 3 residual, Ranel/coco +639210000013: 4 residual) due to 3 cleanup gaps — untracked coco rides, group cancellation not cascading to underlying ride, no passenger-side ride sweep in afterEach; includes cleanup recommendations |
+| 529 | `Sakay_ph_Capstone_Presentation.pptx` | 2026-12-17 21:50:05 | 8280b4c | 2026-12-17 21:50:05 +0800 | fix: Pakyawan driver-accept real-time update — refresh group/ride state on status_changed | ./ | Capstone presentation deck for Sakay.ph ride-hailing project (MIT CCS670) |
+| 530 | `create_pptx.py` | 2026-12-17 21:50:05 | 8280b4c | 2026-12-17 21:50:05 +0800 | fix: Pakyawan driver-accept real-time update — refresh group/ride state on status_changed | ./ | Python script to generate the Sakay.ph capstone presentation PPTX |
+
+**Errors encountered:** None — all 9 Playwright E2E tests pass (PASS 9, FAIL 0), TypeScript compiles cleanly (`tsc --noEmit`, no errors).
+
+**Applied fix:**
+- `frontend/src/pages/driver/DriverPakyawanTrackingPage.tsx`: added `loadAllRef.current()` in `status_changed` matched/ongoing/completed branches
+- `frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx`: added `loadAllRef.current()` in `status_changed` matched/ongoing/completed/cancelled branches
+- Backend verified correct: `match_driver` sets `Ride.status='matched'` and `PakyawanGroup.group_status='matched'`, then broadcasts `status_changed` — no backend fix needed
+
+**Verification:**
+- All 9 E2E tests pass verifying badges update to Matching/Matched, driver control buttons visible, map rendered, Waiting for Driver card shown
+- TypeScript compiles cleanly
+- Committed as 8280b4c (7 files, 1256 insertions)
