@@ -1741,3 +1741,23 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - Ran `python setup_test_data.py` successfully — all 6 new LGU units created.
 - Verified via `curl http://localhost:8000/api/v1/driver/lgu/units/` — returns count: 8 with all LGU units (Quezon City, City of Manila, City of Makati, City of Pasig, City of Taguig, Cebu City, Davao City, Bacolod City).
 - Driver registration Step 5 LGU Selection dropdown will now show all 8 LGU units when fetching from the backend API.
+
+---
+
+## Phase 69: Passenger Post-Registration Redirect to Dashboard
+
+**Commit:** `f13aa34` — 2026-12-17 10:03:57 +0800 — "fix: redirect passenger to dashboard after registration instead of booking page"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 512 | `frontend/src/pages/auth/RegisterPage.tsx` | 2026-12-17 10:03:57 | f13aa34 | 2026-12-17 10:03:57 +0800 | fix: redirect passenger to dashboard after registration instead of booking page | ./frontend/src/pages/auth/ | Changed `handleVerifyOTP` redirect for `passenger` role from `/passenger/book` to `/passenger/dashboard` so newly registered passengers land on their dashboard with wallet balance, recent rides, and quick actions |
+
+**Errors encountered:**
+- None — simple one-line redirect change with no side effects.
+
+**Applied fix:**
+- `frontend/src/pages/auth/RegisterPage.tsx` line 161 — changed `navigate('/passenger/book')` to `navigate('/passenger/dashboard')` in the `handleVerifyOTP` success handler; updated comment to reflect "passengers to dashboard" instead of "passengers to booking".
+
+**Verification:**
+- Passenger registration flow now redirects to `/passenger/dashboard` after OTP verification.
+- `/passenger/dashboard` route exists (added in Phase 26) and displays wallet balance, recent rides, pending payments, pakyawan groups, quick actions, safety/SOS, and ride statistics.
