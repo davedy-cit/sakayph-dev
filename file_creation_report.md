@@ -1699,3 +1699,24 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - Cross-referenced with file_creation_report.md Phase 65 entries for f91f5dc
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 67: LGU Data Seeding for LGU Officer Operation
+
+**Commit:** `c3ffad5` — 2026-12-17 09:09:38 +0800 — "feat: add LGU data seeding to setup_test_data.py for LGU officer operation"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 510 | `setup_test_data.py` | 2026-12-17 09:09:38 | c3ffad5 | 2026-12-17 09:09:38 +0800 | feat: add LGU data seeding to setup_test_data.py for LGU officer operation | ./backend/ | Added create_lgu_test_data() creating LGU units (Quezon City MM-QC-001, City of Manila MM-MNL-001), LGU officer user (+639210000008 / LGUOfficerPass123!) with LGUOfficerProfile linked to Quezon City, vehicle ABC-1234 for Test Driver, verified DriverAccreditation (badge MM-QC-2026-00001), passed VehicleInspection, and active Franchise (FR-2026-QC-001234) so LGU officers can operate in driver accreditation and franchise review workflows |
+
+**Errors encountered:**
+- None — LGU seeding added cleanly to existing setup_test_data.py without breaking existing test data creation.
+
+**Applied fix:**
+- `backend/setup_test_data.py` — imported LGU models (Vehicle, LGUUnit, LGUOfficerProfile, DriverAccreditation, Franchise, VehicleInspection) and added `create_lgu_test_data()` function called from `__main__` after `create_pagasa_test_data()`.
+
+**Verification:**
+- Ran `python setup_test_data.py` successfully — all LGU entities created.
+- Verified in DB: 2 LGU units, 1 LGU officer profile (+639210000008), 1 vehicle (ABC-1234), 1 driver accreditation (verified, badge MM-QC-2026-00001), 1 vehicle inspection (passed), 1 franchise (active, FR-2026-QC-001234).
+- LGU officer +639210000008 can now authenticate and operate in driver accreditation and franchise review workflows.
