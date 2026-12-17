@@ -383,6 +383,86 @@ def create_lgu_test_data():
     if created:
         print(f"Created LGU unit: {mnl_unit.name}")
 
+    # Additional LGU units for driver registration Step 5 LGU Selection dropdown
+    lgu_data = [
+        {
+            'code': 'MM-MKT-001',
+            'name': 'City of Makati',
+            'province': 'Metro Manila',
+            'region': 'National Capital Region',
+            'contact_email': 'lgu@makati.gov.ph',
+            'contact_phone': '+6328890000',
+            'address': 'Makati City Hall, J.P. Rizal Ave, Makati',
+        },
+        {
+            'code': 'MM-PSG-001',
+            'name': 'City of Pasig',
+            'lgu_type': LGUUnit.LGUType.CITY,
+            'province': 'Metro Manila',
+            'region': 'National Capital Region',
+            'contact_email': 'lgu@pasig.gov.ph',
+            'contact_phone': '+6326431111',
+            'address': 'Pasig City Hall, Caruncho Ave, Pasig',
+        },
+        {
+            'code': 'MM-TAG-001',
+            'name': 'City of Taguig',
+            'lgu_type': LGUUnit.LGUType.CITY,
+            'province': 'Metro Manila',
+            'region': 'National Capital Region',
+            'contact_email': 'lgu@taguig.gov.ph',
+            'contact_phone': '+6328381111',
+            'address': 'Taguig City Hall, Cayetano Blvd, Taguig',
+        },
+        {
+            'code': 'CB-CEB-001',
+            'name': 'Cebu City',
+            'lgu_type': LGUUnit.LGUType.CITY,
+            'province': 'Cebu',
+            'region': 'Region VII',
+            'contact_email': 'lgu@cebucity.gov.ph',
+            'contact_phone': '+63322555555',
+            'address': 'Cebu City Hall, Osmena Blvd, Cebu City',
+        },
+        {
+            'code': 'DS-DVO-001',
+            'name': 'Davao City',
+            'lgu_type': LGUUnit.LGUType.CITY,
+            'province': 'Davao del Sur',
+            'region': 'Region XI',
+            'contact_email': 'lgu@davaocity.gov.ph',
+            'contact_phone': '+63822223333',
+            'address': 'Davao City Hall, San Pedro St, Davao City',
+        },
+        {
+            'code': 'NO-BCD-001',
+            'name': 'Bacolod City',
+            'lgu_type': LGUUnit.LGUType.CITY,
+            'province': 'Negros Occidental',
+            'region': 'Region VI',
+            'contact_email': 'lgu@bacolod.gov.ph',
+            'contact_phone': '+63344334444',
+            'address': 'Bacolod City Hall, Araneta St, Bacolod',
+        },
+    ]
+
+    for lgu_info in lgu_data:
+        lgu_unit, created = LGUUnit.objects.get_or_create(
+            code=lgu_info['code'],
+            defaults={
+                'name': lgu_info['name'],
+                'lgu_type': lgu_info.get('lgu_type', LGUUnit.LGUType.CITY),
+                'province': lgu_info['province'],
+                'region': lgu_info['region'],
+                'contact_email': lgu_info['contact_email'],
+                'contact_phone': lgu_info['contact_phone'],
+                'address': lgu_info['address'],
+                'is_active': True,
+            }
+        )
+        if created:
+            print(f"Created LGU unit: {lgu_unit.name}")
+
     # Create LGU officer user (+639210000008 - used in E2E tests)
     lgu_officer, created = User.objects.get_or_create(
         phone='+639210000008',
