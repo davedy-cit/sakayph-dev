@@ -173,6 +173,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
               message: 'A driver has accepted your pakyawan group ride.',
             });
             setDeclined(false);
+            loadAllRef.current();
           } else if (status === 'ongoing') {
             console.log(`[PakyawanGroupDetailPage] Ride ongoing, staying on group page`);
             showToast({
@@ -181,6 +182,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
               message: 'Your pakyawan ride is now in progress.',
             });
             setDeclined(false);
+            loadAllRef.current();
           } else if (status === 'completed') {
             console.log(`[PakyawanGroupDetailPage] Ride completed, staying on group page`);
             showToast({
@@ -188,6 +190,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
               title: 'Ride Completed',
               message: 'Your pakyawan ride has ended.',
             });
+            loadAllRef.current();
           } else if (status === 'cancelled') {
             console.log(`[PakyawanGroupDetailPage] Ride cancelled, staying on group page`);
             showToast({
@@ -195,6 +198,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
               title: 'Ride Cancelled',
               message: 'Your pakyawan group ride has been cancelled.',
             });
+            loadAllRef.current();
           }
         }
 

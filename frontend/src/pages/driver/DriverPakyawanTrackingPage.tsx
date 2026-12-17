@@ -153,6 +153,7 @@ export const DriverPakyawanTrackingPage: React.FC = () => {
                 title: 'Ride Matched',
                 message: 'A driver has accepted your pakyawan group ride.',
               });
+              loadAllRef.current();
             } else if (status === 'ongoing') {
               showToast({
                 type: 'success',
@@ -160,12 +161,14 @@ export const DriverPakyawanTrackingPage: React.FC = () => {
                 message: 'Your pakyawan ride is now in progress.',
               });
               setDeclined(false);
+              loadAllRef.current();
             } else if (status === 'completed') {
               showToast({
                 type: 'success',
                 title: 'Ride Completed',
                 message: 'Your pakyawan group ride has ended.',
               });
+              loadAllRef.current();
             } else if (status === 'cancelled') {
               showToast({
                 type: 'error',
