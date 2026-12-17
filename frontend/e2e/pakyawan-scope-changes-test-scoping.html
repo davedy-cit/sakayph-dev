@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Pakyawan Scope Changes — Playwright E2E Test Scoping</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --fg: #0f172a;
+    --muted: #64748b;
+    --accent: #0f766e;
+    --accent-hover: #0d9488;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --success: #15803d;
+    --warning: #b45309;
+    --danger: #dc2626;
+    --info: #0891b2;
+    --ring: rgba(15, 118, 110, 0.4);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1021;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2dd4bf;
+      --accent-hover: #34d399;
+      --card: #111827;
+      --border: #334155;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --info: #22d3ee;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1021;
+    --fg: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #2dd4bf;
+    --accent-hover: #34d399;
+    --card: #111827;
+    --border: #334155;
+    --success: #34d399;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --info: #22d3ee;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    line-height: 1.6;
+    padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    color-scheme: light;
+  }
+  a { color: var(--accent); text-decoration: underline; }
+  h1, h2, h3, h4 { line-height: 1.3; font-weight: 700; text-wrap: balance; }
+  h1 { font-size: 1.75rem; margin-bottom: 0.5rem; letter-spacing: -0.01em; }
+  h2 { font-size: 1.25rem; margin: 1.75rem 0 0.75rem; border-bottom: 2px solid var(--border); padding-bottom: 0.35rem; }
+  h3 { font-size: 1.06rem; margin: 1.25rem 0 0.5rem; color: var(--accent); }
+  p { margin: 0.5rem 0; }
+  ul, ol { margin: 0.5rem 0 0.75rem 1.5rem; }
+  li { margin: 0.25rem 0; }
+  .container { max-width: 1000px; margin: 0 auto; }
+  .badge {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .badge-new { background: #dcfce7; color: var(--success); border: 1px solid #86efac; }
+  .badge-gap { background: #fef3c7; color: var(--warning); border: 1px solid #fcd34d; }
+  .badge-covered { background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    margin: 1rem 0;
+  }
+  .table-wrap { overflow-x: auto; margin: 1rem 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  th, td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; color: var(--fg); font-weight: 600; }
+  tr:nth-child(even) td { background: rgba(0,0,0,0.02); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.85rem; }
+  .status-tag { font-weight: 600; }
+  .status-new { color: var(--success); }
+  .status-gap { color: var(--warning); }
+  .status-covered { color: #1d4ed8; }
+  .toc { background: var(--card); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1rem 1.25rem; margin: 1rem 0; }
+  .toc ul { list-style: none; margin-left: 0; }
+  .toc li { margin: 0.35rem 0; }
+  .note { background: #fef3c7; border-left: 4px solid var(--warning); padding: 0.75rem 1rem; margin: 1rem 0; border-radius: 0 0.75rem 0.75rem 0; }
+  .ok { background: #dcfce7; border-left: 4px solid var(--success); padding: 0.75rem 1rem; margin: 1rem 0; border-radius: 0 0.75rem 0.75rem 0; }
+  .meta { color: var(--muted); font-size: 0.85rem; margin-top: 0.25rem; }
+  .code-block { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 0.5rem; font-family: ui-monospace, monospace; font-size: 0.825rem; overflow-x: auto; margin: 1rem 0; }
+  @media (max-width: 640px) {
+    h1 { font-size: 1.4rem; }
+    h2 { font-size: 1.15rem; }
+    table { font-size: 0.8rem; }
+    th, td { padding: 0.4rem 0.5rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Pakyawan Scope Changes — Playwright E2E Test Scoping</h1>
+  <p class="meta"><strong>Commit:</strong> cd1ca7d &mdash; feat: Pakyawan scope changes (badge transition, expanded map gate, driver accept routing, waiting state)</p>
+  <p class="meta"><strong>Branch:</strong> main &nbsp;|&nbsp; <strong>Framework:</strong> Playwright (frontend/e2e) &nbsp;|&nbsp; <strong>Backend:</strong> Django DRF on Daphne (localhost:8000) &nbsp;|&nbsp; <strong>Frontend:</strong> Vite + React (localhost:5173)</p>
+
+  <div class="toc">
+    <h2>Contents</h2>
+    <ul>
+      <li><a href="#overview">1. Overview &mdash; What Changed</a></li>
+      <li><a href="#coverage-matrix">2. Coverage Matrix (Existing vs. New)</a></li>
+      <li><a href="#gap-analysis">3. Coverage Gap Analysis</a></li>
+      <li><a href="#test-cases">4. Proposed Playwright E2E Test Cases</a></li>
+      <li><a href="#test-data">5. Test Data &amp; Accounts</a></li>
+      <li><a href="#execution-notes">6. Execution Notes &amp; Dependencies</a></li>
+    </ul>
+  </div>
+
+  <h2 id="overview">1. Overview &mdash; What Changed</h2>
+  <p>The commit cd1ca7d implements the Pakyawan <em>scope</em> changes across backend serializer, frontend types, three page components, one map component, and documentation. The behavioral intent: shared rides expose their Pakyawan group so drivers can be routed to the group tracking page; group status badges reflect whether a driver is matched; live tracking and animation start as soon as the group is <em>matched</em> (not only when <em>ongoing</em>); a waiting spinner appears before the driver's live position arrives; and the Pakyawan listing/join only accepts <em>forming</em> groups.</p>
+
+  <div class="card">
+    <h3>Files changed (8)</h3>
+    <table>
+      <thead><tr><th style="width:34%">File</th><th style="width:30%">Change</th><th style="width:36%">User-facing effect</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="mono">backend/rides/serializers.py</td>
+          <td>Added <code>pakyawan_group_id</code> SerializerMethodField to <code>RideSerializer</code> (read_only), added to Meta.fields, added <code>get_pakyawan_group_id()</code> returning group id string or null.</td>
+          <td>Driver can read the Pakyawan group id from a ride and route to the group tracking page.</td>
+        </tr>
+        <tr>
+          <td class="mono">frontend/src/types/index.ts</td>
+          <td>Added <code>is_shared: boolean</code> after <code>status</code>, and <code>pakyawan_group_id?: string</code> after <code>is_shared</code> in the <code>Ride</code> interface.</td>
+          <td>TypeScript typing for the new ride fields consumed by the driver routing logic.</td>
+        </tr>
+        <tr>
+          <td class="mono">frontend/src/pages/driver/DriverDashboardPage.tsx</td>
+          <td><code>handleRideAccepted</code>: if <code>acceptedRide.is_shared &amp;&amp; acceptedRide.pakyawan_group_id</code> &rarr; navigate to <code>/driver/pakyawan/groups/:id</code> (DriverPakyawanTrackingPage); else &rarr; <code>/driver/rides/:id</code>.</td>
+          <td>Accepting a shared ride request takes the driver to Pakyawan group tracking instead of single-ride tracking.</td>
+        </tr>
+        <tr>
+          <td class="mono">frontend/src/pages/driver/DriverPakyawanTrackingPage.tsx</td>
+          <td>Badge: <code>matched</code> &rarr; <code>ride?.driver ? 'Matching' : 'Closed'</code>. Map gate: <code>['matched','driver_en_route','ongoing']</code>. Added waiting spinner card (border-amber-200 / bg-amber-50) shown when status is matched/driver_en_route and no mapDriverPosition yet.</td>
+          <td>Driver tracking page shows "Matching"/"Closed" badge, renders map earlier, and shows a waiting card before the driver position arrives.</td>
+        </tr>
+        <tr>
+          <td class="mono">frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx</td>
+          <td>Same badge mapping, map gate expansion, and waiting spinner card as the driver page.</td>
+          <td>Passenger group detail page shows consistent badge, earlier map, and waiting card.</td>
+        </tr>
+        <tr>
+          <td class="mono">frontend/src/pages/passenger/PakyawanPage.tsx</td>
+          <td>Listing filter added <code>&amp;&amp; g.group_status === 'forming'</code>. Join guard added <code>if (group?.group_status !== 'forming')</code> &rarr; error toast "Group is closed to new members." before the joinGroup API call.</td>
+          <td>Only forming groups appear in Available Groups; joining a closed group shows a toast and skips the API call.</td>
+        </tr>
+        <tr>
+          <td class="mono">frontend/src/components/maps/RideTrackingMap.tsx</td>
+          <td><code>shouldAnimate</code> changed from <code>rideStatus === 'ongoing'</code> to <code>['matched','driver_en_route','ongoing'].includes(rideStatus)</code>.</td>
+          <td>Map driver-marker animation starts when matched/en route, not only when ongoing.</td>
+        </tr>
+        <tr>
+          <td class="mono">file_creation_report.md</td>
+          <td>Added Phase 70 section (orders 513-520) documenting all modified files.</td>
+          <td>Documentation of the change set.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="coverage-matrix">2. Coverage Matrix (Existing vs. New)</h2>
+  <p>Existing Pakyawan E2E files: <code>pakyawan-share-ride.spec.ts</code>, <code>pakyawan-group-detail-page.spec.ts</code>, <code>pakyawan-passenger-driver-flow.spec.ts</code>, <code>pakyawan-full-workflow.spec.ts</code>, <code>pakyawan-join-logic.spec.ts</code>, <code>pakyawan-phase3-pay-rate-receipt.spec.ts</code>.</p>
+  <table>
+    <thead><tr><th style="width:40%">Committed change</th><th style="width:16%">Status</th><th style="width:44%">Covered by existing test?</th></tr></thead>
+    <tbody>
+      <tr><td>RideSerializer <code>pakyawan_group_id</code> field</td><td><span class="badge badge-gap">NEW</span></td><td>No &mdash; no test asserts the field is present on the ride resource.</td></tr>
+      <tr><td>TypeScript <code>is_shared</code> / <code>pakyawan_group_id</code> types</td><td><span class="badge badge-covered">COVERED</span></td><td>Types only; verified transitively by routing behavior tests.</td></tr>
+      <tr><td>Driver accept routing (shared &rarr; Pakyawan tracking page)</td><td><span class="badge badge-gap">NEW</span></td><td>No &mdash; no test exercises a driver accepting a ride request from RideRequestCard.</td></tr>
+      <tr><td>Driver accept routing (non-shared &rarr; /driver/rides/:id)</td><td><span class="badge badge-gap">NEW</span></td><td>No &mdash; regression guard for single-ride accept.</td></tr>
+      <tr><td>Badge matched&rarr;Matching (with driver) / Closed (without driver)</td><td><span class="badge badge-gap">PARTIAL</span></td><td>Full workflow asserts <code>text=MATCHED</code> but not the driver-dependant <code>Matching</code>/<code>Closed</code> label on either page.</td></tr>
+      <tr><td>Map gate matched / driver_en_route / ongoing</td><td><span class="badge badge-gap">PARTIAL</span></td><td>Full workflow asserts map only when ONGOING, not when MATCHED or driver_en_route.</td></tr>
+      <tr><td>Waiting spinner card (matched/driver_en_route, no position)</td><td><span class="badge badge-gap">NEW</span></td><td>No &mdash; not tested on driver or passenger page.</td></tr>
+      <tr><td>PakyawanPage forming-only filter</td><td><span class="badge badge-gap">PARTIAL</span></td><td>Existing tests list forming groups but never assert a matched/non-forming group is excluded.</td></tr>
+      <tr><td>Join guard (error toast, no API call when not forming)</td><td><span class="badge badge-gap">NEW</span></td><td>No &mdash; join logic tested via API, never via the UI guard/toast.</td></tr>
+      <tr><td>RideTrackingMap animation gate</td><td><span class="badge badge-gap">NEW</span></td><td>No &mdash; animation start condition not asserted for matched/driver_en_route.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="gap-analysis">3. Coverage Gap Analysis</h2>
+  <div class="note">
+    <strong>Highest-priority gaps (user-facing behavior introduced by this commit):</strong>
+    <ul>
+      <li><strong>Driver accept routing</strong> is the core routing behavior of this commit and is entirely untested at the browser level.</li>
+      <li><strong>Badge transition</strong> (Matching vs Closed) and <strong>waiting spinner</strong> are new UI states on both tracking pages with no coverage.</li>
+      <li><strong>Map gate expansion</strong> means the map now appears at MATCHED and driver_en_route &mdash; previously untested states for map visibility.</li>
+      <li><strong>PakyawanPage join guard</strong> prevents non-forming joins client-side; the error-toast behavior is untested.</li>
+    </ul>
+  </div>
+  <p>Existing tests that remain valid and should <em>not</em> be changed: booking→group creation, passenger join, owner leave/transfer/cancel, full pay→rate→receipt flow, decline→FORMING, and the ONGOING map check. These are regression anchors and should continue to pass.</p>
+
+  <h2 id="test-cases">4. Proposed Playwright E2E Test Cases</h2>
+  <p>New tests should live in a new file <code>frontend/e2e/pakyawan-scope-changes.spec.ts</code> (recommended) so the scope changes are tested independently of the existing suite. Each test uses the established pattern: backend API calls via <code>page.request.*</code> to http://localhost:8000, auth tokens in localStorage via <code>page.addInitScript</code>, UI assertions via <code>page.goto</code> + <code>expect</code>.</p>
+
+  <div class="card">
+    <h3>TC-1 &mdash; Driver accepts shared ride &rarr; routed to DriverPakyawanTrackingPage</h3>
+    <p><strong>Change covered:</strong> DriverDashboardPage.handleRideAccepted conditional routing + RideSerializer pakyawan_group_id field.</p>
+    <p><strong>Preconditions:</strong> Driver (+639210000002) online, accredited, accepts_pakyawan=true. A passenger (Sofia +639210000009) has a shared jeepney ride REQUESTED with a Pakyawan group in FORMING. The ride request appears in the driver's RideRequestCard modal.</p>
+    <p><strong>Steps:</strong></p>
+    <ol>
+      <li>API: driver logs in, goes online.</li>
+      <li>API: passenger books shared ride (is_shared=true), creates Pakyawan group.</li>
+      <li>API: driver matches to the group (sets ride status MATCHED, ride.driver set).</li>
+      <li>UI: driver navigates to /driver/dashboard with tokens; ride request modal appears.</li>
+      <li>UI: click Accept on the shared ride request.</li>
+      <li><strong>Assert:</strong> URL becomes <code>/driver/pakyawan/groups/{groupId}</code> (not /driver/rides/:id).</li>
+      <li><strong>Assert:</strong> page shows <code>h1="Pakyawan Group"</code> and <code>text="You are the driver"</code>.</li>
+      <li><strong>Assert (API):</strong> GET /passenger/rides/{rideId}/ includes <code>pakyawan_group_id</code> matching the group.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3>TC-2 &mdash; Driver accepts non-shared ride &rarr; routed to /driver/rides/:id (regression guard)</h3>
+    <p><strong>Change covered:</strong> DriverDashboardPage.handleRideAccepted else-branch (single-ride path unchanged).</p>
+    <p><strong>Preconditions:</strong> Driver online. A passenger has a non-shared (is_shared=false) ride REQUESTED.</p>
+    <p><strong>Steps:</strong></p>
+    <ol>
+      <li>API: driver logs in, goes online; passenger books non-shared ride.</li>
+      <li>UI: driver on /driver/dashboard, ride request modal appears.</li>
+      <li>UI: click Accept.</li>
+      <li><strong>Assert:</strong> URL becomes <code>/driver/rides/{rideId}</code>.</li>
+      <li><strong>Assert:</strong> page shows single-ride tracking header, not Pakyawan group page.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3>TC-3 &mdash; Driver tracking page badge: Matching vs Closed</h3>
+    <p><strong>Change covered:</strong> DriverPakyawanTrackingPage badge mapping <code>matched &rarr; (ride?.driver ? 'Matching' : 'Closed')</code>.</p>
+    <p><strong>Preconditions:</strong> Pakyawan group in FORMING, driver matched to it.</p>
+    <p><strong>Steps (Matching):</strong></p>
+    <ol>
+      <li>API: driver matches to group with ride.driver set.</li>
+      <li>UI: driver on /driver/pakyawan/groups/{groupId}.</li>
+      <li><strong>Assert:</strong> badge text is <code>Matching</code> (variant success).</li>
+    </ol>
+    <p><strong>Steps (Closed):</strong></p>
+    <ol>
+      <li>API: driver matches to group but ride.driver is null (simulate unmatched driver).</li>
+      <li>UI: driver on group page.</li>
+      <li><strong>Assert:</strong> badge text is <code>Closed</code>.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3>TC-4 &mdash; Passenger group detail page badge: Matching vs Closed</h3>
+    <p><strong>Change covered:</strong> PakyawanGroupDetailPage same badge mapping.</p>
+    <p><strong>Assert:</strong> same as TC-3 but on /passenger/pakyawan/groups/{groupId}, checking <code>text="Matching"</code> when ride.driver set and <code>text="Closed"</code> when not.</p>
+  </div>
+
+  <div class="card">
+    <h3>TC-5 &mdash; Live tracking map renders at MATCHED and driver_en_route (not only ONGOING)</h3>
+    <p><strong>Change covered:</strong> Both tracking pages map gate <code>['matched','driver_en_route','ongoing']</code>.</p>
+    <p><strong>Preconditions:</strong> Group matched, ride has pickup/dropoff locations.</p>
+    <p><strong>Steps:</strong></p>
+    <ol>
+      <li>UI: driver on /driver/pakyawan/groups/{groupId} with status matched.</li>
+      <li><strong>Assert:</strong> <code>.leaflet-container</code> visible (map rendered).</li>
+      <li>API: set ride status driver_en_route; UI: driver page.</li>
+      <li><strong>Assert:</strong> map visible.</li>
+      <li>API: set ride status ongoing.</li>
+      <li><strong>Assert:</strong> map visible (regression anchor).</li>
+    </ol>
+    <p>Repeat on passenger page (/passenger/pakyawan/groups/{groupId}).</p>
+  </div>
+
+  <div class="card">
+    <h3>TC-6 &mdash; Waiting spinner card before driver position arrives</h3>
+    <p><strong>Change covered:</strong> Waiting UI card on DriverPakyawanTrackingPage and PakyawanGroupDetailPage (shown when status matched/driver_en_route AND no mapDriverPosition).</p>
+    <p><strong>Preconditions:</strong> Ride status matched or driver_en_route, mapDriverPosition = null (no WebSocket driver_location yet).</p>
+    <p><strong>Steps:</strong></p>
+    <ol>
+      <li>UI: driver on /driver/pakyawan/groups/{groupId}, status matched, no driver location pushed.</li>
+      <li><strong>Assert:</strong> card with title <code>"Waiting for Driver"</code> visible; spinner <code>animate-spin</code> present; text <code>"Driver is on the way to pickup."</code>.</li>
+      <li><strong>Assert:</strong> no <code>.leaflet-container</code> yet (map not rendered without position &mdash; optional, depends on mapPassengerPosition availability).</li>
+      <li>API: push driver_location WebSocket event (or set driverPosition via API); UI re-renders.</li>
+      <li><strong>Assert:</strong> waiting card gone; map rendered.</li>
+    </ol>
+    <p>Repeat on passenger page.</p>
+  </div>
+
+  <div class="card">
+    <h3>TC-7 &mdash; PakyawanPage lists only forming groups (forming-only filter)</h3>
+    <p><strong>Change covered:</strong> PakyawanPage listing filter <code>g.group_status === 'forming'</code>.</p>
+    <p><strong>Preconditions:</strong> Passenger (Coco +639210000021 or similar) logged in. One FORMING group and one MATCHED group exist (created by other passengers).</p>
+    <p><strong>Steps:</strong></p>
+    <ol>
+      <li>API: create a FORMING group (passenger A) and a MATCHED group (passenger B, driver matched).</li>
+      <li>UI: passenger C on /passenger/pakyawan.</li>
+      <li><strong>Assert:</strong> the FORMING group's direction text is visible.</li>
+      <li><strong>Assert:</strong> the MATCHED group's direction text is NOT visible (<code>not.toBeVisible()</code>).</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3>TC-8 &mdash; Join guard: error toast when joining non-forming group, no API call</h3>
+    <p><strong>Change covered:</strong> PakyawanPage join guard <code>group?.group_status !== 'forming'</code> &rarr; error toast.</p>
+    <p><strong>Preconditions:</strong> A MATCHED Pakyawan group exists and is visible (or directly navigated to).</p>
+    <p><strong>Steps:</strong></p>
+    <ol>
+      <li>UI: passenger navigates to Pakyawan page; locate a group whose status is not forming (or simulate by setting group status to matched via API first).</li>
+      <li>UI: click Join Group on that group.</li>
+      <li><strong>Assert:</strong> error toast appears: <code>"Group is closed to new members."</code>.</li>
+      <li><strong>Assert (API):</strong> matched_seats did NOT increase (joinGroup API was not called).</li>
+      <li><strong>Assert:</strong> user remains on /passenger/pakyawan (no redirect to group detail).</li>
+    </ol>
+    <p>Positive control: clicking Join on a FORMING group shows success toast <code>"Joined group!"</code> and increments matched_seats.</p>
+  </div>
+
+  <div class="card">
+    <h3>TC-9 &mdash; RideTrackingMap animation gate (matched / driver_en_route / ongoing)</h3>
+    <p><strong>Change covered:</strong> RideTrackingMap <code>shouldAnimate = ['matched','driver_en_route','ongoing'].includes(rideStatus)</code>.</p>
+    <p><strong>Preconditions:</strong> Map rendered with driverPosition set; rideStatus settable via the page state (hard to set via UI alone; can assert animation class presence).</p>
+    <p><strong>Steps:</strong></p>
+    <ol>
+      <li>UI: driver on /driver/pakyawan/groups/{groupId}, status matched, driverPosition set.</li>
+      <li><strong>Assert:</strong> map driver marker has animation (e.g. marker element present with leaflet animation classes, or animate-pulse indicator visible near map header).</li>
+      <li>Set status to driver_en_route; assert animation still active.</li>
+      <li>Set status to ongoing; assert animation still active (regression).</li>
+      <li>Set status to completed; assert animation stops (boundary).</li>
+    </ol>
+    <p><em>Note:</em> if direct animation-class assertion is fragile, cover via TC-5 (map presence) which implies animation enablement.</p>
+  </div>
+
+  <h2 id="test-data">5. Test Data &amp; Accounts</h2>
+  <table>
+    <thead><tr><th style="width:26%">Account</th><th style="width:22%">Phone</th><th style="width:52%">Role in scope-change tests</th></tr></thead>
+    <tbody>
+      <tr><td>Juan Dela Cruz Jr (driver)</td><td>+639210000002</td><td>Driver accept routing, driver tracking page badge/map/waiting card.</td></tr>
+      <tr><td>Sofia Garcia (passenger)</td><td>+639210000009</td><td>Group creator/owner; passenger detail page badge/map/waiting card; forming filter.</td></tr>
+      <tr><td>Mark Bautista (passenger)</td><td>+639210000011</td><td>Joining passenger; join guard negative test.</td></tr>
+      <tr><td>Coco Martin (passenger)</td><td>09557654321</td><td>Alternate passenger for forming-filter / join-guard tests.</td></tr>
+      <tr><td>Julia Montez (passenger)</td><td>09921146616</td><td>Alternate passenger.</td></tr>
+    </tbody>
+  </table>
+  <p class="meta">Password for all: TestPass123! (DEBUG mode OTP returned in login response, as in existing tests.)</p>
+
+  <h2 id="execution-notes">6. Execution Notes &amp; Dependencies</h2>
+  <ul>
+    <li><strong>Servers required:</strong> Daphne ASGI on http://localhost:8000 (WebSocket + HTTP), Redis channel layer on 6379, frontend dev server on http://localhost:5173.</li>
+    <li><strong>Prerequisite data:</strong> RideMode jeepney must have is_shared=true (setup_test_data.py); driver +639210000002 must have accepts_pakyawan=true and verified accreditation.</li>
+    <li><strong>Test isolation:</strong> each test creates its own ride/group via API and cleans up (cancel group) in test.afterEach to avoid accumulating data that breaks the forming-filter test (TC-7).</li>
+    <li><strong>WebSocket:</strong> waiting-card disappearance (TC-6) depends on a driver_location WebSocket event; if WebSocket is not deterministic in the test environment, drive mapDriverPosition via direct API + page reload as fallback.</li>
+    <li><strong>Timing:</strong> keep existing <code>page.waitForTimeout(3000)</code> patterns after navigation to allow React render + initial API load; use <code>waitForURL</code> for routing assertions.</li>
+    <li><strong>Selectors:</strong> follow existing conventions &mdash; <code>page.getByRole('button', { name: '...' })</code>, <code>page.getByText('...')</code>, <code>page.locator('.leaflet-container')</code>, <code>[role="alert"]</code> for toasts.</li>
+    <li><strong>Order of execution:</strong> run TC-1/TC-2 (routing) first as they validate the core commit; then badge/map/waiting (TC-3 to TC-6); then PakyawanPage filter/guard (TC-7, TC-8); then map animation (TC-9).</li>
+  </ul>
+
+  <div class="ok">
+    <strong>Scope decision:</strong> 9 new test cases across 1 new E2E file. No changes to existing test files required. Estimated coverage: closes all user-facing behavioral gaps introduced by cd1ca7d while leaving existing regression anchors untouched.
+  </div>
+</div>
+</body>
+</html>
