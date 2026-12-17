@@ -1720,3 +1720,24 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - Ran `python setup_test_data.py` successfully — all LGU entities created.
 - Verified in DB: 2 LGU units, 1 LGU officer profile (+639210000008), 1 vehicle (ABC-1234), 1 driver accreditation (verified, badge MM-QC-2026-00001), 1 vehicle inspection (passed), 1 franchise (active, FR-2026-QC-001234).
 - LGU officer +639210000008 can now authenticate and operate in driver accreditation and franchise review workflows.
+
+---
+
+## Phase 68: Additional LGU Units for Driver Registration LGU Selection Dropdown
+
+**Commit:** `c8081ca` — 2026-12-17 09:15:13 +0800 — "feat: seed additional LGU units for driver registration LGU Selection dropdown"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 511 | `setup_test_data.py` | 2026-12-17 09:15:13 | c8081ca | 2026-12-17 09:15:13 +0800 | feat: seed additional LGU units for driver registration LGU Selection dropdown | ./backend/ | Added 6 more LGU units (Makati MM-MKT-001, Pasig MM-PSG-001, Taguig MM-TAG-001, Cebu City CB-CEB-001, Davao City DS-DVO-001, Bacolod City NO-BCD-001) to create_lgu_test_data(), bringing total to 8 LGU units available as choices in driver registration Step 5 LGU Selection dropdown via public GET /api/v1/driver/lgu/units/ endpoint |
+
+**Errors encountered:**
+- None — additional LGU units added cleanly using get_or_create() without affecting existing LGU units or other test data.
+
+**Applied fix:**
+- `backend/setup_test_data.py` — added `lgu_data` list with 6 additional LGU units and a loop using get_or_create() to create them, so the driver registration Step 5 LGU Selection dropdown has the full set of LGU choices matching the frontend fallback list (Manila, Quezon City, Makati, Pasig, Taguig, Cebu City, Davao City, Bacolod City).
+
+**Verification:**
+- Ran `python setup_test_data.py` successfully — all 6 new LGU units created.
+- Verified via `curl http://localhost:8000/api/v1/driver/lgu/units/` — returns count: 8 with all LGU units (Quezon City, City of Manila, City of Makati, City of Pasig, City of Taguig, Cebu City, Davao City, Bacolod City).
+- Driver registration Step 5 LGU Selection dropdown will now show all 8 LGU units when fetching from the backend API.
