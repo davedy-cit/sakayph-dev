@@ -152,13 +152,13 @@ export const RegisterPage: React.FC = () => {
       await verifyOTP(formData.phone_number, otp, 'registration');
       showToast({ type: 'success', title: 'Account activated!', message: 'Your account is now active.' });
       // Redirect based on user role: drivers go to accreditation registration,
-      // passengers to booking, LGU officers to their dashboard
+      // passengers to dashboard, LGU officers to their dashboard
       if (formData.user_type === 'driver') {
         navigate('/driver/registration');
       } else if (formData.user_type === 'lgu_officer') {
         navigate('/lgu/dashboard');
       } else {
-        navigate('/passenger/book');
+        navigate('/passenger/dashboard');
       }
     } catch (error: any) {
       setOtpError(error.response?.data?.detail || 'Invalid OTP. Please try again.');
