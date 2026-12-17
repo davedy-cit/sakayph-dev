@@ -142,7 +142,12 @@ export const DriverDashboardPage: React.FC = () => {
     setRideRequests(prev => prev.filter(r => r.id !== acceptedRide.id));
     loadProfile();
     showToast({ type: 'success', title: 'Ride Accepted', message: 'You are now matched with a passenger.' });
-    navigate(`/driver/rides/${acceptedRide.id}`);
+
+    if (acceptedRide.is_shared && acceptedRide.pakyawan_group_id) {
+      navigate(`/driver/pakyawan/groups/${acceptedRide.pakyawan_group_id}`);
+    } else {
+      navigate(`/driver/rides/${acceptedRide.id}`);
+    }
   }, [showToast, loadProfile, navigate]);
 
   const handleRideDeclined = useCallback((rideId: string) => {

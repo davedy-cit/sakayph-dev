@@ -160,10 +160,10 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
   );
 
   // Animation effect: move vehicle from pickup to dropoff based on ETA.
-  // Only runs while ride is ongoing and no real-time WebSocket driver position is available.
+  // Runs while ride is matched / driver_en_route / ongoing and no real-time WebSocket driver position is available.
   useEffect(() => {
     const shouldAnimate =
-      rideStatus === 'ongoing' &&
+      ['matched', 'driver_en_route', 'ongoing'].includes(rideStatus) &&
       !!passengerPosition &&
       !!dropoffPosition &&
       !!etaMinutes &&

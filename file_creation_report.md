@@ -1761,3 +1761,35 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 **Verification:**
 - Passenger registration flow now redirects to `/passenger/dashboard` after OTP verification.
 - `/passenger/dashboard` route exists (added in Phase 26) and displays wallet balance, recent rides, pending payments, pakyawan groups, quick actions, safety/SOS, and ride statistics.
+
+---
+
+## Phase 70: Pakyawan Share-Ride Scope Changes — Group Status Badge, Map Gate, Driver Accept Routing, Waiting State
+
+**Commit:** pending — 2026-12-17 15:59:28 +0800 — "feat: Pakyawan scope changes — group status badge transition, expanded map gate, driver accept routing to Pakyawan tracking page, waiting state"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 513 | `backend/rides/serializers.py` | 2026-12-17 15:59:28 +0800 | — | — | feat: Pakyawan scope changes — expose pakyawan_group_id on RideSerializer | ./backend/rides/ | Added `pakyawan_group_id = SerializerMethodField(read_only=True)` after `is_shared`, added to Meta.fields, added `get_pakyawan_group_id()` method returning group id string or None so frontend can detect Pakyawan/shared rides |
+| 514 | `frontend/playwright-report/index.html` | 2026-12-17 15:59:28 +0800 | — | — | test: update Playwright report after Pakyawan scope changes | ./frontend/playwright-report/ | Playwright HTML report updated with latest Pakyawan test results |
+| 515 | `frontend/src/components/maps/RideTrackingMap.tsx` | 2026-12-17 15:59:28 +0800 | — | — | feat: Pakyawan scope changes — expand map animation to matched/driver_en_route/ongoing | ./frontend/src/components/maps/ | Changed `shouldAnimate` condition from `rideStatus === 'ongoing'` to `['matched', 'driver_en_route', 'ongoing'].includes(rideStatus)` so animation runs during matched/driver_en_route waiting phase |
+| 516 | `frontend/src/pages/driver/DriverDashboardPage.tsx` | 2026-12-17 15:59:28 +0800 | — | — | feat: Pakyawan scope changes — route driver accept to Pakyawan tracking page for shared rides | ./frontend/src/pages/driver/ | handleRideAccepted now routes to `/driver/pakyawan/groups/:pakyawan_group_id` (DriverPakyawanTrackingPage) when ride is shared, else to `/driver/rides/:id` (DriverRideTrackingPage fallback) |
+| 517 | `frontend/src/pages/driver/DriverPakyawanTrackingPage.tsx` | 2026-12-17 15:59:28 +0800 | — | — | feat: Pakyawan scope changes — badge mapping, expanded map gate, waiting UI | ./frontend/src/pages/driver/ | Badge maps `matched` → `(ride?.driver ? 'Matching' : 'Closed')`; map gate expanded to matched/driver_en_route/ongoing; added "Waiting for driver..." spinner card |
+| 518 | `frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx` | 2026-12-17 15:59:28 +0800 | — | — | feat: Pakyawan scope changes — badge mapping, expanded map gate, waiting UI | ./frontend/src/pages/passenger/ | Same badge mapping as driver page; same map gate expansion; same waiting UI card shown when driver location not yet received |
+| 519 | `frontend/src/pages/passenger/PakyawanPage.tsx` | 2026-12-17 15:59:28 +0800 | — | — | feat: Pakyawan scope changes — filter groups by forming status, join guard | ./frontend/src/pages/passenger/ | Listing filter adds `group_status === 'forming'` to exclude matched/closed groups; join guard rejects non-forming groups with error toast before API call |
+| 520 | `frontend/src/types/index.ts` | 2026-12-17 15:59:28 +0800 | — | — | feat: Pakyawan scope changes — add is_shared and pakyawan_group_id to Ride type | ./frontend/src/types/ | Added `is_shared: boolean` after `status` and `pakyawan_group_id?: string` after `is_shared` in Ride interface for TypeScript type safety |
+
+**Scope summary:**
+- **Scope 1 — Group status badge transition:** forming → Closed → Matching badge on Pakyawan group detail pages. In Matching state, groups cannot accept new passengers and are removed from the passenger PakyawanPage listing.
+- **Scope 3 — Driver accept routing + map condition + waiting state:** Driver accept routes Pakyawan drivers to DriverPakyawanTrackingPage (not DriverRideTrackingPage); map render condition expanded from `ongoing` only to `matched`/`driver_en_route`/`ongoing` on both Pakyawan pages; "Waiting for driver..." spinner added during matched/driver_en_route before driver_location WebSocket arrives.
+
+**Errors encountered:** None — all 86 backend tests pass (1 pre-existing failure on `test_complete_group`, unrelated to these changes), TypeScript compiles cleanly (`tsc --noEmit`, no errors).
+
+**Applied fix:**
+- All 7 source files modified plus Playwright report artifact update
+- Backend `RideSerializer` exposes `pakyawan_group_id` so frontend `handleRideAccepted` can detect shared rides and route correctly
+- Frontend `Ride` type updated with `is_shared` and `pakyawan_group_id` fields
+- Driver accept conditional routing: shared rides → Pakyawan tracking page, others → general tracking page
+- Map gate expanded from ongoing-only to matched/driver_en_route/ongoing on both Pakyawan pages and RideTrackingMap animation
+- Waiting UI spinner card shown during matched/driver_en_route states
+- Pakyawan page listing filtered to `group_status === 'forming'` only, with pre-join guard

@@ -600,6 +600,8 @@ export interface Ride {
   pickup_location: RideLocation;
   dropoff_location: RideLocation;
   status: RideStatus;
+  is_shared: boolean;
+  pakyawan_group_id?: string;
   is_trip_chain: boolean;
   leg_count: number;
   fare_estimate: string;

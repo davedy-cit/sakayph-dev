@@ -214,6 +214,7 @@ class RideSerializer(serializers.ModelSerializer):
     legs = RideLegSerializer(many=True, read_only=True)
     total_fare = serializers.SerializerMethodField()
     is_shared = serializers.BooleanField(read_only=True)
+    pakyawan_group_id = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Ride
@@ -230,6 +231,7 @@ class RideSerializer(serializers.ModelSerializer):
             'dropoff_location',
             'status',
             'is_shared',
+            'pakyawan_group_id',
             'is_trip_chain',
             'leg_count',
             'fare_estimate',
@@ -260,6 +262,13 @@ class RideSerializer(serializers.ModelSerializer):
         if obj.final_fare:
             return obj.final_fare
         return obj.calculate_total_fare()
+
+    def get_pakyawan_group_id(self, obj):
+        """Return the Pakyawan group ID if this ride belongs to one."""
+        try:
+            return str(obj.pakyawan_group.id)
+        except PakyawanGroup.DoesNotExist:
+            return None
 
 
 # ==================== Ride List Serializer ====================

@@ -26,7 +26,10 @@ export const PakyawanPage: React.FC = () => {
     try {
       const data = await pakyawanApi.listGroups();
       // Filter out groups the current user created or already joined (is_owner)
-      const availableGroups = data.filter((g) => g.is_owner !== true);
+      // and groups no longer forming (matched/closed groups are removed from listing)
+      const availableGroups = data.filter(
+        (g) => g.is_owner !== true && g.group_status === 'forming'
+      );
       setGroups(availableGroups);
       setCreateError(null);
     } catch (error) {
@@ -56,6 +59,11 @@ export const PakyawanPage: React.FC = () => {
 
   const handleJoinGroup = async (groupId: string) => {
     try {
+      const group = groups.find((g) => g.id === groupId);
+      if (group?.group_status !== 'forming') {
+        showToast({ type: 'error', title: 'Group is closed to new members.' });
+        return;
+      }
       const result = await pakyawanApi.joinGroup({ group_id: groupId });
       // Update the joined group's matched_seats from the API response
       setGroups((prev) =>

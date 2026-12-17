@@ -481,10 +481,12 @@ export const PakyawanGroupDetailPage: React.FC = () => {
 
   const isOwner = group.is_owner === true;
   const availableSeats = group.max_seats - group.matched_seats;
-  const statusLabel = group.group_status
-    .split('_')
-    .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-    .join(' ');
+  const statusLabel = group.group_status === 'matched'
+    ? (ride?.driver ? 'Matching' : 'Closed')
+    : group.group_status
+        .split('_')
+        .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
+        .join(' ');
 
   // Transfer member options (exclude current owner)
   const transferMembers = fareShares
@@ -609,8 +611,26 @@ export const PakyawanGroupDetailPage: React.FC = () => {
         </CardFooter>
       </Card>
 
-      {/* Live tracking map (ongoing only) */}
-      {ride && ride.status === 'ongoing' && (
+      {/* Waiting for driver state (matched / driver_en_route, no live position yet) */}
+      {ride &&
+        ['matched', 'driver_en_route'].includes(ride.status) &&
+        !mapDriverPosition && (
+        <Card className="border-amber-200 bg-amber-50">
+          <CardHeader
+            title="Waiting for Driver"
+            subtitle="The driver has accepted your group and is heading to your pickup."
+          />
+          <CardContent className="flex items-center gap-3">
+            <span className="w-4 h-4 border-4 border-amber-300 border-t-transparent rounded-full animate-spin" />
+            <span className="text-sm text-amber-800">
+              Driver is on the way to pickup.
+            </span>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Live tracking map (matched / driver_en_route / ongoing) */}
+      {ride && ['matched', 'driver_en_route', 'ongoing'].includes(ride.status) && (
         <Card>
           <CardHeader title="Live Tracking" subtitle="Real-time driver location" />
           <CardContent>
