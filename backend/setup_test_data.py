@@ -19,6 +19,7 @@ from datetime import timedelta
 from decimal import Decimal
 from rides.models import Ride, RideMode, Location, RideLeg
 from analytics.models import SurgePeriod, Rating, WeatherAlert, AutoSurgeTrigger, SurgeNotification
+from drivers.models import Vehicle, LGUUnit, LGUOfficerProfile, DriverAccreditation, Franchise, VehicleInspection
 
 User = get_user_model()
 
@@ -342,6 +343,153 @@ def create_pagasa_test_data():
     print("PAGASA test data setup complete!")
 
 
+def create_lgu_test_data():
+    """Create test data for LGU accreditation and franchise workflows."""
+    print("\nSetting up LGU test data...")
+
+    admin_user = User.objects.filter(user_role='admin').first()
+    driver = User.objects.filter(phone='+639172222222').first()
+
+    # Create LGU units
+    qc_unit, created = LGUUnit.objects.get_or_create(
+        code='MM-QC-001',
+        defaults={
+            'name': 'Quezon City',
+            'lgu_type': LGUUnit.LGUType.CITY,
+            'province': 'Metro Manila',
+            'region': 'National Capital Region',
+            'contact_email': 'lgu@quezoncity.gov.ph',
+            'contact_phone': '+63289884000',
+            'address': 'Quezon City Hall, Elliptical Road, Diliman, Quezon City',
+            'is_active': True,
+        }
+    )
+    if created:
+        print(f"Created LGU unit: {qc_unit.name}")
+
+    mnl_unit, created = LGUUnit.objects.get_or_create(
+        code='MM-MNL-001',
+        defaults={
+            'name': 'City of Manila',
+            'lgu_type': LGUUnit.LGUType.CITY,
+            'province': 'Metro Manila',
+            'region': 'National Capital Region',
+            'contact_email': 'lgu@manila.gov.ph',
+            'contact_phone': '+63285273366',
+            'address': 'Manila City Hall, Ermita, Manila',
+            'is_active': True,
+        }
+    )
+    if created:
+        print(f"Created LGU unit: {mnl_unit.name}")
+
+    # Create LGU officer user (+639210000008 - used in E2E tests)
+    lgu_officer, created = User.objects.get_or_create(
+        phone='+639210000008',
+        defaults={
+            'full_name': 'LGU Officer Quezon City',
+            'email': 'officer@quezoncity.gov.ph',
+            'user_role': 'lgu_officer',
+            'account_status': 'active',
+            'is_staff': False,
+            'is_superuser': False,
+        }
+    )
+    if created:
+        lgu_officer.set_password('LGUOfficerPass123!')
+        lgu_officer.save()
+        print(f"Created LGU officer: {lgu_officer.phone}")
+    else:
+        print(f"LGU officer already exists: {lgu_officer.phone}")
+
+    # Link LGU officer to Quezon City unit
+    officer_profile, created = LGUOfficerProfile.objects.get_or_create(
+        user=lgu_officer,
+        defaults={
+            'lgu_unit': qc_unit,
+            'position': 'Transport Regulation Officer',
+            'is_active': True,
+        }
+    )
+    if created:
+        print(f"Created LGU officer profile: {officer_profile.user.full_name} -> {officer_profile.lgu_unit.code}")
+
+    # Create a vehicle for the driver (needed for Franchise)
+    if driver:
+        vehicle, created = Vehicle.objects.get_or_create(
+            plate_number='ABC-1234',
+            defaults={
+                'driver': driver,
+                'vehicle_type': Vehicle.VehicleType.TRICYCLE,
+                'brand': 'Yamaha',
+                'model': 'Mio Sporty',
+                'color': 'Black',
+                'year': 2023,
+                'seat_capacity': 3,
+                'status': Vehicle.VehicleStatus.ACTIVE,
+                'is_primary': True,
+                'or_number': 'OR-2023-001234',
+                'cr_number': 'CR-2023-001234',
+                'or_expiry': timezone.now().date() + timedelta(days=365),
+                'cr_expiry': timezone.now().date() + timedelta(days=365),
+                'insurance_expiry': timezone.now().date() + timedelta(days=365),
+            }
+        )
+        if created:
+            print(f"Created vehicle: {vehicle.plate_number} for driver {driver.full_name}")
+
+        # Create driver accreditation
+        accreditation, created = DriverAccreditation.objects.get_or_create(
+            driver=driver,
+            defaults={
+                'lgu_unit': qc_unit,
+                'badge_number': 'MM-QC-2026-00001',
+                'accreditation_status': DriverAccreditation.AccreditationStatus.VERIFIED,
+                'issued_at': timezone.now() - timedelta(days=30),
+                'expires_at': timezone.now() + timedelta(days=335),
+                'verified_by': lgu_officer,
+                'verified_at': timezone.now() - timedelta(days=30),
+                'lgu_officer_notes': 'Accredited after document review.',
+            }
+        )
+        if created:
+            print(f"Created driver accreditation: {accreditation.badge_number} for {driver.full_name}")
+
+        # Create vehicle inspection
+        inspection, created = VehicleInspection.objects.get_or_create(
+            vehicle=vehicle,
+            inspection_date=timezone.now().date() - timedelta(days=30),
+            defaults={
+                'next_inspection_due': timezone.now().date() + timedelta(days=335),
+                'inspection_center': 'Quezon City MVIS Center',
+                'inspector_name': 'Maria Santos',
+                'result': VehicleInspection.InspectionResult.PASSED,
+                'notes': 'Vehicle passed annual inspection.',
+            }
+        )
+        if created:
+            print(f"Created vehicle inspection: {inspection.vehicle.plate_number} - {inspection.result}")
+
+        # Create franchise
+        franchise, created = Franchise.objects.get_or_create(
+            franchise_number='FR-2026-QC-001234',
+            defaults={
+                'vehicle': vehicle,
+                'lgu_unit': qc_unit,
+                'issued_at': timezone.now().date() - timedelta(days=60),
+                'expires_at': timezone.now().date() + timedelta(days=290),
+                'status': Franchise.FranchiseStatus.ACTIVE,
+                'route_covered': 'Quezon City - Cubao to Fairview route',
+                'notes': 'Active franchise for tricycle operation.',
+            }
+        )
+        if created:
+            print(f"Created franchise: {franchise.franchise_number} for vehicle {vehicle.plate_number}")
+
+    print("LGU test data setup complete!")
+
+
 if __name__ == '__main__':
     create_test_data()
     create_pagasa_test_data()
+    create_lgu_test_data()
