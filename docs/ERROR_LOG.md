@@ -2481,6 +2481,31 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 ---
 
+### 122. Pakyawan Scope Changes E2E Test — Strict Mode Violation, NodeList Missing .some(), and Stale Driver Active Ride Blocking (2026-12-17)
+
+**Error 1**: `getByText('Matching', { exact: false })` strict mode violation — resolved to 3 elements (badge `<span>` plus two parent `<p>` elements containing "Matching" substring), causing TC-3 to fail in `frontend/e2e/pakyawan-scope-changes.spec.ts`.
+
+**Fix**: Changed selector to exact match `getByText('Matching', { exact: true })` in both TC-3 and TC-4 test blocks.
+
+**Error 2**: `page.waitForFunction(...)` predicate threw `TypeError: toasts.some is not a function` — `document.querySelectorAll('[role="alert"]')` returns a `NodeList`, which does not have `.some()`.
+
+**Root Cause**: NodeList is not an Array and lacks `.some()`.
+
+**Fix**: Wrapped with `Array.from(...)` so the predicate operates on a proper Array: `Array.from(document.querySelectorAll('[role="alert"]'))`.
+
+**Error 3**: TC-2 ("Driver accepts non-shared ride") blocked by "You already have an active ride" error — driver Juan's MATCHED ride from TC-1 remained active in serial mode, preventing acceptance of a new ride.
+
+**Root Cause**: `test.afterEach` only cancelled Pakyawan groups via `cancelGroup()`, but did not cancel the driver's active rides. The MATCHED ride from TC-1 persisted into TC-2.
+
+**Fix**: Added driver active ride cancellation to `test.afterEach` in `frontend/e2e/pakyawan-scope-changes.spec.ts` — logs in as the driver, fetches all active rides via `GET /api/v1/driver/rides/`, and cancels each via `POST /api/v1/driver/rides/{ride_id}/cancel/` (best-effort).
+
+**Files**:
+- `frontend/e2e/pakyawan-scope-changes.spec.ts` — 3 fixes: exact match selectors (2 occurrences), `Array.from()` for toast NodeList, driver active ride cleanup in `test.afterEach`
+
+**Verification**: All 14 E2E tests pass (PASS 14, FAIL 0). TypeScript compiles cleanly (`npx tsc --noEmit`, no errors). Committed as `3eee025` "feat: add Playwright E2E tests for Pakyawan scope changes (commit cd1ca7d)".
+
+---
+
 **Last updated: 2026-12-17**
 *Fixed: Issues #108-#119 plus #120 (Pakyawan Join Logic Fix — any passenger can join any group without own ride, using group.ride)*
 *Fixed: Issues #108-#117 plus #118 (Driver Ride Request Decline — Declined Rides Reappear After Page Refresh) plus #119 (Pakyawan Join — "No Ride matches the given query" validation error)*

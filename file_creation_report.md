@@ -1793,3 +1793,28 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - Map gate expanded from ongoing-only to matched/driver_en_route/ongoing on both Pakyawan pages and RideTrackingMap animation
 - Waiting UI spinner card shown during matched/driver_en_route states
 - Pakyawan page listing filtered to `group_status === 'forming'` only, with pre-join guard
+
+---
+
+## Phase 71: Pakyawan Scope Changes E2E Tests, Documentation, and Error Logging
+
+**Commit:** `3eee025` — 2026-12-17 15:59:28 +0800 — "feat: add Playwright E2E tests for Pakyawan scope changes (commit cd1ca7d)"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 521 | `frontend/e2e/pakyawan-scope-changes.spec.ts` | 2026-12-17 | 3eee025 | 2026-12-17 | feat: add Playwright E2E tests for Pakyawan scope changes (commit cd1ca7d) | ./frontend/e2e/ | 14 Playwright E2E tests (TC-1 through TC-9) covering Pakyawan scope changes: driver accept routing (shared → Pakyawan tracking page, non-shared → /driver/rides/:id), group status badge transition (forming → Matching/Closed), RideTrackingMap animation gate (matched/driver_en_route/ongoing), waiting state spinner, forming-only group filter, join guard for non-forming groups, positive control toast + matched_seats increment. Includes driver active ride cleanup in test.afterEach. |
+| 522 | `frontend/e2e/pakyawan-scope-changes-test-scoping.html` | 2026-12-17 | 3eee025 | 2026-12-17 | feat: add Playwright E2E tests for Pakyawan scope changes (commit cd1ca7d) | ./frontend/e2e/ | HTML scoping document for Pakyawan scope changes Playwright E2E tests — details all 9 test cases (TC-1 through TC-9), coverage gaps identified from commit cd1ca7d, testing approach, prerequisites, and test account mapping. |
+| 523 | `memory/pakyawan-scope-changes-test-fixes.md` | 2026-12-17 | — | — | docs: document Pakyawan scope changes E2E test errors and fixes | ./memory/ | Documentation of 3 errors encountered and fixes applied during Pakyawan scope changes E2E test development: (1) strict mode violation on getByText('Matching') → exact match, (2) NodeList missing .some() → Array.from(), (3) stale driver active ride blocking serial mode → test.afterEach driver ride cancellation cleanup. |
+
+**Errors encountered during E2E test development:**
+
+- **TC-3/TC-4**: `getByText('Matching', { exact: false })` strict mode violation — resolved to 3 elements. Fixed with `{ exact: true }`.
+- **TC-5/TC-8**: `document.querySelectorAll('[role="alert"]')` returns NodeList without `.some()`. Fixed with `Array.from()`.
+- **TC-2 / Serial mode blocking**: Driver's MATCHED ride from TC-1 remained active, blocking TC-2. Fixed by adding driver active ride cleanup in `test.afterEach` (fetch all driver's active rides via `GET /api/v1/driver/rides/`, cancel each via `POST /api/v1/driver/rides/{ride_id}/cancel/`).
+
+**Verification:**
+- All 14 E2E tests pass (PASS 14, FAIL 0)
+- TypeScript compiles cleanly (`npx tsc --noEmit`, no errors)
+- Committed as `3eee025`
+
+Also updated `docs/ERROR_LOG.md` with entry #122 documenting the same 3 errors and fixes (commit pending).
