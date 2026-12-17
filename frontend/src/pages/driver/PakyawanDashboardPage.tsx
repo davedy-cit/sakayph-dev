@@ -46,6 +46,7 @@ export const PakyawanDashboardPage: React.FC = () => {
         )
       );
       showToast({ type: 'success', title: 'Driver matched to pakyawan group.' });
+      navigate(`/driver/pakyawan/groups/${groupId}`);
     } catch (error: any) {
       showToast({ type: 'error', title: error.response?.data?.error || 'Failed to match driver.' });
     } finally {

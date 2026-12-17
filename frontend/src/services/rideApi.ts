@@ -113,6 +113,12 @@ export const rideApi = {
     const response = await api.post(`/driver/rides/${rideId}/cancel/`, data);
     return response.data;
   },
+
+  // Get ride details (driver endpoint - driver can access their own rides)
+  getDriverRide: async (rideId: string): Promise<{ ride: Ride }> => {
+    const response = await api.get(`/driver/rides/${rideId}/`);
+    return response.data;
+  },
 };
 
 export default rideApi;

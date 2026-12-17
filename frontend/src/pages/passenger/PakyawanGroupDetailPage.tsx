@@ -11,6 +11,7 @@ import { ratingApi } from '../../services/analyticsApi';
 import { mapsService, decodePolyline } from '../../services/maps';
 import type { PakyawanGroup } from '../../types';
 import type { FareShare } from '../../types';
+import type { Rating } from '../../types';
 import type { StartVote } from '../../types';
 import type { LatLng, Ride } from '../../types';
 import { Button } from '../../components/ui/Button';
@@ -50,25 +51,32 @@ export const PakyawanGroupDetailPage: React.FC = () => {
   const [myFareShare, setMyFareShare] = useState<FareShare | null>(null);
   const { user } = useAuth();
 
-  const loadGroup = useCallback(async () => {
+  const loadGroup = useCallback(async (): Promise<PakyawanGroup | null> => {
     try {
       const data = await pakyawanApi.getGroup(groupId!);
       setGroup(data);
+      // Initialize startVote from group data so an in-progress vote is
+      // visible even if the WebSocket start_vote_opened event was missed
+      // (e.g. passenger navigates to the page after the driver opened the vote).
+      if (data.start_vote && data.start_vote.status === 'open') {
+        setStartVote(data.start_vote);
+      }
+      return data;
     } catch (err: any) {
       setError(err.response?.data?.error || 'Failed to load group.');
       showToast({ type: 'error', title: 'Failed to load group details.' });
+      return null;
     }
   }, [groupId, showToast]);
 
-  const loadRide = useCallback(async () => {
-    if (!group) return;
+  const loadRide = useCallback(async (rideId: string) => {
     try {
-      const response = await rideApi.getRide(group.ride);
+      const response = await rideApi.getRide(rideId);
       setRide(response.ride || response);
     } catch (err: any) {
       console.warn('Failed to load ride details:', err.response?.data?.error || err.message);
     }
-  }, [group]);
+  }, []);
 
   const loadFareShares = useCallback(async () => {
     if (!groupId) return;
@@ -81,13 +89,34 @@ export const PakyawanGroupDetailPage: React.FC = () => {
     }
   }, [groupId]);
 
+  const restoreMyRating = useCallback(async (rideId: string) => {
+    if (!rideId) return;
+    try {
+      const myRatings = await ratingApi.getMyRatings();
+      const rideRating = myRatings.find(
+        (r: Rating) => r.ride_id === rideId && r.rating_type === 'driver'
+      );
+      if (rideRating) {
+        setRating(rideRating.score);
+      }
+    } catch (err) {
+      console.warn('Failed to restore my rating:', err.message);
+    }
+  }, []);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
-    await loadGroup();
-    await loadRide();
-    await loadFareShares();
-    setLoading(false);
-  }, [loadGroup, loadRide, loadFareShares]);
+    try {
+      const groupData = await loadGroup();
+      if (groupData) {
+        await loadRide(groupData.ride);
+        await restoreMyRating(groupData.ride);
+      }
+      await loadFareShares();
+    } finally {
+      setLoading(false);
+    }
+  }, [loadGroup, loadRide, loadFareShares, restoreMyRating]);
 
   // Ref to keep latest loadAll for WebSocket/mount callbacks without triggering effect re-runs
   const loadAllRef = useRef(loadAll);
@@ -616,29 +645,32 @@ export const PakyawanGroupDetailPage: React.FC = () => {
             )}
 
             {/* Rate driver form (after payment, before rating) */}
-            {myFareShare?.is_paid && rating === 0 && (
+            {myFareShare?.is_paid && (
               <div className="p-4 bg-gray-50 rounded-lg border border-gray-100">
                 <h3 className="text-sm font-semibold text-gray-900 mb-3">
                   Rate Your Driver
                 </h3>
-                <div className="flex items-center gap-2">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <Button
-                      key={star}
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setRating(star)}
-                      className={`h-auto w-auto p-2 ${
-                        rating >= star
-                          ? 'text-sakay-green border-sakay-green bg-sakay-green/10'
-                          : 'text-gray-300 border-gray-300 hover:text-sakay-green hover:border-sakay-green'
-                      }`}
-                    >
-                      <Star className="w-5 h-5 fill-current" />
-                    </Button>
-                  ))}
-                  <span className="ml-2 text-sm text-gray-600">{rating} / 5</span>
-                </div>
+                {rating === 0 && (
+                  <div className="flex items-center gap-2">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Button
+                        key={star}
+                        variant="outline"
+                        size="sm"
+                        aria-label={`Rate ${star} star${star === 1 ? '' : 's'}`}
+                        onClick={() => setRating(star)}
+                        className={`h-auto w-auto p-2 ${
+                          rating >= star
+                            ? 'text-sakay-green border-sakay-green bg-sakay-green/10'
+                            : 'text-gray-300 border-gray-300 hover:text-sakay-green hover:border-sakay-green'
+                        }`}
+                      >
+                        <Star className="w-5 h-5 fill-current" />
+                      </Button>
+                    ))}
+                    <span className="ml-2 text-sm text-gray-600">{rating} / 5</span>
+                  </div>
+                )}
                 {rating > 0 && (
                   <Button
                     onClick={handleSubmitRating}

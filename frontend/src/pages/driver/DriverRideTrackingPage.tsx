@@ -42,11 +42,17 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
   const [mapDriverPosition, setMapDriverPosition] = useState<LatLng | null>(null);
   const mapPassengerPosition = useMemo<LatLng | null>(() => {
     if (!ride?.pickup_location) return null;
-    return [ride.pickup_location.latitude, ride.pickup_location.longitude];
+    return [
+      parseFloat(ride.pickup_location.latitude),
+      parseFloat(ride.pickup_location.longitude),
+    ];
   }, [ride]);
   const mapDropoffPosition = useMemo<LatLng | null>(() => {
     if (!ride?.dropoff_location) return null;
-    return [ride.dropoff_location.latitude, ride.dropoff_location.longitude];
+    return [
+      parseFloat(ride.dropoff_location.latitude),
+      parseFloat(ride.dropoff_location.longitude),
+    ];
   }, [ride]);
   const [mapRoutePolyline, setMapRoutePolyline] = useState<LatLng[] | null>(null);
 
@@ -127,7 +133,7 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
         }
 
         if (data.type === 'driver_location') {
-          setMapDriverPosition([data.lat, data.lng]);
+          setMapDriverPosition([parseFloat(data.lat), parseFloat(data.lng)]);
         }
 
         if (data.type === 'sos_triggered') {

@@ -298,6 +298,7 @@ class PakyawanGroupSerializer(serializers.ModelSerializer):
     group_status_display = serializers.CharField(source='get_group_status_display', read_only=True)
     is_owner = serializers.SerializerMethodField(read_only=True)
     owner = serializers.SerializerMethodField(read_only=True)
+    start_vote = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = PakyawanGroup
@@ -312,6 +313,7 @@ class PakyawanGroupSerializer(serializers.ModelSerializer):
             'group_status_display',
             'is_seeded',
             'is_owner',
+            'start_vote',
             'created_at',
             'updated_at',
         ]
@@ -333,6 +335,13 @@ class PakyawanGroupSerializer(serializers.ModelSerializer):
             'full_name': getattr(obj.owner, 'full_name', ''),
             'phone': str(getattr(obj.owner, 'phone', '')),
         }
+
+    def get_start_vote(self, obj) -> dict | None:
+        """Return the latest start vote for this group, if any."""
+        latest = obj.start_votes.order_by('-created_at').first()
+        if latest:
+            return StartVoteSerializer(latest, context=self.context).data
+        return None
 
 
 # ==================== Fare Share Serializer ====================

@@ -1,0 +1,421 @@
+<title>Pakyawan Group Ride Sharing Workflow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Feature scope and implementation plan for the Pakyawan group ride sharing workflow in the SakayPh ride-hailing app. Covers current state analysis, proposed 9-step workflow with timer-based start confirmation, UI and backend changes, implications, and a phased implementation plan for engineers and product owners.">
+
+<style>
+/* Layout: single-column reading page with side gutters, section bands for topic separation, tables and cards for structured data */
+:root {
+  --bg: #ffffff;
+  --fg: #1a1a2e;
+  --muted: #5b6070;
+  --accent: #e63946;
+  --accent-soft: #fde2e2;
+  --success: #2a9d8f;
+  --success-soft: #e3f7f4;
+  --warning: #f4a261;
+  --warning-soft: #fdf3e3;
+  --surface: #f7f7fb;
+  --border: #dcdde2;
+  --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1117;
+    --fg: #e8eaf2;
+    --muted: #a3a8b5;
+    --accent: #ff6b6b;
+    --accent-soft: #2a1f21;
+    --success: #4fc3a8;
+    --success-soft: #0b2a25;
+    --warning: #f4a261;
+    --warning-soft: #2b1e10;
+    --surface: #16181f;
+    --border: #2d3038;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #0f1117;
+  --fg: #e8eaf2;
+  --muted: #a3a8b5;
+  --accent: #ff6b6b;
+  --accent-soft: #2a1f21;
+  --success: #4fc3a8;
+  --success-soft: #0b2a25;
+  --warning: #f4a261;
+  --warning-soft: #2b1e10;
+  --surface: #16181f;
+  --border: #2d3038;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2rem;
+  min-width: 0;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+h1 { font-size: 2rem; margin-top: 0; letter-spacing: -0.02em; }
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1.25rem; color: var(--accent); }
+p { margin: 0 0 1rem 0; max-width: 65ch; }
+a { color: var(--accent); text-decoration: underline; }
+
+.section { margin-bottom: 2.5rem; }
+
+.flow-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin: 1rem 0;
+}
+@media (max-width: 700px) {
+  .flow-grid { grid-template-columns: 1fr; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.25rem; }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.65rem;
+  border-radius: 4px;
+  margin-right: 0.5rem;
+}
+.badge-accent { background: var(--accent-soft); color: var(--accent); }
+.badge-success { background: var(--success-soft); color: var(--success); }
+.badge-warning { background: var(--warning-soft); color: var(--warning); }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.88rem;
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  min-width: 0;
+  vertical-align: top;
+}
+th { background: var(--surface); font-weight: 600; }
+
+.pre {
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.85rem;
+  background: var(--surface);
+  padding: 0.8rem;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+.mermaid { margin: 1rem 0; }
+
+ol.steps { counter-reset: step; list-style: none; padding-left: 0; }
+ol.steps > li {
+  counter-increment: step;
+  display: flex;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+ol.steps > li::before {
+  content: counter(step);
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+ol.steps > li p { margin: 0; max-width: none; }
+ol.steps > li strong { color: var(--fg); }
+
+.tag { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.8rem; background: var(--surface); padding: 0.15rem 0.4rem; border-radius: 4px; border: 1px solid var(--border); }
+</style>
+
+<h1>Pakyawan Group Ride Sharing Workflow</h1>
+<p class="badge badge-accent">Feature Scope &amp; Implementation Plan</p>
+<p><strong>Audience:</strong> engineers, product owners, QA <strong>Status:</strong> scope &amp; plan only — no implementation yet</p>
+
+<div class="section">
+<h2>Executive Summary</h2>
+<p>The app currently supports two ride-booking paths: a <strong>private/direct ride</strong> (one passenger, one driver, dedicated tracking page) and a <strong>Pakyawan group ride</strong> (multiple passengers share one ride through a Pakyawan group page). The private path is complete end-to-end: book → track → pay → rate → receipt. The Pakyawan path exists partially — groups can be created and joined, a driver can match and complete — but it lacks the dedicated group-tracking page, the timer-based start confirmation vote, per-passenger payment gating, and the rating→receipt close-out that the user has asked for.</p>
+<p>This document scopes the Pakyawan group ride sharing workflow as a first-class feature with its own tracking page, defines the backend and frontend changes required, analyzes implications, and lays out a phased implementation plan.</p>
+</div>
+
+<div class="section">
+<h2>Current State: Two Workflows Side by Side</h2>
+<div class="flow-grid">
+<div class="card">
+<h3>Private / Direct Ride (complete)</h3>
+<ol class="steps">
+<li><strong>Book:</strong> Passenger books on /passenger/book (is_shared=false). Creates Ride, status REQUESTED.</li>
+<li><strong>Track:</strong> Redirects to /passenger/rides/:rideId (PassengerRideTrackingPage). WebSocket to ws://localhost:8000/ws/ride/:rideId/.</li>
+<li><strong>Driver accepts:</strong> Driver sees request on dashboard, accepts via DriverRideViewSet.accept(). Status → MATCHED.</li>
+<li><strong>Start:</strong> Driver clicks Start Ride → ONGOING with map animation.</li>
+<li><strong>End:</strong> Driver clicks End Ride → COMPLETED.</li>
+<li><strong>Pay:</strong> Passenger redirected to /passenger/payment/:rideId, pays fare.</li>
+<li><strong>Rate:</strong> On success, passenger rates driver → receipt shown.</li>
+</ol>
+</div>
+<div class="card">
+<h3>Pakyawan Group Ride (partial)</h3>
+<ol class="steps">
+<li><strong>Book:</strong> Passenger 1 books with is_shared=true. Creates Ride + PakyawanGroup (group_status=forming). Redirects to /passenger/pakyawan/groups/:groupId.</li>
+<li><strong>Join:</strong> Passenger 2+ joins from /passenger/pakyawan page (PakyawanGroupListPage). FareShare created per passenger (is_paid=false).</li>
+<li><strong>Driver matches:</strong> Driver matches via PakyawanGroupViewSet.match_driver() — a Pakyawan-specific endpoint, NOT the driver dashboard accept flow. group_status → MATCHED, ride.status → MATCHED.</li>
+<li><strong>Navigate:</strong> PakyawanGroupDetailPage navigates to /passenger/rides/:rideId on matched/ongoing — it does not stay on the group page.</li>
+<li><strong>Start:</strong> Driver starts via PakyawanGroupViewSet.start(). No vote, no timer, no per-passenger accept/decline.</li>
+<li><strong>Complete:</strong> Driver completes via PakyawanGroupViewSet.complete(). group_status → COMPLETED.</li>
+<li><strong>Pay:</strong> Each passenger has a FareShare (is_paid) but there is no per-passenger payment page gating the flow.</li>
+<li><strong>Rate:</strong> No group-aware rating flow; receipt visibility per passenger is not implemented.</li>
+</ol>
+</div>
+</div>
+
+<h3>Gaps in the current Pakyawan path</h3>
+<ul>
+<li>No driver "ask to start" with timer-based passenger vote (the user's step 4 requirement).</li>
+<li>No notification to all group members when driver declines (step 3 "no driver accepted" case).</li>
+<li>PakyawanGroupDetailPage navigates away to /passenger/rides/:rideId instead of being the dedicated group tracking page itself.</li>
+<li>FareShare.is_paid is set but never tied to a payment flow per passenger.</li>
+<li>No per-passenger payment → rating → receipt close-out for all members (steps 6–9).</li>
+<li>Driver matching happens outside the standard DriverRideViewSet.accept() path, so drivers must use a separate Pakyawan screen rather than their dashboard.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Proposed Pakyawan Group Ride Sharing Workflow</h2>
+<p>The recommended approach makes the Pakyawan group page the single source of truth for every member — group detail, live tracking, start-vote timer, payment, and rating all live on or flow from /passenger/pakyawan/groups/:groupId.</p>
+
+<ol class="steps">
+<li><strong>Passenger 1 books (sharing mode)</strong> → Ride created (REQUESTED) + PakyawanGroup created (group_status=forming, owner=passenger 1) → redirect to <em>/passenger/pakyawan/groups/:groupId</em> (dedicated group tracking page).</li>
+<li><strong>Group is "forming"</strong> → all members see the group page with member list, fare shares, and live status. Passengers 2+ join from the Pakyawan list page; each gets a FareShare (is_paid=false, accepted=false).</li>
+<li><strong>Driver matches or declines</strong> → driver sees the group ride request (on driver dashboard Pakyawan tab or dedicated Pakyawan driver screen). If decline → broadcast "declined" to all members, show "no driver accepted", group returns to forming. If accept → group_status=MATCHED, ride.status=MATCHED, broadcast to all members.</li>
+<li><strong>Driver asks to start</strong> → driver clicks "Ask to Start" → creates a StartVote with a timer → broadcast to all members → each passenger sees Accept/Decline buttons + countdown.</li>
+<li><strong>Passenger vote with timer extensions</strong> → if any passenger declines or does not respond before the timer expires, the timer extends (max 3 extensions). If all accept → ride goes ONGOING. If 3 extensions reached → 1-minute final countdown, or driver can force-start immediately.</li>
+<li><strong>Ride ongoing → map animation</strong> → status=ONGOING broadcast → map shows driver location animating along route for all members.</li>
+<li><strong>Driver ends ride</strong> → driver clicks End Ride → status=COMPLETED broadcast → all members see "Ride completed" → driver waits for payment.</li>
+<li><strong>Per-passenger payment</strong> → each passenger redirected to /passenger/payment/:rideId (or /passenger/pakyawan/groups/:groupId/pay) → pays their fare share → FareShare.is_paid=true.</li>
+<li><strong>Rating → receipt</strong> → after payment, passenger rates the driver → receipt shown for that passenger. Workflow complete when all members have paid and rated (or after a grace period).</li>
+</ol>
+
+<pre class="mermaid">
+stateDiagram-v2
+    [*] --> Forming: Passenger 1 books shared ride
+    Forming --> Matched: Driver accepts group
+    Matched --> VoteOpen: Driver clicks "Ask to Start"
+    VoteOpen --> Ongoing: All passengers accept
+    VoteOpen --> VoteOpen: Timer extends (max 3x)
+    VoteOpen --> Matched: 3 extensions + 1min countdown or driver force-starts
+    Ongoing --> Completed: Driver ends ride
+    Completed --> Paying: Members redirected to payment
+    Paying --> Rated: Each passenger pays + rates
+    Rated --> [*]: Receipt shown, workflow complete
+    Matched --> Forming: Driver declines ("no driver accepted")
+    Forming --> [*]: Group cancelled
+</pre>
+
+<h3>Why this approach is logical</h3>
+<ul>
+<li><strong>Single tracking surface:</strong> Keeping all members on the Pakyawan group page avoids the current problem where joiners are redirected to /passenger/rides/:rideId and lose group context (fare shares, member list, group status).</li>
+<li><strong>Timer-based start vote:</strong> Gives every passenger a voice before the ride starts, prevents a driver from starting while a passenger is still boarding, and the extension/force-start guard prevents indefinite stalling.</li>
+<li><strong>Reuses existing infrastructure:</strong> WebSocket consumer (RideTrackingConsumer), FareShare model, PakyawanGroupViewSet, and DriverRideViewSet already exist — new actions piggyback on them.</li>
+<li><strong>Consistent close-out:</strong> Payment → rating → receipt mirrors the private ride flow, so every passenger gets the same end-to-end experience.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Recommended UI Changes</h2>
+<h3>Passenger: PakyawanGroupDetailPage → dedicated group tracking page</h3>
+<ul>
+<li>Stop navigating away to /passenger/rides/:rideId on status changes. Keep members on /passenger/pakyawan/groups/:groupId.</li>
+<li>Add live status chip (Forming / Matched / Vote Open / Ongoing / Completed / Cancelled).</li>
+<li>Add member list with per-member status (joined / accepted start / paid / rated).</li>
+<li>Add fare-share breakdown with per-passenger pay button.</li>
+<li>Add "Ask to Start" button (driver only) + Accept/Decline vote buttons + countdown timer (all members).</li>
+<li>Add map with driver-location animation once Ongoing (reuse RideTrackingMap with validated lat/lng).</li>
+<li>On Completed: show "Ride completed — waiting for payment" + pay button per member.</li>
+<li>On payment success: show rate-driver form; after rating: show receipt download/view.</li>
+</ul>
+
+<h3>Driver: see Pakyawan group requests</h3>
+<ul>
+<li>Add a Pakyawan tab to the driver dashboard listing pending group ride requests (groups in Forming state).</li>
+<li>Accept/Decline buttons per group request; decline broadcasts "no driver accepted" to all members.</li>
+<li>On the driver ride-tracking page, show "Ask to Start" for Pakyawan groups (replaces plain Start Ride).</li>
+<li>Timer UI showing remaining vote time and extension count.</li>
+</ul>
+
+<h3>Shared components to add</h3>
+<ul>
+<li><code>PakyawanStartVoteTimer</code> — countdown + extension counter + accept/decline buttons.</li>
+<li><code>PakyawanMemberStatus</code> — per-member join/accept/pay/rate badges.</li>
+<li><code>FareSharePayButton</code> — pay one share, mark is_paid.</li>
+<li><code>PakyawanReceipt</code> — per-passenger receipt view/download.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Backend Changes Required</h2>
+<h3>New model: StartVote</h3>
+<pre class="pre">class StartVote(models.Model):
+    group = FK(PakyawanGroup)
+    driver = FK(User)  # who initiated
+    status = enum(OPEN, EXTENDED, COMPLETED, FORCE_STARTED, EXPIRED)
+    timer_seconds = IntegerField(default=60)
+    extensions_used = IntegerField(default=0)
+    max_extensions = IntegerField(default=3)
+    created_at = DateTimeField(auto_now_add)
+    expires_at = DateTimeField</pre>
+
+<h3>New model: Vote</h3>
+<pre class="pre">class Vote(models.Model):
+    start_vote = FK(StartVote)
+    passenger = FK(User)  # FareShare passenger
+    choice = enum(ACCEPT, DECLINE)
+    created_at = DateTimeField(auto_now_add)</pre>
+
+<h3>FareShare additions</h3>
+<ul>
+<li>Add <code>accepted</code> BooleanField (default False) — passenger accepted the fare split at join time.</li>
+<li><code>is_paid</code> already exists; gate payment page on <code>is_paid=false</code>.</li>
+</ul>
+
+<h3>New viewset actions (PakyawanGroupViewSet)</h3>
+<table>
+<tr><th>Endpoint</th><th>Method</th><th>Purpose</th></tr>
+<tr><td><code>/passenger/pakyawan/groups/{id}/ask-start/</code></td><td>POST</td><td>Driver starts a StartVote; broadcasts <code>start_vote_opened</code> via WebSocket</td></tr>
+<tr><td><code>/passenger/pakyawan/groups/{id}/vote-start/</code></td><td>POST</td><td>Passenger accepts/declines; creates Vote; if all accept → Ongoing; if decline/timeout → extend timer (max 3x)</td></tr>
+<tr><td><code>/passenger/pakyawan/groups/{id}/force-start/</code></td><td>POST</td><td>Driver force-starts after 3 extensions or immediately; → Ongoing</td></tr>
+<tr><td><code>/passenger/pakyawan/groups/{id}/accept/</code></td><td>POST</td><td>Driver accepts group from dashboard (integrates with DriverRideViewSet.accept path)</td></tr>
+<tr><td><code>/passenger/pakyawan/groups/{id}/decline/</code></td><td>POST</td><td>Driver declines; broadcasts <code>ride_declined</code> to all members; group back to Forming</td></tr>
+<tr><td><code>/passenger/pakyawan/groups/{id}/pay-share/</code></td><td>POST</td><td>Passenger pays their FareShare; sets is_paid=true</td></tr>
+</table>
+
+<h3>WebSocket events (RideTrackingConsumer)</h3>
+<ul>
+<li><code>ride.status_changed</code> — existing; extend payload to include <code>group_id</code> and <code>start_vote</code> state when relevant.</li>
+<li><code>start_vote_opened</code> — new; passenger clients show Accept/Decline + timer.</li>
+<li><code>start_vote_updated</code> — new; timer extension or vote count change.</li>
+<li><code>ride_declined</code> — new; driver declined → show "no driver accepted".</li>
+<li><code>fare_share_paid</code> — new; member marked paid → update member status badge.</li>
+</ul>
+
+<h3>Serializers</h3>
+<ul>
+<li><code>StartVoteSerializer</code>, <code>VoteSerializer</code> — new.</li>
+<li><code>FareShareSerializer</code> — add <code>accepted</code> and <code>is_paid</code> fields.</li>
+<li><code>PakyawanGroupSerializer</code> — nest StartVote state and member vote status.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Frontend Changes Required</h2>
+<table>
+<tr><th>File</th><th>Change</th></tr>
+<tr><td><code>frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx</code></td><td>Rewrite as dedicated group tracking page: status chip, member list, fare shares, vote timer, map, pay/rate/receipt flow. Remove navigation to /passenger/rides/:rideId on status change.</td></tr>
+<tr><td><code>frontend/src/components/pakyawan/</code></td><td>New components: PakyawanStartVoteTimer, PakyawanMemberStatus, FareSharePayButton, PakyawanReceipt.</td></tr>
+<tr><td><code>frontend/src/pages/driver/DriverDashboardPage.tsx</code></td><td>Add Pakyawan tab listing pending group requests; Accept/Decline per group.</td></tr>
+<tr><td><code>frontend/src/pages/driver/DriverRideTrackingPage.tsx</code></td><td>Add "Ask to Start" for Pakyawan groups; timer + force-start UI.</td></tr>
+<tr><td><code>frontend/src/services/pakyawanApi.ts</code></td><td>Add methods: askStartGroup, voteStartGroup, forceStartGroup, acceptGroup, declineGroup, payShare.</td></tr>
+<tr><td><code>frontend/src/types/index.ts</code></td><td>Add types: StartVote, Vote, StartVoteStatus, VoteChoice.</td></tr>
+<tr><td><code>frontend/src/components/maps/RideTrackingMap.tsx</code></td><td>Reuse as-is (already has isValidLatLng validation); render on group page when Ongoing.</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Implications Analysis</h2>
+<h3>Technical</h3>
+<ul>
+<li><strong>WebSocket auth:</strong> FareShare members must be authorized on the ride WebSocket channel — <code>is_participant</code> in consumers.py already allows FareShare members; verify it covers vote/pay events.</li>
+<li><strong>Timer race conditions:</strong> Multiple passengers voting concurrently; backend must handle last-vote-wins and timer extension atomically (use DB transaction + select_for_update).</li>
+<li><strong>Force-start guard:</strong> Force-start must only be allowed after 3 extensions or when the driver explicitly overrides; prevent a driver from force-starting before any vote window.</li>
+<li><strong>Stale votes:</strong> If a passenger leaves the group mid-vote, their vote should not block progression; handle FareShare deletion in vote tallying.</li>
+<li><strong>Payment idempotency:</strong> pay-share endpoint must be idempotent (double-pay protection) since passengers may retry on flaky connections.</li>
+</ul>
+
+<h3>UX</h3>
+<ul>
+<li><strong>Declined groups:</strong> Clear "no driver accepted" state with option to re-book or cancel — avoids passengers stuck in Forming forever.</li>
+<li><strong>Timer anxiety:</strong> Show remaining seconds prominently; 3-extension cap prevents indefinite waiting.</li>
+<li><strong>Partial completion:</strong> If some members pay/rate and others don't, show per-member status so the group isn't blocked; consider a grace period before auto-closing.</li>
+<li><strong>Mobile:</strong> Vote timer and accept/decline buttons must be thumb-friendly; map animation on small screens.</li>
+</ul>
+
+<h3>Business</h3>
+<ul>
+<li><strong>Driver earnings:</strong> Driver only earns after the ride is Ongoing and Completed — force-start must not bypass the vote in a way that disputes fares.</li>
+<li><strong>Fare splitting:</strong> Each FareShare.is_paid gates that passenger's payment; partial payments are allowed (each passenger pays independently).</li>
+<li><strong>Rating integrity:</strong> Only passengers who completed the ride (Ongoing → Completed) should be able to rate.</li>
+</ul>
+</div>
+
+<div class="section">
+<h2>Implementation Plan (Phased)</h2>
+<table>
+<tr><th>Phase</th><th>Scope</th><th>Backend</th><th>Frontend</th></tr>
+<tr><td><strong>Phase 1</strong><br>Core group start vote</td><td>StartVote + Vote models; ask-start / vote-start / force-start endpoints; WebSocket start_vote_opened event; driver Accept/Decline on dashboard</td><td>views.py actions, consumers.py events, serializers, migrations</td><td>PakyawanStartVoteTimer component; vote buttons on group page; driver dashboard Pakyawan tab</td></tr>
+<tr><td><strong>Phase 2</strong><br>Group tracking page</td><td>PakyawanGroupDetailPage stays on group URL through all statuses; status chip; member list; map animation on Ongoing; decline → "no driver accepted"</td><td>Extend status_changed payload with group_id; FareShare.accepted field</td><td>Rewrite PakyawanGroupDetailPage; PakyawanMemberStatus; reuse RideTrackingMap</td></tr>
+<tr><td><strong>Phase 3</strong><br>Payment → rating → receipt</td><td>pay-share endpoint; per-passenger payment page; rate after pay; receipt view/download; workflow complete when all members paid/rated</td><td>pay-share action; rating/receipt endpoints; FareShare.is_paid gating</td><td>FareSharePayButton; rate-driver form; PakyawanReceipt</td></tr>
+</table>
+<p><strong>Estimated effort:</strong> Phase 1 ≈ 1–2 weeks; Phase 2 ≈ 1 week; Phase 3 ≈ 1–2 weeks. Depends on WebSocket load testing for the timer broadcast path.</p>
+</div>
+
+<div class="section">
+<h2>Files to Modify / Create</h2>
+<table>
+<tr><th>File</th><th>Action</th><th>Reason</th></tr>
+<tr><td><code>backend/rides/models.py</code></td><td>Modify</td><td>Add StartVote, Vote models; FareShare.accepted field</td></tr>
+<tr><td><code>backend/rides/views.py</code></td><td>Modify</td><td>Add PakyawanGroupViewSet actions (ask-start, vote-start, force-start, accept, decline, pay-share)</td></tr>
+<tr><td><code>backend/rides/serializers.py</code></td><td>Modify</td><td>Add StartVoteSerializer, VoteSerializer; extend FareShareSerializer, PakyawanGroupSerializer</td></tr>
+<tr><td><code>backend/rides/urls.py</code></td><td>Modify</td><td>Register new viewset action routes</td></tr>
+<tr><td><code>backend/rides/consumers.py</code></td><td>Modify</td><td>Add start_vote_opened, start_vote_updated, ride_declined, fare_share_paid events</td></tr>
+<tr><td><code>frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx</code></td><td>Rewrite</td><td>Dedicated group tracking page with vote timer, map, pay/rate/receipt</td></tr>
+<tr><td><code>frontend/src/components/pakyawan/PakyawanStartVoteTimer.tsx</code></td><td>Create</td><td>Countdown + extension counter + accept/decline buttons</td></tr>
+<tr><td><code>frontend/src/components/pakyawan/PakyawanMemberStatus.tsx</code></td><td>Create</td><td>Per-member join/accept/pay/rate badges</td></tr>
+<tr><td><code>frontend/src/components/pakyawan/FareSharePayButton.tsx</code></td><td>Create</td><td>Pay one share, mark is_paid</td></tr>
+<tr><td><code>frontend/src/components/pakyawan/PakyawanReceipt.tsx</code></td><td>Create</td><td>Per-passenger receipt view/download</td></tr>
+<tr><td><code>frontend/src/pages/driver/DriverDashboardPage.tsx</code></td><td>Modify</td><td>Pakyawan tab with pending group requests; Accept/Decline</td></tr>
+<tr><td><code>frontend/src/pages/driver/DriverRideTrackingPage.tsx</code></td><td>Modify</td><td>"Ask to Start" for Pakyawan groups; force-start UI</td></tr>
+<tr><td><code>frontend/src/services/pakyawanApi.ts</code></td><td>Modify</td><td>Add askStartGroup, voteStartGroup, forceStartGroup, acceptGroup, declineGroup, payShare</td></tr>
+<tr><td><code>frontend/src/types/index.ts</code></td><td>Modify</td><td>Add StartVote, Vote, StartVoteStatus, VoteChoice types</td></tr>
+</table>
+</div>
+
+<p style="margin-top:3rem; color:var(--muted); font-size:0.9rem; border-top:1px solid var(--border); padding-top:1rem;">Scope &amp; implementation plan for the Pakyawan group ride sharing workflow. Prepared for engineering review; no implementation committed yet.</p>

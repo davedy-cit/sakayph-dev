@@ -1281,8 +1281,6 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
     @action(detail=True, methods=['post'])
     def match_driver(self, request, pk=None):
         """Driver matches to a pakyawan group (accepts all rides in group)."""
-        group = get_object_or_404(PakyawanGroup, id=pk)
-
         try:
             driver = request.user.driver_profile
         except Driver.DoesNotExist:
@@ -1297,24 +1295,33 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        if group.group_status != PakyawanGroup.GroupStatus.FORMING:
+        try:
+            with transaction.atomic():
+                group = PakyawanGroup.objects.select_for_update().get(id=pk)
+                ride = Ride.objects.select_for_update().get(id=group.ride_id)
+
+                if group.group_status != PakyawanGroup.GroupStatus.FORMING:
+                    return Response(
+                        {'error': 'Group is not available for matching.'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
+                # Assign driver to group's primary ride
+                ride.driver = request.user
+                ride.status = Ride.RideStatus.MATCHED
+                ride.matched_at = timezone.now()
+                ride.save(update_fields=['driver', 'status', 'matched_at'])
+
+                group.group_status = PakyawanGroup.GroupStatus.MATCHED
+                group.save(update_fields=['group_status'])
+
+                # Notify all group members (owner + passengers) that the ride is matched
+                _broadcast_ride_status(ride, ride.status, group_id=group.id)
+        except PakyawanGroup.DoesNotExist:
             return Response(
-                {'error': 'Group is not available for matching.'},
-                status=status.HTTP_400_BAD_REQUEST
+                {'error': 'Group not found.'},
+                status=status.HTTP_404_NOT_FOUND
             )
-
-        # Assign driver to group's primary ride
-        ride = group.ride
-        ride.driver = request.user
-        ride.status = Ride.RideStatus.MATCHED
-        ride.matched_at = timezone.now()
-        ride.save(update_fields=['driver', 'status', 'matched_at'])
-
-        group.group_status = PakyawanGroup.GroupStatus.MATCHED
-        group.save(update_fields=['group_status'])
-
-        # Notify all group members (owner + passengers) that the ride is matched
-        _broadcast_ride_status(ride, ride.status, group_id=group.id)
 
         serializer = self.get_serializer(group)
         return Response({
@@ -1532,6 +1539,12 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
                 status=status.HTTP_403_FORBIDDEN
             )
 
+        if group.group_status != PakyawanGroup.GroupStatus.MATCHED:
+            return Response(
+                {'error': 'Group must be matched before force-starting.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         start_vote = StartVote.objects.filter(
             group=group, status=StartVote.VoteStatus.OPEN
         ).first()
@@ -1563,6 +1576,20 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         """Complete the pakyawan group ride."""
         group = get_object_or_404(PakyawanGroup, id=pk)
         ride = group.ride
+
+        # Only the assigned driver can complete the ride
+        if ride.driver_id != request.user.id:
+            return Response(
+                {'error': 'Only the assigned driver can complete this ride.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        if ride.status != Ride.RideStatus.ONGOING:
+            return Response(
+                {'error': 'Ride is not in ongoing state.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         ride.status = Ride.RideStatus.COMPLETED
         ride.save(update_fields=['status'])
 
@@ -1723,29 +1750,35 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         Removes the driver from the ride, returns the group to FORMING,
         and broadcasts ride_declined to all group members.
         """
-        group = get_object_or_404(PakyawanGroup, id=pk)
-        ride = group.ride
+        try:
+            with transaction.atomic():
+                group = PakyawanGroup.objects.select_for_update().get(id=pk)
+                ride = Ride.objects.select_for_update().get(id=group.ride_id)
 
-        # Only the assigned driver can decline
-        if ride.driver_id != request.user.id:
+                # Only the assigned driver can decline
+                if ride.driver_id != request.user.id:
+                    return Response(
+                        {'error': 'Only the assigned driver can decline this group.'},
+                        status=status.HTTP_403_FORBIDDEN
+                    )
+
+                if group.group_status != PakyawanGroup.GroupStatus.MATCHED:
+                    return Response(
+                        {'error': 'Group is not in matched state.'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
+                ride.driver = None
+                ride.status = Ride.RideStatus.REQUESTED
+                ride.save(update_fields=['driver', 'status'])
+
+                group.group_status = PakyawanGroup.GroupStatus.FORMING
+                group.save(update_fields=['group_status'])
+        except PakyawanGroup.DoesNotExist:
             return Response(
-                {'error': 'Only the assigned driver can decline this group.'},
-                status=status.HTTP_403_FORBIDDEN
+                {'error': 'Group not found.'},
+                status=status.HTTP_404_NOT_FOUND
             )
-
-        if group.group_status != PakyawanGroup.GroupStatus.MATCHED:
-            return Response(
-                {'error': 'Group is not in matched state.'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        with transaction.atomic():
-            ride.driver = None
-            ride.status = Ride.RideStatus.REQUESTED
-            ride.save(update_fields=['driver', 'status'])
-
-            group.group_status = PakyawanGroup.GroupStatus.FORMING
-            group.save(update_fields=['group_status'])
 
         # Broadcast ride_declined to all group members
         try:

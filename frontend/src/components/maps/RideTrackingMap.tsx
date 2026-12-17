@@ -7,7 +7,7 @@
 // - Route polyline
 // - Real-time position updates via WebSocket (ws://localhost:8000/ws/ride/{ride_id}/)
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -18,8 +18,10 @@ export interface RideTrackingMapProps {
   rideId: string;
   /** Initial driver position [lat, lng] */
   driverPosition: [number, number] | null;
-  /** Passenger pickup position [lat, lng] */
+  /** Passenger pickup position [lat, lng] (private rides / backward compat) */
   passengerPosition: [number, number] | null;
+  /** Multiple passenger positions [lat, lng][] (Pakyawan group members) */
+  passengerPositions?: [number, number][] | null;
   /** Dropoff position [lat, lng] */
   dropoffPosition: [number, number] | null;
   /** Route polyline coordinates */
@@ -49,6 +51,7 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
   rideId,
   driverPosition,
   passengerPosition,
+  passengerPositions,
   dropoffPosition,
   routePolyline,
   height = '500px',
@@ -72,13 +75,43 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
     []
   );
 
+  // Helper: validate a LatLng coordinate pair before passing to Leaflet
+  const isValidLatLng = useCallback((pos: [number, number] | null): pos is [number, number] => {
+    if (!pos) return false;
+    const [lat, lng] = pos;
+    return (
+      typeof lat === 'number' &&
+      typeof lng === 'number' &&
+      !isNaN(lat) &&
+      !isNaN(lng) &&
+      isFinite(lat) &&
+      isFinite(lng) &&
+      lat >= -90 && lat <= 90 &&
+      lng >= -180 && lng <= 180
+    );
+  }, []);
+
+  // Validate position props before rendering Leaflet components
+  const validDriverPosition = isValidLatLng(driverPosition) ? driverPosition : null;
+  const validVehiclePos = isValidLatLng(vehiclePos) ? vehiclePos : null;
+  const validPassengerPosition = isValidLatLng(passengerPosition) ? passengerPosition : null;
+  const validPassengerPositions: [number, number][] = (passengerPositions ?? [])
+    .filter(isValidLatLng);
+  const validDropoffPosition = isValidLatLng(dropoffPosition) ? dropoffPosition : null;
+
+  const validRoutePolyline = useMemo(() => {
+    if (!routePolyline) return null;
+    const valid = routePolyline.filter(isValidLatLng);
+    return valid.length > 1 ? valid : null;
+  }, [routePolyline, isValidLatLng]);
+
   // Helper: get position at progress (0-1) along polyline or straight line fallback
   const getPositionAtProgress = useCallback(
     (progress: number): [number, number] => {
-      if (!passengerPosition || !dropoffPosition) return [0, 0];
+      if (!validPassengerPosition || !validDropoffPosition) return DEFAULT_CENTER;
 
-      if (!routePolyline || routePolyline.length < 2) {
-        return lerpLatLng(passengerPosition, dropoffPosition, progress);
+      if (!validRoutePolyline || validRoutePolyline.length < 2) {
+        return lerpLatLng(validPassengerPosition, validDropoffPosition, progress);
       }
 
       // Build segments with distances along the polyline
@@ -89,15 +122,15 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
         dist: number;
       }> = [];
 
-      for (let i = 1; i < routePolyline.length; i++) {
-        const from = routePolyline[i - 1];
-        const to = routePolyline[i];
+      for (let i = 1; i < validRoutePolyline.length; i++) {
+        const from = validRoutePolyline[i - 1];
+        const to = validRoutePolyline[i];
         const dist = Math.hypot(to[0] - from[0], to[1] - from[1]);
         segments.push({ from, to, dist });
         totalDistance += dist;
       }
 
-      if (totalDistance === 0) return dropoffPosition;
+      if (totalDistance === 0) return validDropoffPosition;
 
       const targetDistance = totalDistance * progress;
       let accumulated = 0;
@@ -111,9 +144,9 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
         accumulated += segment.dist;
       }
 
-      return dropoffPosition;
+      return validDropoffPosition;
     },
-    [routePolyline, passengerPosition, dropoffPosition, lerpLatLng]
+    [validRoutePolyline, validPassengerPosition, validDropoffPosition, lerpLatLng]
   );
 
   // Helper: calculate bearing (degrees) between two points
@@ -135,7 +168,7 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
       !!dropoffPosition &&
       !!etaMinutes &&
       etaMinutes > 0 &&
-      !driverPosition; // Yield to real-time driver position
+      !validDriverPosition; // Yield to real-time driver position; fall back to animation if invalid/missing
 
     if (shouldAnimate && !isAnimatingRef.current) {
       isAnimatingRef.current = true;
@@ -186,7 +219,7 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
     };
   }, [
     rideStatus,
-    driverPosition,
+    validDriverPosition,
     passengerPosition,
     dropoffPosition,
     etaMinutes,
@@ -196,25 +229,30 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
 
   // Initialize driver marker on mount
   useEffect(() => {
-    if (driverPosition && mapRef.current && !driverMarkerRef.current) {
+    if (validDriverPosition && mapRef.current && !driverMarkerRef.current) {
       const driverIcon = L.icon({
         iconUrl: MAP_ICONS.driver.options.iconUrl,
         iconSize: MAP_ICONS.driver.options.iconSize,
         iconAnchor: MAP_ICONS.driver.options.iconAnchor,
       });
-      driverMarkerRef.current = L.marker(driverPosition, { icon: driverIcon });
+      driverMarkerRef.current = L.marker(validDriverPosition, { icon: driverIcon });
     }
-  }, [driverPosition]);
+  }, [validDriverPosition]);
 
   // Update driver marker position
   useEffect(() => {
-    if (driverPosition && driverMarkerRef.current) {
-      driverMarkerRef.current.setLatLng(driverPosition);
+    if (validDriverPosition && driverMarkerRef.current) {
+      driverMarkerRef.current.setLatLng(validDriverPosition);
     }
-  }, [driverPosition]);
+  }, [validDriverPosition]);
 
   // Determine map center
-  const center = driverPosition ?? passengerPosition ?? dropoffPosition ?? DEFAULT_CENTER;
+  const center =
+    validDriverPosition ??
+    validPassengerPositions[0] ??
+    validPassengerPosition ??
+    validDropoffPosition ??
+    DEFAULT_CENTER;
 
   return (
     <div className="relative w-full h-full rounded-xl overflow-hidden border border-gray-200 shadow-sm" style={{ height }}>
@@ -237,36 +275,43 @@ export const RideTrackingMap: React.FC<RideTrackingMapProps> = ({
         />
 
         {/* Driver marker (real-time position from WebSocket via parent) */}
-        {driverPosition && (
-          <Marker position={driverPosition} icon={MAP_ICONS.driver}>
+        {validDriverPosition && (
+          <Marker position={validDriverPosition} icon={MAP_ICONS.driver}>
             <Popup>Driver</Popup>
           </Marker>
         )}
 
         {/* Animated vehicle icon (ETA-based estimate, shown when no real-time position yet) */}
-        {vehiclePos && (
-          <Marker position={vehiclePos} icon={MAP_ICONS.vehicle}>
+        {validVehiclePos && (
+          <Marker position={validVehiclePos} icon={MAP_ICONS.vehicle}>
             <Popup>Ride Vehicle</Popup>
           </Marker>
         )}
 
-        {/* Passenger pickup marker */}
-        {passengerPosition && (
-          <Marker position={passengerPosition} icon={MAP_ICONS.pickup}>
+        {/* Passenger pickup marker (private rides / backward compat) */}
+        {validPassengerPosition && (
+          <Marker position={validPassengerPosition} icon={MAP_ICONS.pickup}>
             <Popup>Pickup</Popup>
           </Marker>
         )}
 
+        {/* Pakyawan group member markers */}
+        {validPassengerPositions.map((pos, idx) => (
+          <Marker key={idx} position={pos} icon={MAP_ICONS.passenger}>
+            <Popup>Group Member {idx + 1}</Popup>
+          </Marker>
+        ))}
+
         {/* Dropoff marker */}
-        {dropoffPosition && (
-          <Marker position={dropoffPosition} icon={MAP_ICONS.dropoff}>
+        {validDropoffPosition && (
+          <Marker position={validDropoffPosition} icon={MAP_ICONS.dropoff}>
             <Popup>Dropoff</Popup>
           </Marker>
         )}
 
         {/* Route polyline */}
-        {routePolyline && routePolyline.length > 1 && (
-          <Polyline positions={routePolyline} color="#3B82F6" weight={4} opacity={0.8} />
+        {validRoutePolyline && (
+          <Polyline positions={validRoutePolyline} color="#3B82F6" weight={4} opacity={0.8} />
         )}
       </MapContainer>
 

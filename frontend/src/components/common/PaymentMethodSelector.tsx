@@ -38,7 +38,10 @@ export const PaymentMethodSelector: React.FC<PaymentMethodSelectorProps> = ({
             <button
               key={option.value}
               type="button"
-              onClick={() => onChange(option.value)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange(option.value);
+              }}
               className={`flex flex-col items-center justify-center gap-2 p-3 rounded-xl border-2 transition-all ${
                 isSelected
                   ? 'border-sakay-green bg-green-50 text-sakay-green'
