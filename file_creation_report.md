@@ -1633,3 +1633,69 @@ Implemented hybrid Playwright E2E test for driver accreditation workflow with 3 
 - `match_driver` action already used `group.ride` — `join` is now consistent
 
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 65: Pakyawan Phase 3 Pay-Rating-Receipt E2E Workflow
+
+**Commit:** `f91f5dc` — 2026-12-17 08:21:45 +0800 — "feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 494 | `backend/rides/consumers.py` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./backend/rides/ | WebSocket consumer for Pakyawan group ride tracking — handles ride status broadcasting, group join/match/start/complete events |
+| 495 | `backend/rides/serializers.py` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./backend/rides/ | Serializers for Pakyawan group, fare share, ride rating, and payment operations |
+| 496 | `backend/rides/views.py` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./backend/rides/ | PakyawanGroupViewSet actions (pay_share, rate_ride, receipt) and ride viewset updates for Phase 3 workflow |
+| 497 | `frontend/e2e/pakyawan-full-workflow.spec.ts` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./frontend/e2e/ | NEW — Full Pakyawan Phase 3 E2E suite (22 tests): book, join, match, start vote, end, pay via UI+API, rate via UI+API, receipt, decline negative test |
+| 498 | `frontend/pakyawan-workflow-plan.html` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./frontend/ | Pakyawan group ride sharing workflow plan (9-step: book → forming → match/decline → ask-to-start vote → ongoing → end → per-passenger pay → rate → receipt) |
+| 499 | `frontend/src/App.tsx` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./frontend/src/ | Route registration for Pakyawan driver tracking page |
+| 500 | `frontend/src/components/common/PaymentMethodSelector.tsx` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./frontend/src/components/common/ | Payment method selection component (GCash/Cash) — FIXED: added e.stopPropagation() to prevent click bubbling closing the fare-share payment panel |
+| 501 | `frontend/src/components/maps/RideTrackingMap.tsx` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./frontend/src/components/maps/ | Map component rendering ride route polylines and driver/passenger markers for tracking |
+| 502 | `frontend/src/pages/driver/DriverPakyawanTrackingPage.tsx` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./frontend/src/pages/driver/ | NEW — Driver Pakyawan group ride tracking page: group status, member list, fare shares, pay actions, end ride |
+| 503 | `frontend/src/pages/driver/DriverRideTrackingPage.tsx` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./frontend/src/pages/driver/ | Driver ride tracking page updates for Pakyawan group ride support |
+| 504 | `frontend/src/pages/driver/PakyawanDashboardPage.tsx` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./frontend/src/pages/driver/ | Driver Pakyawan dashboard: view and match to available pakyawan groups |
+| 505 | `frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./frontend/src/pages/passenger/ | Pakyawan group detail page — FIXED: rating form restructure (Submit visible after stars), restoreMyRating() for View Receipts, star aria-labels |
+| 506 | `frontend/src/services/rideApi.ts` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./frontend/src/services/ | Ride API service methods for Pakyawan pay share, rating, and receipt operations |
+| 507 | `pakyawan-group-workflow-plan.md` | 2026-12-17 | f91f5dc | 2026-12-17 08:21:45 +0800 | feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow | ./ | Pakyawan group ride sharing workflow plan document (markdown) |
+
+**Errors encountered:**
+- `getByRole('button', { name: 'Cash' })` strict mode violation — matched both "₱ GCash" and "💵 Cash". Fixed with exact match `/^💵 Cash$/` (test 14).
+- "Pay Now" not visible after selecting Cash — click bubbling from PaymentMethodSelector option buttons closed the payment panel before "Pay Now" could be clicked. Fixed with `e.stopPropagation()` on option buttons.
+- Passenger 2 API pay share "Insufficient wallet balance" — default `payment_method` was 'wallet' but Passenger 2's wallet had 0 balance. Fixed by adding `data: { payment_method: 'cash' }` (test 15); `PaymentMethod.CASH='cash'` bypasses the wallet check in `pay_share()`.
+- `text=2 / 2` strict mode violation — matched both "2 / 2" and "2 / 20". Fixed with `page.getByText('2 / 2', { exact: true })` (test 16).
+- Test 17 timeout at 120000ms on Submit Rating — button hidden inside `rating === 0` block once a star was selected. Fixed by restructuring the rating form: stars shown when `rating === 0`, Submit shown when `rating > 0`, outer condition just `is_paid`; added star aria-labels (test 17).
+- Test 19 "View Receipts" not visible on fresh page load — `rating` state never restored from server so `{rating > 0}` was always false. Fixed with `restoreMyRating()` via `ratingApi.getMyRatings()` called in `loadAll` after `loadRide` (test 19).
+
+**Applied fix:**
+- `frontend/src/components/common/PaymentMethodSelector.tsx` — `e.stopPropagation()` on option buttons to stop click bubbling to the toggle div
+- `frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx` — rating form restructure (Submit independent of stars block), `aria-label` on star buttons, `restoreMyRating()` useCallback restoring driver rating from server
+- `frontend/e2e/pakyawan-full-workflow.spec.ts` — selector fixes (exact Cash, exact "2 / 2", Rate 5 stars) + cash `payment_method` for API pay-share
+
+**Verification:**
+- All 22 E2E tests pass ("22 passed (1.2m)" in pakyawan_run.log)
+- TypeScript compiles cleanly (`npx tsc --noEmit`, no errors)
+- Committed as f91f5dc (14 files, 2038 insertions, 100 deletions)
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
+
+---
+
+## Phase 66: Pakyawan Phase 3 E2E Error & Fix Documentation
+
+**Commit:** `17f146b` — 2026-12-17 08:36:00 +0800 — "docs: log Pakyawan Phase 3 E2E pay-rating-receipt errors and fixes"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 508 | `docs/ERROR_LOG.md` | 2026-12-17 | 17f146b | 2026-12-17 08:36:00 +0800 | docs: log Pakyawan Phase 3 E2E pay-rating-receipt errors and fixes | ./docs/ | Added issue #121 documenting all 6 Pakyawan Phase 3 E2E test errors and fixes (Cash strict mode, click bubbling Pay Now, P2 cash payment_method, exact "2 / 2" match, Submit Rating restructure, restoreMyRating for View Receipts) |
+| 509 | `docs/steps/feature-05-pakyawan-share-ride.md` | 2026-12-17 | 17f146b | 2026-12-17 08:36:00 +0800 | docs: log Pakyawan Phase 3 E2E pay-rating-receipt errors and fixes | ./docs/steps/ | Added "Pakyawan Phase 3 Pay-Rating-Receipt E2E Workflow Fixes (2026-12-17)" to Errors & Fixes Log documenting all 6 test failures and resolutions with files changed and verification |
+
+**Errors encountered:**
+- All 6 Pakyawan Phase 3 E2E test failures documented in ERROR_LOG.md issue #121 and feature-05-pakyawan-share-ride.md Errors & Fixes Log (see Phase 65 errors list above)
+
+**Applied fix:**
+- Documentation of errors and fixes only — no code changes (all code fixes already committed as f91f5dc)
+
+**Verification:**
+- Both documentation files updated and committed as 17f146b (2 files, 67 insertions, 1 deletion)
+- Cross-referenced with file_creation_report.md Phase 65 entries for f91f5dc
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
