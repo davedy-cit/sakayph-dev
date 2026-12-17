@@ -2434,9 +2434,57 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 **Note**: Issue #119 (Pakyawan Join — "No Ride matches the given query") previously documented the workaround (joining passenger must use their own ride_id). Issue #120 supersedes #119 with the actual implemented fix — no ride_id required from the joining passenger.
 
 ---
-**Last updated: 2026-12-16**
+
+### 121. Pakyawan Phase 3 E2E Workflow — Pay, Rating & Receipt Test Fixes (2026-12-17)
+
+**Error 1**: `getByRole('button', { name: 'Cash' })` strict mode violation — resolved to 2 elements ("₱ GCash" and "💵 Cash"), causing Playwright test 14 to fail on the Pakyawan full workflow E2E suite.
+
+**Fix**: Changed selector to exact match `getByRole('button', { name: /^💵 Cash$/ })` in `frontend/e2e/pakyawan-full-workflow.spec.ts`.
+
+**Error 2**: "Pay Now" button not visible after selecting Cash — selecting a payment method option closed the entire FareSharePayButton panel before "Pay Now" could be clicked.
+
+**Root Cause**: Event bubbling — PaymentMethodSelector option buttons' click bubbled up to the parent toggle `<div>` (which has `onClick={() => setShowPaymentMethod(!showPaymentMethod)}`), toggling `showPaymentMethod` to `false` and hiding the panel.
+
+**Fix**: Added `e.stopPropagation()` to the option button `onClick` in `frontend/src/components/common/PaymentMethodSelector.tsx` so selecting Cash doesn't close the panel.
+
+**Error 3**: Passenger 2 API pay share returned "Insufficient wallet balance." — Passenger 2's wallet had 0 balance, but the default `payment_method` was 'wallet'.
+
+**Fix**: Added `data: { payment_method: 'cash' }` to the `request.post()` call for pay share (test 15), so the wallet balance check is bypassed for cash payments (`PaymentMethod.CASH='cash'` bypasses the wallet check in `pay_share()`).
+
+**Error 4**: `page.getByText('2 / 2')` strict mode violation — matched both "2 / 2" and "2 / 20" (2 of 20 total seats).
+
+**Fix**: Changed to `page.getByText('2 / 2', { exact: true })` for exact text match (test 16).
+
+**Error 5**: Test 17 timed out at 120000ms on `page.click('text=Submit Rating')` — the Submit Rating button was hidden.
+
+**Root Cause**: The rating form's outer condition was `{myFareShare?.is_paid && rating === 0 && (...)}`, so once a star was selected (`rating > 0`), the entire block — including Submit Rating — disappeared. Submit Rating was trapped inside the `rating === 0` block.
+
+**Fix**: Restructured the form in `frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx`:
+- Outer condition: `{myFareShare?.is_paid && (...)}`
+- Star buttons rendered only when `rating === 0` (gated separately)
+- Submit Rating button rendered only when `rating > 0` (independent of the stars block)
+- Added `aria-label={`Rate ${star} star${star === 1 ? '' : 's'}`}` to each star Button
+- Test clicks `getByRole('button', { name: 'Rate 5 stars' })` (test 17)
+
+**Error 6**: Test 19 "View Receipts" button not visible on fresh page load — receipt section `{rating > 0}` never renders.
+
+**Root Cause**: `rating` state initialized to 0 and never restored from the server, so `is_paid && rating > 0` was always false on a fresh load.
+
+**Fix**: Added `restoreMyRating()` useCallback calling `ratingApi.getMyRatings()`, finding the rating with matching `ride_id` and `rating_type === 'driver'`, and setting `rating` state. Called in `loadAll` after `loadRide`. Added `import type { Rating } from '../../types'` (test 19).
+
+**Files**:
+- `frontend/e2e/pakyawan-full-workflow.spec.ts` — selector fixes (Cash, 2/2, Rate 5 stars) + cash `payment_method` for API pay-share
+- `frontend/src/components/common/PaymentMethodSelector.tsx` — `e.stopPropagation()` on option buttons
+- `frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx` — rating form restructure, aria-labels, `restoreMyRating()`
+
+**Verification**: All 22 E2E tests pass ("22 passed (1.2m)" in pakyawan_run.log). TypeScript compiles cleanly. Committed as `f91f5dc` "feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow" (14 files).
+
+---
+
+**Last updated: 2026-12-17**
 *Fixed: Issues #108-#119 plus #120 (Pakyawan Join Logic Fix — any passenger can join any group without own ride, using group.ride)*
 *Fixed: Issues #108-#117 plus #118 (Driver Ride Request Decline — Declined Rides Reappear After Page Refresh) plus #119 (Pakyawan Join — "No Ride matches the given query" validation error)*
+*Fixed: Issue #121 (Pakyawan Phase 3 E2E — Pay, Rating & Receipt test fixes: Cash strict mode, click bubbling Pay Now, P2 cash payment_method, exact "2 / 2" match, Submit Rating restructure, restoreMyRating for View Receipts)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
 *Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*

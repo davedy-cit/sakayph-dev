@@ -190,6 +190,24 @@
 **Verification**: TypeScript compiles cleanly; 23/23 frontend unit tests pass; 9/9 backend Pakyawan tests pass; `match_driver` already used `group.ride` — `join` is now consistent.
 
 
+### Pakyawan Phase 3 Pay-Rating-Receipt E2E Workflow Fixes (2026-12-17)
+
+**Defect**: The Pakyawan Phase 3 E2E workflow (`frontend/e2e/pakyawan-full-workflow.spec.ts`, 22 tests covering book → join → match → start vote → end → pay via UI+API → rate via UI+API → receipt → decline negative test) had 6 failures during execution against the live Daphne (port 8000) + Vite (port 5173) stack:
+
+1. **Cash selector strict mode violation** — `getByRole('button', { name: 'Cash' })` matched both "₱ GCash" and "💵 Cash". Fixed with exact match `getByRole('button', { name: /^💵 Cash$/ })` (test 14).
+2. **"Pay Now" hidden after selecting Cash** — PaymentMethodSelector option button click bubbled to the parent toggle `<div>`, closing the payment panel before "Pay Now" could be clicked. Fixed with `e.stopPropagation()` on option buttons in `PaymentMethodSelector.tsx`.
+3. **Passenger 2 "Insufficient wallet balance"** — Default `payment_method` was 'wallet' but Passenger 2's wallet had 0 balance. Fixed by adding `data: { payment_method: 'cash' }` to the pay-share API request (test 15); `PaymentMethod.CASH='cash'` bypasses the wallet check in `pay_share()`.
+4. **"2 / 2" strict mode violation** — `page.getByText('2 / 2')` matched both "2 / 2" and "2 / 20". Fixed with `page.getByText('2 / 2', { exact: true })` (test 16).
+5. **Submit Rating hidden after selecting stars** — Submit was trapped inside the `rating === 0` block, disappearing once a star was chosen. Restructured the rating form: stars shown when `rating === 0`, Submit shown when `rating > 0`, outer condition just `is_paid`. Added star aria-labels. Test clicks `getByRole('button', { name: 'Rate 5 stars' })` (test 17).
+6. **"View Receipts" not visible on fresh load** — `rating` state never restored from the server, so `{rating > 0}` was always false. Added `restoreMyRating()` via `ratingApi.getMyRatings()`, called in `loadAll` after `loadRide` (test 19).
+
+**Files changed**:
+- `frontend/e2e/pakyawan-full-workflow.spec.ts` — selector fixes (Cash, 2/2, Rate 5 stars) + cash `payment_method` for API pay-share
+- `frontend/src/components/common/PaymentMethodSelector.tsx` — `e.stopPropagation()` on option buttons
+- `frontend/src/pages/passenger/PakyawanGroupDetailPage.tsx` — rating form restructure, aria-labels, `restoreMyRating()`
+
+**Verification**: All 22 E2E tests pass. Committed as `f91f5dc` "feat: complete Phase 3 Pakyawan pay-rating-receipt E2E workflow" (14 files, 2038 insertions).
+
 ---
 
 ## Backend Implementation Steps
