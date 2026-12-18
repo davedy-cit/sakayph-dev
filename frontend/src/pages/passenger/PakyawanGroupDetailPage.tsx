@@ -48,6 +48,8 @@ export const PakyawanGroupDetailPage: React.FC = () => {
   const [mapRoutePolyline, setMapRoutePolyline] = useState<LatLng[] | null>(null);
   const [declined, setDeclined] = useState(false);
   const [rating, setRating] = useState(0);
+  const [isRatingSubmitted, setIsRatingSubmitted] = useState(false);
+  const [myVoteChoice, setMyVoteChoice] = useState<'accept' | 'decline'>();
   const [myFareShare, setMyFareShare] = useState<FareShare | null>(null);
   const { user } = useAuth();
 
@@ -55,10 +57,11 @@ export const PakyawanGroupDetailPage: React.FC = () => {
     try {
       const data = await pakyawanApi.getGroup(groupId!);
       setGroup(data);
-      // Initialize startVote from group data so an in-progress vote is
-      // visible even if the WebSocket start_vote_opened event was missed
-      // (e.g. passenger navigates to the page after the driver opened the vote).
-      if (data.start_vote && data.start_vote.status === 'open') {
+      // Initialize/refresh startVote from group data so the UI reflects the
+      // latest vote status (open / completed / force_started / expired) even
+      // when the WebSocket start_vote_updated event was missed or only
+      // triggered a reload.
+      if (data.start_vote) {
         setStartVote(data.start_vote);
       }
       return data;
@@ -98,6 +101,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
       );
       if (rideRating) {
         setRating(rideRating.score);
+        setIsRatingSubmitted(true);
       }
     } catch (err) {
       console.warn('Failed to restore my rating:', err.message);
@@ -419,6 +423,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
         choice,
       });
       setStartVote(response.start_vote);
+      setMyVoteChoice(choice);
       showToast({
         type: 'success',
         title: 'Vote recorded',
@@ -446,6 +451,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
         comment: '',
       });
       showToast({ type: 'success', title: 'Rating submitted', message: 'Thank you for rating your ride!' });
+      setIsRatingSubmitted(true);
       setIsVoting(false);
     } catch (err: any) {
       showToast({
@@ -602,6 +608,51 @@ export const PakyawanGroupDetailPage: React.FC = () => {
                 ₱{ride?.fare_estimate || '—'}
               </p>
             </div>
+            {ride.status === 'matched' && ride.driver_name && (
+              <div className="bg-green-50 p-4 rounded-lg border border-green-100">
+                <p className="text-xs text-green-600 uppercase font-medium">
+                  Driver Accepted
+                </p>
+                <p className="text-sm font-medium text-gray-900">
+                  {ride.driver_name}
+                </p>
+                {ride.driver_phone && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    📞 {ride.driver_phone}
+                  </p>
+                )}
+              </div>
+            )}
+            {ride.status === 'matched' && ride.driver_license_number && (
+              <div className="bg-blue-50 p-4 rounded-lg border border-blue-100">
+                <p className="text-xs text-blue-600 uppercase font-medium">
+                  Driver License
+                </p>
+                <p className="text-sm font-medium text-gray-900 break-all">
+                  {ride.driver_license_number}
+                </p>
+              </div>
+            )}
+            {ride.status === 'matched' && ride.driver_badge_number && (
+              <div className="bg-indigo-50 p-4 rounded-lg border border-indigo-100">
+                <p className="text-xs text-indigo-600 uppercase font-medium">
+                  Accreditation Badge
+                </p>
+                <p className="text-sm font-medium text-gray-900 break-all">
+                  {ride.driver_badge_number}
+                </p>
+              </div>
+            )}
+            {ride.status === 'matched' && ride.driver_franchise_number && (
+              <div className="bg-purple-50 p-4 rounded-lg border border-purple-100">
+                <p className="text-xs text-purple-600 uppercase font-medium">
+                  Franchise Number
+                </p>
+                <p className="text-sm font-medium text-gray-900 break-all">
+                  {ride.driver_franchise_number}
+                </p>
+              </div>
+            )}
           </div>
         </CardContent>
         <CardFooter>
@@ -674,7 +725,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
                 <h3 className="text-sm font-semibold text-gray-900 mb-3">
                   Rate Your Driver
                 </h3>
-                {rating === 0 && (
+                {rating === 0 && !isRatingSubmitted && (
                   <div className="flex items-center gap-2">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <Button
@@ -695,7 +746,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
                     <span className="ml-2 text-sm text-gray-600">{rating} / 5</span>
                   </div>
                 )}
-                {rating > 0 && (
+                {rating > 0 && !isRatingSubmitted && (
                   <Button
                     onClick={handleSubmitRating}
                     disabled={isVoting}
@@ -710,7 +761,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
             )}
 
             {/* Receipt after rating */}
-            {rating > 0 && (
+            {isRatingSubmitted && (
               <div className="p-4 bg-green-50 rounded-lg border border-green-200">
                 <h3 className="text-sm font-semibold text-green-800 mb-2">
                   Thank you for rating!
@@ -736,7 +787,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
       <PakyawanGroupMembers group={group} fareShares={fareShares} />
 
       {/* Start Vote */}
-      {group && (
+      {group && ride && !['completed', 'cancelled', 'ongoing'].includes(ride.status) && (
         <Card>
           <CardHeader
             title="Start Vote"
@@ -768,6 +819,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
                   startVote={startVote}
                   onVote={handleVoteStart}
                   isVoting={isVoting}
+                  myVoteChoice={myVoteChoice}
                 />
                 <p className="text-xs text-gray-500">
                   Vote to confirm starting the ride. The driver may also
@@ -802,23 +854,25 @@ export const PakyawanGroupDetailPage: React.FC = () => {
       )}
 
       {/* Actions */}
-      <Card>
-        <CardHeader title="Group Actions" subtitle="Manage your pakyawan group" />
-        <CardContent>
-          <PakyawanGroupActions
-            group={group}
-            onLeave={handleLeave}
-            onCancel={handleCancel}
-            onTransferOwnership={handleTransferOwnership}
-            isLeaving={isLeaving}
-            isCancelling={isCancelling}
-            isTransferring={isTransferring}
-            transferMembers={
-              showingTransferOptions && isOwner ? transferMembers : []
-            }
-          />
-        </CardContent>
-      </Card>
+      {ride && ride.status !== 'completed' && ride.status !== 'cancelled' && (
+        <Card>
+          <CardHeader title="Group Actions" subtitle="Manage your pakyawan group" />
+          <CardContent>
+            <PakyawanGroupActions
+              group={group}
+              onLeave={handleLeave}
+              onCancel={handleCancel}
+              onTransferOwnership={handleTransferOwnership}
+              isLeaving={isLeaving}
+              isCancelling={isCancelling}
+              isTransferring={isTransferring}
+              transferMembers={
+                showingTransferOptions && isOwner ? transferMembers : []
+              }
+            />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };

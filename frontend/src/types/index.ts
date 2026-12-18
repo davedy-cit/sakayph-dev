@@ -595,6 +595,10 @@ export interface Ride {
   passenger_name: string;
   driver?: string;
   driver_name?: string;
+  driver_phone?: string;
+  driver_license_number?: string;
+  driver_badge_number?: string;
+  driver_franchise_number?: string;
   vehicle?: string;
   mode: RideMode;
   pickup_location: RideLocation;
@@ -730,6 +734,7 @@ export interface PakyawanGroup {
   group_status: PakyawanGroupStatus;
   group_status_display: string;
   is_owner?: boolean;
+  start_vote?: StartVote | null;
   created_at: string;
   updated_at: string;
 }
@@ -760,6 +765,8 @@ export interface StartVote {
   extensions_used: number;
   max_extensions: number;
   expires_at: string | null;
+  accept_count?: number;
+  decline_count?: number;
   created_at: string;
   updated_at: string;
 }

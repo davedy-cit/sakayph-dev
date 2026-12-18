@@ -104,6 +104,44 @@ alt passenger cancels before trip start
   deactivate App
 end
 
+== Pakyawan Start Vote ==
+opt Pakyawan group formed\n(RIDE_MODE.is_shared = true)
+  Driver -> App : askStartGroup(groupId)
+  activate App
+  App -> App : open StartVote (timerSeconds)
+  App -> WS : broadcast startVote.status_changed (OPEN)
+  WS --> Passenger : start vote opened\n(timer, accept/decline buttons)
+
+  loop until all vote or timer expires
+    Passenger -> App : voteStartGroup(voteId, choice)
+    activate App
+    App -> App : record vote (ACCEPT/DECLINE)
+    App --> Passenger : vote recorded
+    deactivate App
+  end
+
+  opt timer extension requested\n(extensionsUsed < maxExtensions)
+    Driver -> App : extendVote(voteId, extraSeconds)
+    activate App
+    App -> App : extend timer (EXTENDED)
+    App -> WS : broadcast startVote.status_changed (EXTENDED)
+    WS --> Passenger : vote extended\n(more time to decide)
+    deactivate App
+  end
+
+  alt all accepted (quorum reached)
+    App -> App : forceStartGroup(groupId)\n(status = COMPLETED)
+    App -> WS : broadcast ride.status_changed (STARTED)
+    WS --> Passenger : group started\n(live tracking on)
+  else timer expired or not enough accept votes
+    App -> App : expireVote(voteId)\n(status = EXPIRED)
+    App -> WS : broadcast startVote.status_changed (EXPIRED)
+    WS --> Passenger : vote expired\n(group dissolved)
+  end
+
+  deactivate App
+end
+
 == Trip ==
 Driver -> App : startTrip(ride)
 activate App
@@ -129,6 +167,7 @@ end
 
 Driver -> App : endTrip(ride)
 activate App
+App -> App : increment driver.totalTrips\n(+1 completed trip)
 App -> Fare : computeFinalFare(legs, paxCount)
 activate Fare
 Fare --> App : total fare (incl. Pakyawan split)

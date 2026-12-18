@@ -73,6 +73,28 @@ if (Pakyawan requested\nand mode is shared?) then (yes)
 else (no)
 endif
 
+opt Pakyawan group formed\n(RIDE_MODE.is_shared = true)
+  :Driver opens start vote\n(askStartGroup);
+  repeat
+    |#EEF5FB|Passenger|
+    :Passenger casts vote\n(accept/decline);
+    |#DDEAF5|Sakay.ph System|
+    :Record vote (ACCEPT/DECLINE);
+  repeat while (not all voted\nand timer not expired?) is (yes) not (no)
+
+  opt timer extension requested\n(extensionsUsed < maxExtensions)
+    :Extend vote timer\n(EXTENDED);
+  end
+
+  if (all accepted / quorum reached?) then (yes)
+    :Force start group\n(status = COMPLETED);
+  else (no - timer expired or insufficient votes)
+    :Expire vote\n(status = EXPIRED);
+    :Notify passengers:\ngroup dissolved;
+    stop
+  endif
+end
+
 :Confirm booking;
 
 |#EEF5FB|Passenger|
@@ -108,6 +130,7 @@ endif
 
 |#EEF5FB|Driver|
 :End trip;
+:Increment driver.totalTrips\n(+1 completed trip);
 
 |#DDEAF5|Sakay.ph System|
 :Compute final fare\n(legs, passenger count);

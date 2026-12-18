@@ -199,6 +199,9 @@ export const DriverRideTrackingPage: React.FC<DriverRideTrackingPageProps> = () 
       await rideApi.endRide(rideId);
       showToast({ type: 'success', title: 'Ride Completed', message: 'Trip completed successfully.' });
       await loadRide();
+      // Navigate back to dashboard so the welcome card reloads the driver
+      // profile with updated rating and total_trips after ride completion.
+      navigate('/driver/dashboard');
     } catch (error: any) {
       const errorMessage = error.response?.data?.error?.message || 'Failed to end ride';
       showToast({ type: 'error', title: 'End Failed', message: errorMessage });

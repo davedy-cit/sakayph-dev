@@ -8,14 +8,18 @@ import { Button } from '../ui/Button';
 
 interface PakyawanStartVoteTimerProps {
   startVote: StartVote;
-  onVote: (choice: VoteChoice) => void;
+  onVote?: (choice: VoteChoice) => void;
   isVoting: boolean;
+  showVoteButtons?: boolean;
+  myVoteChoice?: VoteChoice;
 }
 
 export const PakyawanStartVoteTimer: React.FC<PakyawanStartVoteTimerProps> = ({
   startVote,
   onVote,
   isVoting,
+  showVoteButtons = true,
+  myVoteChoice,
 }) => {
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [timerInterval, setTimerInterval] = useState<ReturnType<typeof setInterval> | null>(null);
@@ -93,26 +97,42 @@ export const PakyawanStartVoteTimer: React.FC<PakyawanStartVoteTimerProps> = ({
         <p className="text-xs text-gray-500 mb-2">
           Vote to confirm starting the ride.
         </p>
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            onClick={() => onVote('accept')}
-            variant="success"
-            size="sm"
-            disabled={isVoting}
-            className="w-full"
-          >
-            {isVoting ? <Loader2 className="w-3 h-3 mr-1" /> : 'Accept'}
-          </Button>
-          <Button
-            onClick={() => onVote('decline')}
-            variant="danger"
-            size="sm"
-            disabled={isVoting}
-            className="w-full"
-          >
-            {isVoting ? <Loader2 className="w-3 h-3 mr-1" /> : 'Decline'}
-          </Button>
-        </div>
+        {startVote.accept_count !== undefined || startVote.decline_count !== undefined ? (
+          <div className="flex items-center justify-between text-xs mb-2">
+            <span className="text-gray-500">Accepted</span>
+            <span className="font-medium text-green-600">{startVote.accept_count ?? 0}</span>
+            <span className="text-gray-500">Declined</span>
+            <span className="font-medium text-red-600">{startVote.decline_count ?? 0}</span>
+          </div>
+        ) : null}
+        {showVoteButtons && !myVoteChoice ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              onClick={() => onVote?.('accept')}
+              variant="success"
+              size="sm"
+              disabled={isVoting}
+              className="w-full"
+            >
+              {isVoting ? <Loader2 className="w-3 h-3 mr-1" /> : 'Accept'}
+            </Button>
+            <Button
+              onClick={() => onVote?.('decline')}
+              variant="danger"
+              size="sm"
+              disabled={isVoting}
+              className="w-full"
+            >
+              {isVoting ? <Loader2 className="w-3 h-3 mr-1" /> : 'Decline'}
+            </Button>
+          </div>
+        ) : myVoteChoice ? (
+          <div className="p-2 bg-green-50 rounded border border-green-100">
+            <p className="text-xs text-green-700 font-medium">
+              You voted {myVoteChoice}
+            </p>
+          </div>
+        ) : null}
       </div>
     </div>
   );

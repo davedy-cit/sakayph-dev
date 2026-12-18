@@ -707,6 +707,18 @@ class DriverRideViewSet(viewsets.GenericViewSet):
                 ride.matched_at = timezone.now()
                 ride.save(update_fields=['driver', 'vehicle', 'status', 'matched_at', 'updated_at'])
 
+                # If this shared ride belongs to a Pakyawan group, flip the
+                # group to MATCHED so the driver badge reflects the matched
+                # status consistently with the Pakyawan page's match flow.
+                if ride.is_shared:
+                    try:
+                        group = ride.pakyawan_group
+                        if group.group_status != PakyawanGroup.GroupStatus.MATCHED:
+                            group.group_status = PakyawanGroup.GroupStatus.MATCHED
+                            group.save(update_fields=['group_status'])
+                    except PakyawanGroup.DoesNotExist:
+                        pass
+
                 # Set driver on ride leg
                 RideLeg.objects.filter(ride=ride, leg_no=1).update(
                     driver=driver,
@@ -1591,7 +1603,13 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
             )
 
         ride.status = Ride.RideStatus.COMPLETED
-        ride.save(update_fields=['status'])
+        ride.save(update_fields=['status', 'updated_at'])
+
+        # Update driver stats
+        driver_profile = getattr(request.user, 'driver_profile', None)
+        if driver_profile:
+            driver_profile.total_trips = (driver_profile.total_trips or 0) + 1
+            driver_profile.save(update_fields=['total_trips', 'updated_at'])
 
         group.group_status = PakyawanGroup.GroupStatus.COMPLETED
         group.save(update_fields=['group_status'])

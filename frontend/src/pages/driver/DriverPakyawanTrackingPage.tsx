@@ -52,6 +52,10 @@ export const DriverPakyawanTrackingPage: React.FC = () => {
     try {
       const data = await pakyawanApi.getGroup(groupId!);
       setGroup(data);
+      // Refresh startVote from group data so the UI reflects the latest vote
+      // status (open / completed / force_started / expired) even when the
+      // WebSocket start_vote_updated event was missed or only triggered a reload.
+      setStartVote(data.start_vote || null);
       return data;
     } catch (err: any) {
       setError(err.response?.data?.error || 'Failed to load group.');
@@ -394,6 +398,9 @@ export const DriverPakyawanTrackingPage: React.FC = () => {
         title: 'Ride completed',
         message: 'The pakyawan group ride has ended. Passengers can now pay their fare shares.',
       });
+      // Navigate back to dashboard so the welcome card reloads the driver
+      // profile with updated rating and total_trips after ride completion.
+      navigate('/driver/dashboard');
     } catch (err: any) {
       showToast({
         type: 'error',
@@ -645,7 +652,7 @@ export const DriverPakyawanTrackingPage: React.FC = () => {
       <PakyawanGroupMembers group={group} fareShares={fareShares} />
 
       {/* Start Vote */}
-      {group && (
+      {group && ride && !['completed', 'cancelled', 'ongoing'].includes(ride.status) && (
         <Card>
           <CardHeader title="Start Vote" subtitle="Timer-based ride start confirmation" />
           <CardContent>
@@ -682,6 +689,7 @@ export const DriverPakyawanTrackingPage: React.FC = () => {
                   startVote={startVote}
                   onVote={() => {}} // Driver doesn't vote; members vote on their own pages
                   isVoting={isStarting}
+                  showVoteButtons={false} // Driver sees timer only; passengers vote on their own pages
                 />
                 <p className="text-xs text-gray-500">
                   Waiting for members to accept or decline. You can force-start at any time.

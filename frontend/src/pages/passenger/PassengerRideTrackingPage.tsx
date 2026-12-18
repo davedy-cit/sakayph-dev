@@ -286,6 +286,7 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
   const isCompleted = ride.status === 'completed' && fromPayment;
   const passengerName = ride.passenger_name || 'Passenger';
   const driverName = ride.driver_name || 'Driver';
+  const driverPhone = ride.driver_phone || '';
   const fare = parseFloat(ride.fare_estimate || '0');
   const eta = ride.legs?.[0]?.eta_minutes || 0;
 
@@ -382,7 +383,18 @@ export const PassengerRideTrackingPage: React.FC<PassengerRideTrackingPageProps>
                   </div>
                   <div className="flex-1">
                     <p className="font-medium text-gray-900">{driverName}</p>
-                    <p className="text-sm text-gray-500">Driver</p>
+                    <p className="text-sm text-gray-500">
+                      {driverPhone ? `Driver • ${driverPhone}` : 'Driver'}
+                    </p>
+                    {[
+                      'matched',
+                      'driver_en_route',
+                      'ongoing',
+                    ].includes(ride.status) && (
+                      <p className="text-xs text-green-600 font-medium mt-1">
+                        Driver accepted this ride
+                      </p>
+                    )}
                   </div>
                 </div>
               </CardContent>

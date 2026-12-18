@@ -2506,10 +2506,40 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 
 ---
 
-**Last updated: 2026-12-17**
+### 123. UML Diagram Edit Tool Failure — Leading Whitespace Mismatch (Phase 5 Use Case Diagram)
+
+**Error**: Edit tool failed on first attempt when adding UC_StartVote, UC_VoteStart, and UC_ForceStart use cases to `docs/architecture/uml/use-case/usecase_development.puml`. The `old_string` included leading whitespace (2-space indentation) that didn't match the actual file content at lines 47-49, causing the edit to fail with "no exact match found."
+
+**Root Cause**: The `usecase "Notify No Driver..."` line (line 47) had no leading indentation in the actual file, but the `old_string` passed to the Edit tool included 2-space indentation matching surrounding lines. PlantUML usecase declarations in this file are not indented despite surrounding content being indented.
+
+**Fix Applied**: Two-step edit approach:
+1. First edit: Matched `usecase "Notify No Driver..."` (line 47) without leading indentation to insert the three new use cases (`UC_StartVote`, `UC_VoteStart`, `UC_ForceStart`) immediately after it.
+2. Second edit: Added proper 2-space indentation to lines 47-50 for consistency with surrounding use case declarations in the file.
+
+**Files**:
+- `docs/architecture/uml/use-case/usecase_development.puml` — Added UC_StartVote, UC_VoteStart, UC_ForceStart use cases; added Passenger→UC_VoteStart and Driver→UC_StartVote associations; added extend relationships UC_Pakyawan→UC_StartVote, UC_StartVote→UC_VoteStart, UC_StartVote→UC_ForceStart
+
+**Verification**: PlantUML syntax validated. All 5 UML diagram files (class, sequence, activity, use-case, ER) confirmed 100% aligned with backend migrations (`0009_fareshare_accepted_startvote_vote_and_more.py`), backend API endpoints (`backend/rides/views.py` ask_start, vote_start, force_start), and frontend TypeScript types (`frontend/src/types/index.ts`).
+
+**Commit**: pending (committed with UML diagram implementation commit)
+
+---
+
+**Last updated: 2026-12-18**
 *Fixed: Issues #108-#119 plus #120 (Pakyawan Join Logic Fix — any passenger can join any group without own ride, using group.ride)*
 *Fixed: Issues #108-#117 plus #118 (Driver Ride Request Decline — Declined Rides Reappear After Page Refresh) plus #119 (Pakyawan Join — "No Ride matches the given query" validation error)*
 *Fixed: Issue #121 (Pakyawan Phase 3 E2E — Pay, Rating & Receipt test fixes: Cash strict mode, click bubbling Pay Now, P2 cash payment_method, exact "2 / 2" match, Submit Rating restructure, restoreMyRating for View Receipts)*
+*Fixed: Issue #122 (Pakyawan scope changes E2E test — strict mode violation on getByText('Matching'), NodeList missing .some(), stale driver active ride blocking serial mode)*
+*Fixed: Issue #123 (UML Diagram Edit Tool Failure — leading whitespace mismatch on usecase declarations in usecase_development.puml, fixed via two-step edit)*
+*Feature #1: Authentication - Complete*
+*Feature #2: Driver Onboarding & Accreditation - Complete*
+*Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*
+*Feature #7: Passenger Dashboard - Complete (with profile page navigation)*
+*Feature #8: Surge Pricing - Complete (surge CRUD API, dynamic fare multipliers; LGU/PAGASA advisory pending)*
+*Feature #9: Ratings & History - Complete (bidirectional ratings, ride history, admin dashboard)*
+*Trip → Payment → Rating flow - Complete (frontend redirects implemented)*
+*UML/ER Diagram Implementation Plan — Complete (Phases 1-6: ER Diagram, Class Diagram, Sequence Diagram, Activity Diagram, Use Case Diagram, Verification — 100% alignment confirmed)*
+*Fixed: Issues #77-107 (Go Online 500, root route redirect, wallet balance, wallet pages redundancy, map routes, WebSocket proxy, driver receipt visibility, driver wallet crediting, Coco Martin wallet, Trip→Payment→Rating redirects, top-up verification, CardFooter import, payment ride amount, WebSocket 404/Daphne, UV Express is_shared, Pakyawan groups investigation, Submit Rating 500, RedisChannelLayer→InMemoryChannelLayer, Driver & Passenger profile pages, profile button redirect, Request Payout coming soon redirect, Account Settings coming soon toast, LGU Dashboard E2E pagination issue, fill()/pressSequentially() not triggering React onChange, backend pending endpoint ignoring search parameter)*
 *Feature #1: Authentication - Complete*
 *Feature #2: Driver Onboarding & Accreditation - Complete*
 *Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*

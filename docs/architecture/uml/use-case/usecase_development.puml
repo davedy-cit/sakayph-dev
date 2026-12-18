@@ -44,6 +44,9 @@ rectangle "Sakay.ph Ride-Hailing System" {
   usecase "Apply Bagyo Mode\n(weather surge)" as UC_BagyoMode
   usecase "Book Trip Chain\n(Isang Biyahe - multi-leg)" as UC_Chain
   usecase "Match Pakyawan\nShare-Ride Group" as UC_Pakyawan
+    usecase "Start Vote\n(driver opens timer)" as UC_StartVote
+  usecase "Vote on Start\n(passenger accept/decline)" as UC_VoteStart
+  usecase "Force Start Ride\n(quorum / force-start)" as UC_ForceStart
   usecase "Notify No Driver\nAvailable (timeout)" as UC_NoDriver
 
   ' ---- Driver side ----
@@ -80,6 +83,7 @@ Passenger --> UC_Track
 Passenger --> UC_Cancel
 Passenger --> UC_SOS
 Passenger --> UC_Rate
+Passenger --> UC_VoteStart
 
 ' ============ Driver associations ============
 Driver --> UC_Login
@@ -89,6 +93,7 @@ Driver --> UC_Respond
 Driver --> UC_Start
 Driver --> UC_End
 Driver --> UC_Cancel
+Driver --> UC_StartVote
 
 ' ============ System associations ============
 System --> UC_Pakyawan
@@ -118,6 +123,9 @@ UC_NoDriver ..> UC_Book : <<extend>>
 UC_BagyoMode ..> UC_Fare : <<extend>>
 UC_Split ..> UC_Pay : <<extend>>
 UC_Wallet ..> UC_Pay : <<extend>>
+UC_Pakyawan ..> UC_StartVote : <<extend>>
+UC_StartVote ..> UC_VoteStart : <<extend>>
+UC_StartVote ..> UC_ForceStart : <<extend>>
 UC_Cash ..> UC_Pay : <<extend>>
 UC_CancelPolicy ..> UC_Cancel : <<extend>>
 UC_Share ..> UC_Track : <<extend>>

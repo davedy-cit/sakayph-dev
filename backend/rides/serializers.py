@@ -9,9 +9,10 @@ Following SOLID principles:
 
 from rest_framework import serializers
 from decimal import Decimal
+from django.db.models import Count
 
 from .models import RideMode, Location, Ride, RideLeg, PakyawanGroup, FareShare, StartVote, Vote
-from accounts.models import User
+from accounts.models import User, Driver
 
 
 # ==================== Ride Mode Serializer ====================
@@ -207,6 +208,10 @@ class RideSerializer(serializers.ModelSerializer):
 
     passenger_name = serializers.CharField(source='passenger.full_name', read_only=True)
     driver_name = serializers.CharField(source='driver.full_name', read_only=True, default=None)
+    driver_phone = serializers.CharField(source='driver.phone', read_only=True, default=None)
+    driver_license_number = serializers.SerializerMethodField(read_only=True, default=None)
+    driver_badge_number = serializers.SerializerMethodField(read_only=True, default=None)
+    driver_franchise_number = serializers.SerializerMethodField(read_only=True, default=None)
     cancelled_by_name = serializers.CharField(source='cancelled_by.full_name', read_only=True, default=None)
     mode = RideModeSerializer(read_only=True)
     pickup_location = LocationSerializer(read_only=True)
@@ -224,6 +229,10 @@ class RideSerializer(serializers.ModelSerializer):
             'passenger_name',
             'driver',
             'driver_name',
+            'driver_phone',
+            'driver_license_number',
+            'driver_badge_number',
+            'driver_franchise_number',
             'cancelled_by_name',
             'vehicle',
             'mode',
@@ -268,6 +277,38 @@ class RideSerializer(serializers.ModelSerializer):
         try:
             return str(obj.pakyawan_group.id)
         except PakyawanGroup.DoesNotExist:
+            return None
+
+    def get_driver_license_number(self, obj) -> str | None:
+        """Return the driver's license number from the driver profile."""
+        if not obj.driver:
+            return None
+        try:
+            return obj.driver.driver_profile.license_number or None
+        except Driver.DoesNotExist:
+            return None
+
+    def get_driver_badge_number(self, obj) -> str | None:
+        """Return the driver's accreditation badge number."""
+        if not obj.driver:
+            return None
+        try:
+            accreditation = obj.driver.accreditation
+            return accreditation.badge_number or None
+        except Exception:
+            return None
+
+    def get_driver_franchise_number(self, obj) -> str | None:
+        """Return the driver's active franchise number from their primary vehicle."""
+        if not obj.driver:
+            return None
+        try:
+            vehicle = obj.driver.vehicles.filter(status='active').first()
+            if not vehicle:
+                return None
+            franchise = vehicle.franchises.filter(status='active').first()
+            return franchise.franchise_number if franchise else None
+        except Exception:
             return None
 
 
@@ -418,6 +459,8 @@ class StartVoteSerializer(serializers.ModelSerializer):
     """Serializer for StartVote model."""
 
     status_display = serializers.CharField(source='get_status_display', read_only=True)
+    accept_count = serializers.SerializerMethodField(read_only=True)
+    decline_count = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = StartVote
@@ -430,10 +473,18 @@ class StartVoteSerializer(serializers.ModelSerializer):
             'extensions_used',
             'max_extensions',
             'expires_at',
+            'accept_count',
+            'decline_count',
             'created_at',
             'updated_at',
         ]
         read_only_fields = ['id', 'status', 'extensions_used', 'created_at', 'updated_at']
+
+    def get_accept_count(self, obj) -> int:
+        return obj.votes.filter(choice=Vote.Choice.ACCEPT).count()
+
+    def get_decline_count(self, obj) -> int:
+        return obj.votes.filter(choice=Vote.Choice.DECLINE).count()
 
 
 class VoteSerializer(serializers.ModelSerializer):

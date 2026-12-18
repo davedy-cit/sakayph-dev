@@ -125,8 +125,31 @@ class PakyawanGroup {
   - direction : String
   - maxSeats : int
   - matchedSeats : int
+  - owner : String
+  - isSeeded : boolean
   + addPassenger(p) : boolean
   + splitFare(total) : Decimal
+}
+
+class StartVote {
+  - voteId : String
+  - groupId : String
+  - status : VoteStatus
+  - timerSeconds : int
+  - extensionsUsed : int
+  - maxExtensions : int
+  - expiresAt : DateTime
+  + askStartGroup() : void
+  + extend() : void
+  + forceStart() : void
+  + expire() : void
+}
+
+class Vote {
+  - voteId : String
+  - passengerId : String
+  - choice : VoteChoice
+  + castVote(choice) : void
 }
 
 class SOSAlert {
@@ -151,23 +174,15 @@ class CancelResult {
   - reason : String
 }
 
-' ================= PAYMENT DOMAIN =================
-class Payment {
-  - paymentId : String
-  - amount : Decimal
-  - method : PaymentMethod
-  - status : PaymentStatus
-  - timestamp : DateTime
-  + process() : boolean
-  + refund(amount) : boolean
-  + generateReceipt() : Receipt
-}
-
+' ================= PAKYAWAN DOMAIN =================
 class FareShare {
   - shareId : String
+  - groupId : String
   - passengerCount : int
   - shareAmount : Decimal
   - isPaid : boolean
+  - accepted : boolean
+  - paidAt : DateTime
   + computeSplit(total, pax) : Decimal
 }
 
@@ -196,7 +211,7 @@ class DriverPayout {
   + markPaid(gatewayRef) : void
 }
 
-' ============ PRICING AND WEATHER (BAGYO MODE) ============
+' ================= PRICING AND WEATHER (BAGYO MODE) =================
 class SurgePeriod {
   - surgeId : String
   - lguCode : String
@@ -242,6 +257,19 @@ enum RideStatus {
   ONGOING
   COMPLETED
   CANCELLED
+}
+
+enum VoteStatus {
+  OPEN
+  EXTENDED
+  COMPLETED
+  FORCE_STARTED
+  EXPIRED
+}
+
+enum VoteChoice {
+  ACCEPT
+  DECLINE
 }
 
 enum PaymentMethod {
@@ -304,6 +332,11 @@ RideLeg "1" --> "1" Location : origin
 RideLeg "1" --> "1" Location : destination
 Ride "1" --> "0..1" PakyawanGroup : matched to\n(share-ride)
 Ride "1" --> "0..1" Payment : paid by
+
+PakyawanGroup "1" --> "0..*" StartVote : opens
+StartVote "1" --> "0..*" Vote : receives
+User "1" --> "0..*" Vote : casts
+
 Payment "1" *-- "0..*" FareShare : split among\nPakyawan pax
 Payment "1" --> "0..1" Receipt : issues
 Payment "0..*" --> "0..1" Wallet : charged to\n(digital only)
@@ -332,6 +365,8 @@ SOSAlert ..> SOSStatus
 DriverPayout ..> PayoutStatus
 DriverPayout ..> PaymentMethod
 SurgePeriod ..> SurgeTrigger
+StartVote ..> VoteStatus
+Vote ..> VoteChoice
 
 note bottom of Ride
   A single-mode ride has 1 RideLeg.
@@ -346,6 +381,22 @@ note bottom of PakyawanGroup
   groups commuters going the same
   direction; FareShare divides the
   fare automatically.
+end note
+
+note bottom of StartVote
+  <b>Start-vote mechanism</b>: the driver
+  opens a timer-based confirmation for
+  a Pakyawan group. Members cast accept/
+  decline votes; when the timer expires
+  or all vote, the group either starts
+  (COMPLETED/FORCE_STARTED) or lapses
+  (EXPIRED).
+end note
+
+note bottom of Vote
+  <b>One vote per passenger per start vote</b>
+  (unique_together on voteId + passengerId).
+  Choice is ACCEPT or DECLINE.
 end note
 
 note bottom of Accreditation
