@@ -597,8 +597,9 @@ export const PassengerReportsPage: React.FC = () => {
             <CardHeader title="Rating Distribution" />
             <CardContent>
               <div className="space-y-3">
-                {[...summary?.ratings_given, ...summary?.ratings_received].map((r) => (
-                  <div key={`${r.score}-${r.label}`} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                {[...(summary?.ratings_given || []).map((r) => ({ ...r, __source: 'given' as const })),
+                  ...(summary?.ratings_received || []).map((r) => ({ ...r, __source: 'received' as const }))].map((r) => (
+                  <div key={`${r.__source}-${r.score}-${r.label}`} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
                     <div className="flex items-center gap-3">
                       <span className="font-mono text-sm font-medium">{r.label}</span>
                     </div>

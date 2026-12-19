@@ -606,7 +606,7 @@ class PassengerReportsViewSet(viewsets.ViewSet):
                 'fare': str(ride.final_fare or ride.fare_estimate),
                 'request_time': ride.request_time,
                 'ended_at': ride.ended_at,
-                'driver_name': ride.driver_name,
+                'driver_name': ride.driver.full_name if ride.driver else None,
                 'vehicle_plate': ride.vehicle.plate_number if ride.vehicle else None,
                 'is_shared': ride.is_shared,
                 'passenger_rated': passenger_rating is not None,
