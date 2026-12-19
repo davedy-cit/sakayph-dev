@@ -21,7 +21,9 @@ export const PakyawanGroupCard: React.FC<PakyawanGroupCardProps> = ({
   disabled = false,
 }) => {
   const availableSeats = group.max_seats - group.matched_seats;
-  const hasSeats = availableSeats > 0 && group.group_status === 'forming';
+  const hasSeats =
+    availableSeats > 0 &&
+    (group.group_status === 'forming' || group.group_status === 'matched');
   const statusLabel = group.group_status
     .split('_')
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1))

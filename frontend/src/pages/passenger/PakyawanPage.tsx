@@ -26,9 +26,11 @@ export const PakyawanPage: React.FC = () => {
     try {
       const data = await pakyawanApi.listGroups();
       // Filter out groups the current user created or already joined (is_owner)
-      // and groups no longer forming (matched/closed groups are removed from listing)
+      // and groups no longer accepting members (ongoing/completed/cancelled groups removed)
       const availableGroups = data.filter(
-        (g) => g.is_owner !== true && g.group_status === 'forming'
+        (g) =>
+          g.is_owner !== true &&
+          (g.group_status === 'forming' || g.group_status === 'matched')
       );
       setGroups(availableGroups);
       setCreateError(null);
@@ -60,7 +62,7 @@ export const PakyawanPage: React.FC = () => {
   const handleJoinGroup = async (groupId: string) => {
     try {
       const group = groups.find((g) => g.id === groupId);
-      if (group?.group_status !== 'forming') {
+      if (group?.group_status !== 'forming' && group?.group_status !== 'matched') {
         showToast({ type: 'error', title: 'Group is closed to new members.' });
         return;
       }

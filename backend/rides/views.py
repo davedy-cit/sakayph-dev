@@ -1244,7 +1244,10 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
         ).update(group_status=PakyawanGroup.GroupStatus.CANCELLED)
 
         groups = PakyawanGroup.objects.filter(
-            group_status=PakyawanGroup.GroupStatus.FORMING,
+            group_status__in=[
+                PakyawanGroup.GroupStatus.FORMING,
+                PakyawanGroup.GroupStatus.MATCHED,
+            ],
             matched_seats__lt=models.F('max_seats'),
             is_seeded=False,
         )
