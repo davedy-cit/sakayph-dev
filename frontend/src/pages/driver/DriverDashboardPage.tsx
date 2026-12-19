@@ -5,7 +5,7 @@ import {
   Car, Shield, Wallet, Clock, CreditCard, Users,
   LogOut, Settings, ChevronRight,
   TrendingUp,
-  FileText, AlertTriangle, MapPin, Phone, CheckCircle, X, Truck
+  FileText, AlertTriangle, MapPin, Phone, CheckCircle, X, Truck, BarChart3
 } from 'lucide-react';
 import type { DriverProfile, Vehicle, BadgeData, Ride } from '../../types';
 import { driverApi, authApi } from '../../services/api';
@@ -657,9 +657,9 @@ export const DriverDashboardPage: React.FC = () => {
                     <Users className="w-5 h-5" />
                     <span>Pakyawan Groups</span>
                   </Button>
-                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/earnings')}>
-                    <Wallet className="w-5 h-5" />
-                    <span>Earnings & Payouts</span>
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/reports')}>
+                    <BarChart3 className="w-5 h-5" />
+                    <span>Reports</span>
                   </Button>
                   <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/wallet')}>
                     <CreditCard className="w-5 h-5" />

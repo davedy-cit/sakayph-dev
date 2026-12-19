@@ -7,6 +7,7 @@ from datetime import timedelta
 from decimal import Decimal
 from django.utils import timezone
 from django.db import models, transaction
+from django.db.models import Sum, Avg
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets, status, generics
 from rest_framework.decorators import action
@@ -24,8 +25,10 @@ from .serializers import (
     StartVoteSerializer, VoteSerializer,
 )
 from accounts.models import User, Passenger, Driver
-from analytics.models import SurgePeriod, Rating
+from analytics.models import SurgePeriod, Rating, DriverEarnings
+from analytics.serializers import DriverEarningsSummarySerializer, DriverEarningsHistorySerializer
 from payments.models import Payment, Wallet, Receipt, Payout
+from payments.serializers import PayoutSerializer
 from core.permissions import IsPassenger, IsDriver, IsAccreditedDriver, IsRideParticipant, IsRidePassenger, IsRideDriver
 from core.exceptions import (
     NoDriverAvailableError, RideNotFoundError,
@@ -1063,20 +1066,110 @@ class DriverEarningsViewSet(viewsets.GenericViewSet):
     permission_classes = [IsAuthenticated, IsDriver]
 
     def summary(self, request):
-        """Get earnings summary."""
-        return Response({'summary': {}})
+        """Get earnings summary for the authenticated driver."""
+        from decimal import Decimal
+        driver = request.user
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        # Aggregate completed rides for this driver
+        completed_rides = Ride.objects.filter(
+            driver=driver,
+            status=Ride.RideStatus.COMPLETED,
+        )
+        if start_date:
+            completed_rides = completed_rides.filter(request_time__date__gte=start_date)
+        if end_date:
+            completed_rides = completed_rides.filter(request_time__date__lte=end_date)
+        total_trips = completed_rides.count()
+        gross_earnings = (
+            completed_rides.aggregate(total=Sum('final_fare'))['total'] or Decimal('0.00')
+        )
+        cancelled_rides_qs = Ride.objects.filter(
+            driver=driver,
+            status=Ride.RideStatus.CANCELLED,
+        )
+        if start_date:
+            cancelled_rides_qs = cancelled_rides_qs.filter(request_time__date__gte=start_date)
+        if end_date:
+            cancelled_rides_qs = cancelled_rides_qs.filter(request_time__date__lte=end_date)
+        cancelled_rides = cancelled_rides_qs.count()
+
+        # Platform fee (20% of gross)
+        platform_fee = gross_earnings * Decimal('0.20')
+        net_earnings = gross_earnings - platform_fee
+
+        # Average fare
+        average_fare = gross_earnings / total_trips if total_trips > 0 else Decimal('0.00')
+
+        # Average rating received
+        ratings_qs = Rating.objects.filter(
+            ratee=driver,
+            rating_type=Rating.RatingType.DRIVER,
+        )
+        if start_date:
+            ratings_qs = ratings_qs.filter(created_at__date__gte=start_date)
+        if end_date:
+            ratings_qs = ratings_qs.filter(created_at__date__lte=end_date)
+        avg_rating = ratings_qs.aggregate(avg=Avg('score'))['avg']
+        average_rating = round(avg_rating, 2) if avg_rating else Decimal('0.00')
+
+        # Surge earnings and tips from DriverEarnings model (if populated by signals)
+        try:
+            latest_earnings = DriverEarnings.objects.filter(driver=driver).latest('date')
+            surge_earnings = latest_earnings.surge_earnings
+            tips = latest_earnings.tips
+            online_hours = latest_earnings.online_hours
+        except DriverEarnings.DoesNotExist:
+            surge_earnings = Decimal('0.00')
+            tips = Decimal('0.00')
+            online_hours = Decimal('0.00')
+
+        data = DriverEarningsSummarySerializer({
+            'total_trips': total_trips,
+            'completed_trips': total_trips,
+            'cancelled_trips': cancelled_rides,
+            'gross_earnings': gross_earnings,
+            'platform_fee': platform_fee,
+            'net_earnings': net_earnings,
+            'average_fare': average_fare,
+            'average_rating': average_rating,
+            'surge_earnings': surge_earnings,
+            'tips': tips,
+            'online_hours': online_hours,
+        })
+
+        return Response({'summary': data.data})
 
     def history(self, request):
-        """Get earnings history."""
-        return Response({'history': []})
+        """Get earnings history for the authenticated driver."""
+        driver = request.user
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        earnings = DriverEarnings.objects.filter(driver=driver)
+        if start_date:
+            earnings = earnings.filter(date__gte=start_date)
+        if end_date:
+            earnings = earnings.filter(date__lte=end_date)
+        earnings = earnings.order_by('-date')
+        serializer = DriverEarningsHistorySerializer(earnings, many=True)
+        return Response({'history': serializer.data})
 
     def request_payout(self, request):
-        """Request payout."""
-        return Response({'message': 'Request payout - to be implemented'}, status=status.HTTP_501_NOT_IMPLEMENTED)
+        """Request a payout for the authenticated driver."""
+        return Response(
+            {'message': 'Use POST /api/v1/payments/payouts/request/ to request a payout.'},
+            status=status.HTTP_200_OK,
+        )
 
     def payout_history(self, request):
-        """Get payout history."""
-        return Response({'history': []})
+        """Get payout history for the authenticated driver."""
+        driver = request.user
+        payouts = Payout.objects.filter(driver=driver).order_by('-created_at')
+        from payments.serializers import PayoutSerializer
+        serializer = PayoutSerializer(payouts, many=True)
+        return Response({'history': serializer.data})
 
 
 # ==================== General Ride Views ====================

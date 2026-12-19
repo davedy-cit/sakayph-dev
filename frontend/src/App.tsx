@@ -23,7 +23,8 @@ import { DriverRideTrackingPage } from './pages/driver/DriverRideTrackingPage';
 import { PakyawanDashboardPage } from './pages/driver/PakyawanDashboardPage';
 import { DriverPakyawanTrackingPage } from './pages/driver/DriverPakyawanTrackingPage';
 import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage';
-import { DriverEarningsPayoutsPage } from './pages/driver/DriverEarningsPayoutsPage';
+import { DriverReportsPage } from './pages/driver/DriverReportsPage';
+import { PassengerReportsPage } from './pages/passenger/PassengerReportsPage';
 import { LGUOfficerDashboardPage } from './pages/driver/LGUOfficerDashboardPage';
 import { FranchisePage } from './pages/driver/FranchisePage';
 import { BadgeVerificationPage } from './pages/public/BadgeVerificationPage';
@@ -71,6 +72,7 @@ const AppRoutes: React.FC = () => {
         <Route element={<PassengerRoute />}>
           <Route path="/passenger/book" element={<RideBookingPage />} />
           <Route path="/passenger/dashboard" element={<PassengerDashboardPage />} />
+          <Route path="/passenger/reports" element={<PassengerReportsPage />} />
           <Route path="/passenger/profile" element={<PassengerProfilePage />} />
           <Route path="/passenger/history" element={<RideHistoryPage />} />
           <Route path="/passenger/rides/:rideId" element={<PassengerRideTrackingPage />} />
@@ -86,6 +88,7 @@ const AppRoutes: React.FC = () => {
       <Route element={<PrivateRoute />}>
         <Route element={<DriverRoute />}>
           <Route path="/driver/dashboard" element={<DriverDashboardPage />} />
+          <Route path="/driver/reports" element={<DriverReportsPage />} />
           <Route path="/driver/rides/:rideId" element={<DriverRideTrackingPage />} />
           <Route path="/driver/registration" element={<DriverRegistrationPage />} />
           <Route path="/driver/register" element={<Navigate to="/driver/registration" replace />} />
@@ -97,7 +100,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/driver/pakyawan" element={<PakyawanDashboardPage />} />
           <Route path="/driver/pakyawan/groups/:groupId" element={<DriverPakyawanTrackingPage />} />
           <Route path="/driver/wallet" element={<DriverWalletPage />} />
-          <Route path="/driver/earnings" element={<DriverEarningsPayoutsPage />} />
+          <Route path="/driver/earnings" element={<DriverReportsPage />} />
           <Route path="/driver/franchises" element={<FranchisePage />} />
           <Route path="/driver/payouts/coming-soon" element={<ComingSoonPage title="Driver Payouts" />} />
         </Route>

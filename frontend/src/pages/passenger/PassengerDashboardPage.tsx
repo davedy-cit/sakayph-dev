@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Settings,
   LogOut,
+  BarChart3,
 } from 'lucide-react';
 import type {
   Wallet as WalletType,
@@ -356,6 +357,14 @@ export const PassengerDashboardPage: React.FC = () => {
                   leftIcon={<Shield className="w-4 h-4" />}
                 >
                   SOS Alert
+                </Button>
+                <Button
+                  variant="outline"
+                  fullWidth
+                  onClick={() => navigate('/passenger/reports')}
+                  leftIcon={<BarChart3 className="w-4 h-4" />}
+                >
+                  Reports
                 </Button>
               </div>
             </CardContent>

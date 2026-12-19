@@ -22,6 +22,14 @@ import type {
   CreateAutoSurgeTriggerRequest,
   UpdateAutoSurgeTriggerRequest,
   SurgeNotification,
+  DriverEarnings,
+  DriverEarningsSummary,
+  DriverEarningsHistory,
+  PassengerSpending,
+  PassengerReportSummary,
+  RatingBreakdown,
+  PassengerReportHistoryItem,
+  PassengerSpendingBreakdown,
 } from '../types';
 import api from './api';
 
@@ -256,4 +264,42 @@ export const surgeNotificationApi = {
   },
 };
 
-export default { surgeApi, ratingApi, adminApi, weatherAlertApi, autoSurgeTriggerApi, surgeNotificationApi };
+// ==================== DRIVER REPORTS API ====================
+
+export const driverReportsApi = {
+  // Get driver earnings summary
+  getEarningsSummary: async (params?: { startDate?: string; endDate?: string }): Promise<DriverEarningsSummary> => {
+    const response = await api.get('/driver/earnings/', { params });
+    return response.data.summary;
+  },
+
+  // Get driver earnings history
+  getEarningsHistory: async (params?: { startDate?: string; endDate?: string }): Promise<DriverEarningsHistory[]> => {
+    const response = await api.get('/driver/earnings/history/', { params });
+    return response.data.history;
+  },
+};
+
+// ==================== PASSENGER REPORTS API ====================
+
+export const passengerReportsApi = {
+  // Get passenger report summary
+  getSummary: async (params?: { startDate?: string; endDate?: string }): Promise<PassengerReportSummary> => {
+    const response = await api.get('/analytics/passenger/reports/', { params });
+    return response.data;
+  },
+
+  // Get passenger ride history
+  getHistory: async (params?: { startDate?: string; endDate?: string }): Promise<PassengerReportHistoryItem[]> => {
+    const response = await api.get('/analytics/passenger/reports/history/', { params });
+    return response.data.history;
+  },
+
+  // Get passenger spending breakdown
+  getSpending: async (params?: { startDate?: string; endDate?: string }): Promise<PassengerSpendingBreakdown> => {
+    const response = await api.get('/analytics/passenger/reports/spending/', { params });
+    return response.data;
+  },
+};
+
+export default { surgeApi, ratingApi, adminApi, weatherAlertApi, autoSurgeTriggerApi, surgeNotificationApi, driverReportsApi, passengerReportsApi };

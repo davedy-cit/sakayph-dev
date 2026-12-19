@@ -211,3 +211,106 @@ class SurgeNotificationSerializer(serializers.ModelSerializer):
             'read_count',
         ]
         read_only_fields = ['id', 'sent_at', 'read_count']
+
+
+# ==================== Driver Earnings Serializers ====================
+
+class DriverEarningsSerializer(serializers.ModelSerializer):
+    """Serializer for DriverEarnings model (daily history)."""
+
+    class Meta:
+        model = DriverEarnings
+        fields = [
+            'id',
+            'driver',
+            'date',
+            'gross_earnings',
+            'platform_fee',
+            'net_earnings',
+            'total_trips',
+            'total_distance_km',
+            'online_hours',
+            'surge_earnings',
+            'tips',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'driver', 'created_at', 'updated_at']
+
+
+class DriverEarningsSummarySerializer(serializers.Serializer):
+    """Serializer for driver earnings summary (aggregated)."""
+
+    total_trips = serializers.IntegerField()
+    completed_trips = serializers.IntegerField()
+    cancelled_trips = serializers.IntegerField()
+    gross_earnings = serializers.DecimalField(max_digits=12, decimal_places=2)
+    platform_fee = serializers.DecimalField(max_digits=12, decimal_places=2)
+    net_earnings = serializers.DecimalField(max_digits=12, decimal_places=2)
+    average_fare = serializers.DecimalField(max_digits=12, decimal_places=2)
+    average_rating = serializers.DecimalField(max_digits=3, decimal_places=2)
+    surge_earnings = serializers.DecimalField(max_digits=12, decimal_places=2)
+    tips = serializers.DecimalField(max_digits=12, decimal_places=2)
+    online_hours = serializers.DecimalField(max_digits=5, decimal_places=2)
+
+
+class DriverEarningsHistorySerializer(serializers.ModelSerializer):
+    """Serializer for driver earnings history entries."""
+
+    class Meta:
+        model = DriverEarnings
+        fields = [
+            'date',
+            'gross_earnings',
+            'net_earnings',
+            'total_trips',
+            'total_distance_km',
+            'surge_earnings',
+            'tips',
+        ]
+
+
+# ==================== Passenger Reports Serializers ====================
+
+class RatingBreakdownSerializer(serializers.Serializer):
+    """Serializer for rating distribution breakdown."""
+
+    score = serializers.IntegerField()
+    count = serializers.IntegerField()
+    label = serializers.CharField()
+
+
+class PassengerReportSummarySerializer(serializers.Serializer):
+    """Serializer for passenger report summary."""
+
+    total_rides = serializers.IntegerField()
+    completed_rides = serializers.IntegerField()
+    cancelled_rides = serializers.IntegerField()
+    total_spent = serializers.DecimalField(max_digits=12, decimal_places=2)
+    average_fare = serializers.DecimalField(max_digits=12, decimal_places=2)
+    active_ride = serializers.BooleanField()
+    pending_payments = serializers.IntegerField()
+    rides_by_status = serializers.ListField(child=serializers.DictField())
+    rides_by_mode = serializers.ListField(child=serializers.DictField())
+    ratings_given = serializers.ListField(child=RatingBreakdownSerializer())
+    ratings_received = serializers.ListField(child=RatingBreakdownSerializer())
+
+
+class PassengerSpendingSerializer(serializers.ModelSerializer):
+    """Serializer for PassengerSpending model (daily history)."""
+
+    class Meta:
+        model = PassengerSpending
+        fields = [
+            'id',
+            'passenger',
+            'date',
+            'total_spent',
+            'total_trips',
+            'total_distance_km',
+            'wallet_topups',
+            'cash_payments',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'passenger', 'created_at', 'updated_at']

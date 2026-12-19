@@ -1111,3 +1111,117 @@ export interface PendingAccreditation {
   badge_number: string;
   submitted_at: string;
 }
+
+// ==================== DRIVER EARNINGS TYPES ====================
+
+export interface DriverEarnings {
+  id: string;
+  driver: string;
+  date: string;
+  gross_earnings: string;
+  platform_fee: string;
+  net_earnings: string;
+  total_trips: number;
+  total_distance_km: string;
+  online_hours: string;
+  surge_earnings: string;
+  tips: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DriverEarningsSummary {
+  total_trips: number;
+  completed_trips: number;
+  cancelled_trips: number;
+  gross_earnings: string;
+  platform_fee: string;
+  net_earnings: string;
+  average_fare: string;
+  average_rating: string;
+  surge_earnings: string;
+  tips: string;
+  online_hours: string;
+}
+
+export interface DriverEarningsHistory {
+  date: string;
+  gross_earnings: string;
+  net_earnings: string;
+  total_trips: number;
+  total_distance_km: string;
+  surge_earnings: string;
+  tips: string;
+}
+
+// ==================== PASSENGER REPORTS TYPES ====================
+
+export interface PassengerSpending {
+  id: string;
+  passenger: string;
+  date: string;
+  total_spent: string;
+  total_trips: number;
+  total_distance_km: string;
+  wallet_topups: string;
+  cash_payments: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RatingBreakdown {
+  score: number;
+  count: number;
+  label: string;
+}
+
+export interface PassengerReportSummary {
+  total_rides: number;
+  completed_rides: number;
+  cancelled_rides: number;
+  total_spent: string;
+  average_fare: string;
+  active_ride: boolean;
+  pending_payments: number;
+  rides_by_status: Array<{
+    status: string;
+    status_label: string;
+    count: number;
+  }>;
+  rides_by_mode: Array<{
+    mode_code: string;
+    mode_name: string;
+    count: number;
+  }>;
+  ratings_given: RatingBreakdown[];
+  ratings_received: RatingBreakdown[];
+}
+
+export interface PassengerReportHistoryItem {
+  id: string;
+  pickup: string;
+  dropoff: string;
+  status: string;
+  status_display: string;
+  mode: string;
+  fare: string;
+  request_time: string;
+  ended_at: string | null;
+  driver_name: string;
+  vehicle_plate: string | null;
+  is_shared: boolean;
+  passenger_rated: boolean;
+  passenger_rating_score: number | null;
+  driver_rated: boolean;
+  driver_rating_score: number | null;
+}
+
+export interface PassengerSpendingBreakdown {
+  by_payment_method: Array<{
+    method: string;
+    method_label: string;
+    total: string;
+    count: number;
+  }>;
+  daily_spending: PassengerSpending[];
+}

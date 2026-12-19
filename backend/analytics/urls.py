@@ -10,6 +10,7 @@ from analytics.views import (
     WeatherAlertViewSet,
     AutoSurgeTriggerViewSet,
     SurgeNotificationViewSet,
+    PassengerReportsViewSet,
 )
 
 router = DefaultRouter()
@@ -36,6 +37,11 @@ urlpatterns = [
 
     # Auto surge trigger actions
     path('auto-surge-triggers/{lookup}/test-trigger/', AutoSurgeTriggerViewSet.as_view({'post': 'test_trigger'}), name='auto-surge-trigger-test'),
+
+    # Passenger reports endpoints
+    path('passenger/reports/', PassengerReportsViewSet.as_view({'get': 'list'}), name='passenger-reports-summary'),
+    path('passenger/reports/history/', PassengerReportsViewSet.as_view({'get': 'history'}), name='passenger-reports-history'),
+    path('passenger/reports/spending/', PassengerReportsViewSet.as_view({'get': 'spending'}), name='passenger-reports-spending'),
 
     path('', include(router.urls)),
 ]

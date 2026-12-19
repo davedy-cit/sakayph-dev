@@ -22,9 +22,16 @@ from analytics.serializers import (
     WeatherAlertSerializer,
     AutoSurgeTriggerSerializer,
     SurgeNotificationSerializer,
+    DriverEarningsSerializer,
+    DriverEarningsSummarySerializer,
+    DriverEarningsHistorySerializer,
+    PassengerReportSummarySerializer,
+    RatingBreakdownSerializer,
+    PassengerSpendingSerializer,
 )
 from accounts.models import User, Driver
 from rides.models import Ride
+from payments.models import Payment
 from core.permissions import IsAdminUser, IsDriver, IsPassenger, IsRideParticipant
 
 logger = logging.getLogger('analytics')
@@ -440,6 +447,221 @@ class AdminDashboardViewSet(viewsets.ViewSet):
             }).data)
 
         return Response(data)
+
+
+# ==================== Passenger Reports ViewSet ====================
+
+class PassengerReportsViewSet(viewsets.ViewSet):
+    """
+    ViewSet for Passenger Reports & Analytics.
+
+    Provides ride statistics, spending breakdown, and rating history
+    for the authenticated passenger.
+    """
+    permission_classes = [IsAuthenticated, IsPassenger]
+
+    def list(self, request):
+        """Get full passenger report summary (combined endpoint)."""
+        user = request.user
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        rides = Ride.objects.filter(passenger=user).exclude(status=Ride.RideStatus.DECLINED)
+        if start_date:
+            rides = rides.filter(request_time__date__gte=start_date)
+        if end_date:
+            rides = rides.filter(request_time__date__lte=end_date)
+
+        total_rides = rides.count()
+        completed_rides = rides.filter(status=Ride.RideStatus.COMPLETED).count()
+        cancelled_rides = rides.filter(status=Ride.RideStatus.CANCELLED).count()
+
+        total_spent = (
+            rides.filter(status=Ride.RideStatus.COMPLETED)
+            .aggregate(total=Sum('final_fare'))['total'] or 0
+        )
+        average_fare = (
+            total_spent / completed_rides if completed_rides > 0 else 0
+        )
+
+        # Active ride check
+        active_ride = rides.filter(
+            status__in=[
+                Ride.RideStatus.REQUESTED,
+                Ride.RideStatus.MATCHED,
+                Ride.RideStatus.DRIVER_EN_ROUTE,
+                Ride.RideStatus.ONGOING,
+            ]
+        ).exists()
+
+        # Pending payments
+        pending_payments_qs = Payment.objects.filter(
+            user=user,
+            status__in=['pending', 'processing'],
+        )
+        if start_date:
+            pending_payments_qs = pending_payments_qs.filter(created_at__date__gte=start_date)
+        if end_date:
+            pending_payments_qs = pending_payments_qs.filter(created_at__date__lte=end_date)
+        pending_payments = pending_payments_qs.count()
+
+        # Rides by status
+        rides_by_status = []
+        for status_code, status_label in Ride.RideStatus.choices:
+            count = rides.filter(status=status_code).count()
+            rides_by_status.append({
+                'status': status_code,
+                'status_label': status_label,
+                'count': count,
+            })
+
+        # Rides by mode
+        rides_by_mode = []
+        for mode in rides.values('mode__mode_code', 'mode__mode_name').annotate(count=Count('id')):
+            rides_by_mode.append({
+                'mode_code': mode['mode__mode_code'],
+                'mode_name': mode['mode__mode_name'],
+                'count': mode['count'],
+            })
+
+        # Ratings given (passenger -> driver)
+        ratings_given = Rating.objects.filter(rater=user, rating_type=Rating.RatingType.DRIVER)
+        if start_date:
+            ratings_given = ratings_given.filter(created_at__date__gte=start_date)
+        if end_date:
+            ratings_given = ratings_given.filter(created_at__date__lte=end_date)
+        ratings_given_breakdown = []
+        for score in range(1, 6):
+            count = ratings_given.filter(score=score).count()
+            ratings_given_breakdown.append({
+                'score': score,
+                'count': count,
+                'label': f'{score} star{"s" if score > 1 else ""}',
+            })
+
+        # Ratings received (driver -> passenger)
+        ratings_received = Rating.objects.filter(ratee=user, rating_type=Rating.RatingType.PASSENGER)
+        if start_date:
+            ratings_received = ratings_received.filter(created_at__date__gte=start_date)
+        if end_date:
+            ratings_received = ratings_received.filter(created_at__date__lte=end_date)
+        ratings_received_breakdown = []
+        for score in range(1, 6):
+            count = ratings_received.filter(score=score).count()
+            ratings_received_breakdown.append({
+                'score': score,
+                'count': count,
+                'label': f'{score} star{"s" if score > 1 else ""}',
+            })
+
+        data = PassengerReportSummarySerializer({
+            'total_rides': total_rides,
+            'completed_rides': completed_rides,
+            'cancelled_rides': cancelled_rides,
+            'total_spent': total_spent,
+            'average_fare': average_fare,
+            'active_ride': active_ride,
+            'pending_payments': pending_payments,
+            'rides_by_status': rides_by_status,
+            'rides_by_mode': rides_by_mode,
+            'ratings_given': ratings_given_breakdown,
+            'ratings_received': ratings_received_breakdown,
+        })
+
+        return Response(data.data)
+
+    @action(detail=False, methods=['get'])
+    def history(self, request):
+        """Get passenger ride history with fares and ratings."""
+        user = request.user
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        rides = Ride.objects.filter(passenger=user).exclude(
+            status=Ride.RideStatus.DECLINED
+        )
+        if start_date:
+            rides = rides.filter(request_time__date__gte=start_date)
+        if end_date:
+            rides = rides.filter(request_time__date__lte=end_date)
+        rides = rides.order_by('-request_time')
+
+        data = []
+        for ride in rides:
+            # Check if passenger rated this ride
+            passenger_rating = Rating.objects.filter(
+                ride=ride, rater=user, rating_type=Rating.RatingType.DRIVER
+            ).first()
+            driver_rating = Rating.objects.filter(
+                ride=ride, ratee=user, rating_type=Rating.RatingType.PASSENGER
+            ).first()
+
+            data.append({
+                'id': str(ride.id),
+                'pickup': ride.pickup_location.formatted_address,
+                'dropoff': ride.dropoff_location.formatted_address,
+                'status': ride.status,
+                'status_display': ride.get_status_display(),
+                'mode': ride.mode.mode_name,
+                'fare': str(ride.final_fare or ride.fare_estimate),
+                'request_time': ride.request_time,
+                'ended_at': ride.ended_at,
+                'driver_name': ride.driver_name,
+                'vehicle_plate': ride.vehicle.plate_number if ride.vehicle else None,
+                'is_shared': ride.is_shared,
+                'passenger_rated': passenger_rating is not None,
+                'passenger_rating_score': passenger_rating.score if passenger_rating else None,
+                'driver_rated': driver_rating is not None,
+                'driver_rating_score': driver_rating.score if driver_rating else None,
+            })
+
+        return Response({'history': data})
+
+    @action(detail=False, methods=['get'])
+    def spending(self, request):
+        """Get passenger spending breakdown by payment method and period."""
+        user = request.user
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
+
+        # Spending by payment method
+        payments = Payment.objects.filter(
+            user=user,
+            payment_type='ride_fare',
+            status='completed',
+        )
+        if start_date:
+            payments = payments.filter(created_at__date__gte=start_date)
+        if end_date:
+            payments = payments.filter(created_at__date__lte=end_date)
+
+        by_method = []
+        for method_code, method_label in Payment.PaymentMethod.choices:
+            total = payments.filter(payment_method=method_code).aggregate(
+                total=Sum('amount')
+            )['total'] or 0
+            count = payments.filter(payment_method=method_code).count()
+            by_method.append({
+                'method': method_code,
+                'method_label': method_label,
+                'total': str(total),
+                'count': count,
+            })
+
+        # Daily spending (filtered by date range)
+        daily = PassengerSpending.objects.filter(passenger=user)
+        if start_date:
+            daily = daily.filter(date__gte=start_date)
+        if end_date:
+            daily = daily.filter(date__lte=end_date)
+        daily = daily.order_by('date')
+
+        daily_data = PassengerSpendingSerializer(daily, many=True).data
+
+        return Response({
+            'by_payment_method': by_method,
+            'daily_spending': daily_data,
+        })
 
 
 # ==================== Weather Alert ViewSet ====================

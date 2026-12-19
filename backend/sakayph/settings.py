@@ -63,7 +63,7 @@ INSTALLED_APPS = [
     'maps',
     'payments.apps.PaymentsConfig',
     'safety',
-    'analytics',
+    'analytics.apps.AnalyticsConfig',
 ]
 
 MIDDLEWARE = [
