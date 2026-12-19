@@ -1878,3 +1878,61 @@ Also updated `docs/ERROR_LOG.md` with entry #122 documenting the same 3 errors a
 - All 5 UML diagram files (class_development.puml, sequence_development.puml, activity_development.puml, usecase_development.puml, eer_development.puml) confirmed 100% aligned with Django migration `0009_fareshare_accepted_startvote_vote_and_more.py`, backend API endpoints (`backend/rides/views.py` ask_start, vote_start, force_start, complete, end), and frontend TypeScript types (`frontend/src/types/index.ts`).
 - Start vote mechanism fully integrated across all diagram types and confirmed against actual backend implementation.
 - Commit: `5001623` (14 files, 656 insertions, 184 deletions)
+
+---
+
+## Phase 74: Driver Dashboard TDZ Fix and Driver Earnings/Wallet E2E Test Coverage
+
+**Commit:** `ae2fdf8` — 2026-12-19 20:55:49 +0800 — "fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage"
+
+| Order | File Name | Created | Git Commit Hash | Git Commit Date/Time | Git Commit Message | Folder Path | Purpose / Function / Description |
+|-------|-----------|---------|-----------------|----------------------|--------------------|-------------|----------------------------------|
+| 545 | `frontend/src/pages/driver/DriverDashboardPage.tsx` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/src/pages/driver/ | Fixed TDZ ReferenceError by moving `fetchTodayEarnings` useCallback before the `useEffect` that references it; `fetchTodayEarnings` now initialized before effect runs on mount |
+| 546 | `backend/rides/views.py` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./backend/rides/ | Set `ride.final_fare` before `ride.save()` in `PakyawanGroupViewSet.complete()`; added defensive `ride.driver` null check in `pay_share()` |
+| 547 | `backend/analytics/signals.py` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./backend/analytics/ | Changed surge_earnings aggregation from `.latest('date')` to `Sum('net_earnings')` across all `DriverEarnings` records for correct total surge earnings |
+| 548 | `backend/payments/serializers.py` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./backend/payments/ | Added `ride_id` field to `ReceiptSerializer` so frontend can match receipts to rides in ride history receipt section |
+| 549 | `frontend/src/pages/driver/DriverWalletPage.tsx` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/src/pages/driver/ | Changed Recent Payouts to Recent Earnings using `driverReportsApi.getEarningsSummary()`; removed incorrect negative sign on earnings values |
+| 550 | `frontend/src/pages/driver/DriverPakyawanTrackingPage.tsx` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/src/pages/driver/ | Changed redirect target from `/driver/dashboard` to `/driver/ride-history` after ending a Pakyawan ride; "End Ride" button only renders when `ride.status === 'ongoing'` |
+| 551 | `frontend/src/pages/driver/DriverRideHistoryPage.tsx` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/src/pages/driver/ | Fixed receipt lookup to filter by `ride_id` only for correct ride history receipt section |
+| 552 | `frontend/e2e/driver-earnings-wallet-dashboard.spec.ts` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/e2e/ | NEW — Comprehensive Playwright E2E test suite (6 tests): dashboard today's earnings, reports net earnings/surge, wallet total earnings/recent earnings, pakyawan tracking redirect to ride-history, ride history receipt section; includes defensive array parsing, confirm dialog handling, `total_trips > 0` assertion |
+| 553 | `frontend/e2e/driver-reports-earnings.spec.ts` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/e2e/ | NEW — Playwright E2E test suite (9 tests): API path fix (/api/v1/driver/rides/earnings/ returns 200), surge earnings computation, page loads without console errors, charts populate |
+| 554 | `frontend/e2e/driver-ride-history.spec.ts` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/e2e/ | NEW — Playwright E2E test suite: ride history receipt section, completed ride lookup, defensive data parsing |
+| 555 | `frontend/e2e/pakyawan-fare-breakdown.spec.ts` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/e2e/ | NEW — Playwright E2E test suite (5 tests): fare breakdown API verification, passenger page breakdown card, driver page breakdown card, receipt breakdown after payment, cross-passenger consistency |
+| 556 | `frontend/src/components/common/ReceiptCard.tsx` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/src/components/common/ | NEW — Receipt card component displaying receipt details, payment method, amount, and download option |
+| 557 | `frontend/src/services/analyticsApi.ts` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/src/services/ | Added `getEarningsSummary()` API method returning `net_earnings`, `total_trips`, `surge_earnings`, `today_earnings` |
+| 558 | `frontend/src/services/rideApi.ts` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/src/services/ | Added receipt-related API methods for ride history receipt section |
+| 559 | `frontend/src/types/index.ts` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./frontend/src/types/ | Added TypeScript types for earnings summary, receipt, and ride history data structures |
+| 560 | `backend/rides/models.py` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./backend/rides/ | Fare breakdown fields added to Ride model; DriverEarnings model relationships |
+| 561 | `backend/rides/serializers.py` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./backend/rides/ | Added `ride_id` field support and fare breakdown serializer fields |
+| 562 | `backend/rides/urls/driver.py` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./backend/rides/urls/ | Added driver earnings and payout URL routes |
+| 563 | `backend/payments/models.py` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./backend/payments/ | Payment model updates including tip_amount field support |
+| 564 | `docs/ERROR_LOG.md` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./docs/ | Added error log entry #124 documenting all 8 driver dashboard TDZ and earnings/wallet E2E test errors and fixes |
+| 565 | `memory/driver-earnings-wallet-dashboard-e2e-test-cleanup.md` | 2026-12-19 | ae2fdf8 | 2026-12-19 20:55:49 +0800 | fix: resolve driver dashboard TDZ error and complete driver earnings/wallet test coverage | ./memory/ | Documentation of MySQL test data cleanup procedure for driver earnings/wallet/dashboard E2E tests for driver +639210000002 |
+
+**Errors encountered:**
+1. TDZ `Cannot access 'fetchTodayEarnings' before initialization` in DriverDashboardPage.tsx
+2. `ride.final_fare` not set before save in PakyawanGroupViewSet.complete()
+3. Surge earnings using `.latest('date')` instead of `Sum()` aggregation
+4. `ReceiptSerializer` missing `ride_id` field
+5. DriverWalletPage Recent Payouts showing negative values
+6. DriverPakyawanTrackingPage redirecting to `/driver/dashboard` instead of `/driver/ride-history` after end ride
+7. DriverRideHistoryPage receipt lookup not filtering by ride_id
+8. E2E test: `net_earnings > 0` assertion, confirm dialog not handled, `rides.find is not a function` on empty history
+
+**Applied fix:**
+- Reordered `fetchTodayEarnings` useCallback before `useEffect` in DriverDashboardPage.tsx
+- Set `ride.final_fare` before `ride.save()` in complete()
+- Changed surge_earnings to `Sum('net_earnings')` across all DriverEarnings
+- Added `ride_id` field to ReceiptSerializer
+- Changed Recent Payouts to Recent Earnings, removed negative sign
+- Changed redirect to `/driver/ride-history` after end ride
+- Fixed receipt lookup by ride_id only
+- Fixed E2E assertions (`total_trips > 0`), added dialog.accept(), added defensive array parsing
+
+**Verification:**
+- All 6 Playwright E2E tests pass at `frontend/e2e/driver-earnings-wallet-dashboard.spec.ts` (PASS 6, FAIL 0)
+- TypeScript compiles cleanly (`npx tsc --noEmit`, no errors)
+- MySQL test data cleanup verified for driver +639210000002: all counts = 0, driver account preserved
+- Committed as ae2fdf8
+
+**Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
