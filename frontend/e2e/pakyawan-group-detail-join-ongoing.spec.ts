@@ -480,4 +480,75 @@ test.describe('Pakyawan Group Detail — Join During Forming/Matching + Group Ac
       );
     });
   });
+
+  // ------------------------------------------------------------------
+  // Test 5: Group remains in listing during MATCHED, removed during ONGOING
+  // ------------------------------------------------------------------
+  test.describe('Group Listing Visibility During Forming/Matched/Ongoing', () => {
+    test('should remain in Available Groups during MATCHED, removed during ONGOING', async ({
+      page,
+      request,
+    }) => {
+      // --- Setup: Owner creates shared ride + Pakyawan group (FORMING) ---
+      const ownerTokens = await loginAndAuthenticate(request, OWNER_PHONE, TEST_PASSWORD);
+      const ownerRide = await bookSharedJeepneyRide(request, ownerTokens.access_token);
+      const ownerDirection = uniqueDirection('Listing Visibility Group');
+      const ownerGroup = await createPakyawanGroup(
+        request,
+        ownerTokens.access_token,
+        ownerRide.id,
+        ownerDirection,
+        4
+      );
+      cleanupResources.push({ groupId: ownerGroup.id, ownerToken: ownerTokens.access_token });
+
+      // --- A third passenger (not owner, not member) checks the listing ---
+      const viewerTokens = await loginAndAuthenticate(request, JOINER_PHONE, TEST_PASSWORD);
+
+      // Helper to check if group appears in the Available Groups listing
+      const checkGroupInListing = async (): Promise<boolean> => {
+        const groupsResp = await request.get(PAKYAWAN_GROUPS, {
+          headers: { Authorization: `Bearer ${viewerTokens.access_token}` },
+        });
+        expect(groupsResp.ok(), 'Failed to fetch groups listing').toBeTruthy();
+        const groups = await groupsResp.json();
+        return groups.some((g: any) => g.id === ownerGroup.id);
+      };
+
+      // --- Phase 1: Group in FORMING should be in listing ---
+      let inListing = await checkGroupInListing();
+      expect(inListing).toBeTruthy();
+      console.log('LISTING PASS: Group visible during FORMING');
+
+      // --- Phase 2: Driver matches (FORMING → MATCHED), group should still be in listing ---
+      const driverTokens = await loginAndAuthenticate(request, DRIVER_PHONE, TEST_PASSWORD);
+      await driverMatchToGroup(request, driverTokens.access_token, ownerGroup.id);
+
+      // Verify group status is MATCHED via API
+      const groupAfterMatch = await request.get(`${PAKYAWAN_GROUPS}${ownerGroup.id}/`, {
+        headers: { Authorization: `Bearer ${ownerTokens.access_token}` },
+      });
+      expect(groupAfterMatch.ok()).toBeTruthy();
+      const matchData = await groupAfterMatch.json();
+      expect(matchData.group_status).toBe('matched');
+
+      // Group should still be in listing for the viewer
+      inListing = await checkGroupInListing();
+      expect(inListing).toBeTruthy();
+      console.log('LISTING PASS: Group still visible during MATCHED');
+
+      // --- Phase 3: Driver starts ride (MATCHED → ONGOING), group should be removed ---
+      await driverStartGroup(request, driverTokens.access_token, ownerGroup.id);
+
+      // Verify via API that the backend excludes ONGOING groups from listing
+      const groupsAfterStart = await request.get(PAKYAWAN_GROUPS, {
+        headers: { Authorization: `Bearer ${viewerTokens.access_token}` },
+      });
+      expect(groupsAfterStart.ok()).toBeTruthy();
+      const groupsList = await groupsAfterStart.json();
+      const groupStillInListing = groupsList.some((g: any) => g.id === ownerGroup.id);
+      expect(groupStillInListing).toBeFalsy();
+      console.log('LISTING PASS: Group removed from listing during ONGOING');
+    });
+  });
 });
