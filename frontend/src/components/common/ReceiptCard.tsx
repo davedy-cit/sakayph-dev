@@ -68,6 +68,75 @@ export const ReceiptCard: React.FC<ReceiptCardProps> = ({ receipt, onDownload })
           </svg>
         </button>
       </div>
+
+      {/* Fare breakdown */}
+      {(receipt.base_fare_amount || receipt.distance_fare_amount || receipt.booking_fee_amount || receipt.surge_amount) && (
+        <div className="mt-6 pt-4 border-t border-gray-100">
+          <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-3">
+            Fare Breakdown
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {receipt.base_fare_amount && parseFloat(receipt.base_fare_amount) > 0 && (
+              <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">
+                  Base Fare
+                </p>
+                <p className="text-sm font-bold text-gray-900">
+                  ₱{parseFloat(receipt.base_fare_amount).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </p>
+              </div>
+            )}
+            {receipt.distance_fare_amount && parseFloat(receipt.distance_fare_amount) > 0 && (
+              <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">
+                  Distance Fare
+                </p>
+                <p className="text-sm font-bold text-gray-900">
+                  ₱{parseFloat(receipt.distance_fare_amount).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </p>
+              </div>
+            )}
+            {receipt.booking_fee_amount && parseFloat(receipt.booking_fee_amount) > 0 && (
+              <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">
+                  Booking Fee
+                </p>
+                <p className="text-sm font-bold text-gray-900">
+                  ₱{parseFloat(receipt.booking_fee_amount).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </p>
+              </div>
+            )}
+            {receipt.surge_amount && parseFloat(receipt.surge_amount) > 0 && (
+              <div className="p-3 bg-amber-50 rounded-lg border border-amber-100">
+                <p className="text-xs font-medium text-amber-600 uppercase tracking-wider mb-1">
+                  Surge Amount
+                </p>
+                <p className="text-sm font-bold text-amber-800">
+                  ₱{parseFloat(receipt.surge_amount).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </p>
+              </div>
+            )}
+          </div>
+          <div className="mt-3 pt-3 border-t border-gray-200 flex items-center justify-between">
+            <span className="text-sm font-semibold text-gray-900">Total</span>
+            <span className="text-sm font-bold text-gray-900">
+              ₱{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -746,6 +746,10 @@ export interface FareShare {
   group: string;
   passenger_count: number;
   share_amount: string;
+  base_fare_share: string;
+  distance_fare_share: string;
+  booking_fee_amount: string;
+  surge_amount: string;
   is_paid: boolean;
   paid_at: string | null;
   accepted: boolean;
@@ -917,10 +921,15 @@ export interface PayoutCreateRequest {
 export interface Receipt {
   id: string;
   payment?: string;
+  ride_id?: string;
   receipt_number: string;
   receipt_type: ReceiptType;
   payment_amount?: string;
   payment_type?: string;
+  base_fare_amount?: string;
+  distance_fare_amount?: string;
+  booking_fee_amount?: string;
+  surge_amount?: string;
   user_name?: string;
   issued_at: string;
   download_url?: string;

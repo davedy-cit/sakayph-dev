@@ -13,6 +13,7 @@ urlpatterns = [
 
     # Active rides
     path('', DriverRideViewSet.as_view({'get': 'list_active'}), name='driver-active-rides'),
+    path('history/', DriverRideViewSet.as_view({'get': 'list_history'}), name='driver-ride-history'),
     path('<uuid:ride_id>/', DriverRideViewSet.as_view({'get': 'retrieve'}), name='driver-ride-detail'),
     path('<uuid:ride_id>/start/', DriverRideViewSet.as_view({'post': 'start'}), name='driver-start-ride'),
     path('<uuid:ride_id>/end/', DriverRideViewSet.as_view({'post': 'end'}), name='driver-end-ride'),

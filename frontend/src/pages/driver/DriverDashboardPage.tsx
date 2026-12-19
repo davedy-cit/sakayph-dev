@@ -10,6 +10,7 @@ import {
 import type { DriverProfile, Vehicle, BadgeData, Ride } from '../../types';
 import { driverApi, authApi } from '../../services/api';
 import { rideApi } from '../../services/rideApi';
+import { driverReportsApi } from '../../services/analyticsApi';
 import { VehicleCard } from '../../components/driver/VehicleCard';
 import { AccreditationBadge, MiniAccreditationBadge } from '../../components/driver/AccreditationBadge';
 import { documentTypeConfig } from '../../components/driver/DocumentUploader';
@@ -47,6 +48,9 @@ export const DriverDashboardPage: React.FC = () => {
 
   // Active ride state
   const [activeRide, setActiveRide] = useState<Ride | null>(null);
+
+  // Today's earnings state
+  const [todayEarnings, setTodayEarnings] = useState<string>('0.00');
 
   // Load profile on mount
   const loadProfile = useCallback(async () => {
@@ -89,10 +93,26 @@ export const DriverDashboardPage: React.FC = () => {
     }
   }, []);
 
+  // Fetch today's earnings for the earnings preview card
+  const fetchTodayEarnings = useCallback(async () => {
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const data = await driverReportsApi.getEarningsSummary({
+        start_date: today,
+        end_date: today,
+      });
+      setTodayEarnings(data.net_earnings || '0.00');
+    } catch (error) {
+      // Silently ignore — earnings may not be available yet
+      setTodayEarnings('0.00');
+    }
+  }, []);
+
   useEffect(() => {
     loadProfile();
     loadActiveRide();
-  }, [loadProfile, loadActiveRide]);
+    fetchTodayEarnings();
+  }, [loadProfile, loadActiveRide, fetchTodayEarnings]);
 
   // Poll for ride requests when driver is online
   useEffect(() => {
@@ -665,6 +685,10 @@ export const DriverDashboardPage: React.FC = () => {
                     <CreditCard className="w-5 h-5" />
                     <span>Driver Wallet</span>
                   </Button>
+                  <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/ride-history')}>
+                    <Clock className="w-5 h-5" />
+                    <span>Ride History</span>
+                  </Button>
                   <Button variant="outline" className="w-full justify-start gap-3" onClick={() => navigate('/driver/profile')}>
                     <Settings className="w-5 h-5" />
                     <span>Profile Settings</span>
@@ -715,8 +739,10 @@ export const DriverDashboardPage: React.FC = () => {
               />
               <CardContent>
                 <div className="text-center py-4">
-                  <p className="text-3xl font-bold text-gray-900">₱0.00</p>
-                  <p className="text-gray-500 text-sm">Go online to start earning</p>
+                  <p className="text-3xl font-bold text-gray-900">
+                    ₱{parseFloat(todayEarnings).toFixed(2)}
+                  </p>
+                  <p className="text-gray-500 text-sm">Today's earnings</p>
                 </div>
               </CardContent>
             </Card>

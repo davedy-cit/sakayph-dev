@@ -5,6 +5,8 @@ from existing Ride and Payment data.
 Feature: Analytics & Reporting (Reports/Analytics pages)
 """
 
+from decimal import Decimal
+
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.db.models import Sum, Count
@@ -60,8 +62,19 @@ def _recompute_driver_earnings(driver, date):
     total_fare = agg['total'] or 0
     trip_count = agg['count'] or 0
 
+    # Compute surge earnings from completed payments for these rides
+    ride_ids = list(rides.values_list('id', flat=True))
+    payment_agg = Payment.objects.filter(
+        ride_id__in=ride_ids,
+        status='completed',
+        payment_type='ride_fare',
+    ).aggregate(
+        surge=Sum('surge_amount'),
+    )
+    surge_earnings = payment_agg['surge'] or Decimal('0.00')
+
     # Compute platform fee (20% of gross)
-    platform_fee = total_fare * 0.20
+    platform_fee = total_fare * Decimal('0.20')
     net_earnings = total_fare - platform_fee
 
     DriverEarnings.objects.update_or_create(
@@ -73,10 +86,10 @@ def _recompute_driver_earnings(driver, date):
             'net_earnings': net_earnings,
             'total_trips': trip_count,
             'total_distance_km': sum(
-                (r.total_distance_km or 0) for r in rides
+                (leg.distance_km or 0) for r in rides for leg in r.legs.all()
             ),
-            'surge_earnings': 0,  # Tracked separately when surge is applied per-leg
-            'tips': 0,  # Tracked separately when tips are implemented
+            'surge_earnings': surge_earnings,
+            'tips': Decimal('0.00'),
         },
     )
 
@@ -122,7 +135,7 @@ def _recompute_passenger_spending(passenger, date):
             'total_spent': total_spent,
             'total_trips': trip_count,
             'total_distance_km': sum(
-                (r.total_distance_km or 0) for r in rides
+                (leg.distance_km or 0) for r in rides for leg in r.legs.all()
             ),
             'wallet_topups': wallet_topups,
             'cash_payments': cash_payments,

@@ -79,6 +79,10 @@ class PaymentSerializer(serializers.ModelSerializer):
             'payment_method',
             'amount',
             'currency',
+            'base_fare_amount',
+            'distance_fare_amount',
+            'booking_fee_amount',
+            'surge_amount',
             'status',
             'external_reference',
             'processed_at',
@@ -88,6 +92,7 @@ class PaymentSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'id', 'user', 'user_name', 'ride', 'ride_id',
             'payment_type', 'payment_method', 'amount', 'currency',
+            'base_fare_amount', 'distance_fare_amount', 'booking_fee_amount', 'surge_amount',
             'status', 'external_reference', 'processed_at',
             'created_at', 'updated_at',
         ]
@@ -177,9 +182,15 @@ class ReceiptSerializer(serializers.ModelSerializer):
     """Serializer for Receipt model."""
 
     payment_id = serializers.CharField(source='payment.id', read_only=True)
+    ride_id = serializers.CharField(source='payment.ride.id', read_only=True)
     payment_amount = serializers.CharField(source='payment.amount', read_only=True)
     payment_type = serializers.CharField(source='payment.payment_type', read_only=True)
     user_name = serializers.CharField(source='payment.user.full_name', read_only=True)
+    # Fare breakdown from related Payment (read-only)
+    base_fare_amount = serializers.CharField(source='payment.base_fare_amount', read_only=True)
+    distance_fare_amount = serializers.CharField(source='payment.distance_fare_amount', read_only=True)
+    booking_fee_amount = serializers.CharField(source='payment.booking_fee_amount', read_only=True)
+    surge_amount = serializers.CharField(source='payment.surge_amount', read_only=True)
 
     class Meta:
         model = Receipt
@@ -187,16 +198,22 @@ class ReceiptSerializer(serializers.ModelSerializer):
             'id',
             'payment',
             'payment_id',
+            'ride_id',
             'receipt_number',
             'receipt_type',
             'payment_amount',
             'payment_type',
+            'base_fare_amount',
+            'distance_fare_amount',
+            'booking_fee_amount',
+            'surge_amount',
             'user_name',
             'issued_at',
             'download_url',
         ]
         read_only_fields = [
-            'id', 'payment', 'payment_id', 'receipt_number',
+            'id', 'payment', 'payment_id', 'ride_id', 'receipt_number',
             'receipt_type', 'payment_amount', 'payment_type',
+            'base_fare_amount', 'distance_fare_amount', 'booking_fee_amount', 'surge_amount',
             'user_name', 'issued_at', 'download_url',
         ]

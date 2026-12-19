@@ -113,6 +113,12 @@ class Payment(TimeStampedUUIDModel, SoftDeleteModel):
     )
     amount = models.DecimalField(_('amount'), max_digits=12, decimal_places=2)
     currency = models.CharField(_('currency'), max_length=3, default='PHP')
+    # Fare breakdown components (sum of these equals amount)
+    base_fare_amount = models.DecimalField(_('base fare amount'), max_digits=12, decimal_places=2, default=Decimal('0'))
+    distance_fare_amount = models.DecimalField(_('distance fare amount'), max_digits=12, decimal_places=2, default=Decimal('0'))
+    booking_fee_amount = models.DecimalField(_('booking fee amount'), max_digits=12, decimal_places=2, default=Decimal('0'))
+    surge_amount = models.DecimalField(_('surge amount'), max_digits=12, decimal_places=2, default=Decimal('0'))
+    tip_amount = models.DecimalField(_('tip amount'), max_digits=12, decimal_places=2, default=Decimal('0'))
     status = models.CharField(
         _('status'),
         max_length=12,

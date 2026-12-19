@@ -75,9 +75,9 @@ export const DriverReportsPage: React.FC = () => {
 
   const fetchSummary = useCallback(async () => {
     try {
-      const params: { startDate?: string; endDate?: string } = {};
-      if (startDate) params.startDate = startDate;
-      if (endDate) params.endDate = endDate;
+      const params: { start_date?: string; end_date?: string } = {};
+      if (startDate) params.start_date = startDate;
+      if (endDate) params.end_date = endDate;
       const data = await driverReportsApi.getEarningsSummary(params);
       setSummary(data);
     } catch (error) {
@@ -87,9 +87,9 @@ export const DriverReportsPage: React.FC = () => {
 
   const fetchHistory = useCallback(async () => {
     try {
-      const params: { startDate?: string; endDate?: string } = {};
-      if (startDate) params.startDate = startDate;
-      if (endDate) params.endDate = endDate;
+      const params: { start_date?: string; end_date?: string } = {};
+      if (startDate) params.start_date = startDate;
+      if (endDate) params.end_date = endDate;
       const data = await driverReportsApi.getEarningsHistory(params);
       setHistory(data);
     } catch (error) {
@@ -156,7 +156,6 @@ export const DriverReportsPage: React.FC = () => {
   const averageFare = parseFloat(summary?.average_fare || '0');
   const averageRating = parseFloat(summary?.average_rating || '0');
   const surgeEarnings = parseFloat(summary?.surge_earnings || '0');
-  const tips = parseFloat(summary?.tips || '0');
 
   // Status colors
   const statusColor = (status: string) => {
@@ -562,13 +561,6 @@ export const DriverReportsPage: React.FC = () => {
                     <p className="text-xs text-gray-500">From surge pricing</p>
                   </div>
                   <p className="text-sm font-bold text-gray-900">₱{formatCurrency(surgeEarnings)}</p>
-                </div>
-                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                  <div>
-                    <p className="text-sm font-medium text-gray-700">Tips</p>
-                    <p className="text-xs text-gray-500">From passengers</p>
-                  </div>
-                  <p className="text-sm font-bold text-gray-900">₱{formatCurrency(tips)}</p>
                 </div>
                 <div className="flex items-center justify-between p-3 bg-green-50 border border-green-100 rounded-lg">
                   <div>

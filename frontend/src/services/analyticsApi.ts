@@ -268,14 +268,14 @@ export const surgeNotificationApi = {
 
 export const driverReportsApi = {
   // Get driver earnings summary
-  getEarningsSummary: async (params?: { startDate?: string; endDate?: string }): Promise<DriverEarningsSummary> => {
-    const response = await api.get('/driver/earnings/', { params });
+  getEarningsSummary: async (params?: { start_date?: string; end_date?: string }): Promise<DriverEarningsSummary> => {
+    const response = await api.get('/driver/rides/earnings/', { params });
     return response.data.summary;
   },
 
   // Get driver earnings history
-  getEarningsHistory: async (params?: { startDate?: string; endDate?: string }): Promise<DriverEarningsHistory[]> => {
-    const response = await api.get('/driver/earnings/history/', { params });
+  getEarningsHistory: async (params?: { start_date?: string; end_date?: string }): Promise<DriverEarningsHistory[]> => {
+    const response = await api.get('/driver/rides/earnings/history/', { params });
     return response.data.history;
   },
 };

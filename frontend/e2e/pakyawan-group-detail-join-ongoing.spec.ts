@@ -36,8 +36,8 @@ const RIDES_DETAIL = (id: string) => `${API_BASE}/passenger/rides/${id}/`;
 const TEST_PASSWORD = 'TestPass123!';
 
 // Test accounts
-const OWNER_PHONE = '+639210000009';    // Sofia Garcia (group owner / passenger 1)
-const JOINER_PHONE = '+639210000011';   // Mark Bautista (joining passenger / passenger 2)
+const OWNER_PHONE = '+639210000011';    // Sofia Garcia (group owner / passenger 1)
+const JOINER_PHONE = '+639210000012';   // Mark Bautista (joining passenger / passenger 2)
 const DRIVER_PHONE = '+639210000002';   // Juan Dela Cruz Jr (matches to group)
 
 function uniqueCoords(baseLat: number, baseLng: number) {

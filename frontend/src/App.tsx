@@ -24,6 +24,7 @@ import { PakyawanDashboardPage } from './pages/driver/PakyawanDashboardPage';
 import { DriverPakyawanTrackingPage } from './pages/driver/DriverPakyawanTrackingPage';
 import { AccreditationStatusPage } from './pages/driver/AccreditationStatusPage';
 import { DriverReportsPage } from './pages/driver/DriverReportsPage';
+import { DriverRideHistoryPage } from './pages/driver/DriverRideHistoryPage';
 import { PassengerReportsPage } from './pages/passenger/PassengerReportsPage';
 import { LGUOfficerDashboardPage } from './pages/driver/LGUOfficerDashboardPage';
 import { FranchisePage } from './pages/driver/FranchisePage';
@@ -100,6 +101,7 @@ const AppRoutes: React.FC = () => {
           <Route path="/driver/pakyawan" element={<PakyawanDashboardPage />} />
           <Route path="/driver/pakyawan/groups/:groupId" element={<DriverPakyawanTrackingPage />} />
           <Route path="/driver/wallet" element={<DriverWalletPage />} />
+          <Route path="/driver/ride-history" element={<DriverRideHistoryPage />} />
           <Route path="/driver/earnings" element={<DriverReportsPage />} />
           <Route path="/driver/franchises" element={<FranchisePage />} />
           <Route path="/driver/payouts/coming-soon" element={<ComingSoonPage title="Driver Payouts" />} />

@@ -1127,16 +1127,20 @@ class DriverEarningsViewSet(viewsets.GenericViewSet):
         avg_rating = ratings_qs.aggregate(avg=Avg('score'))['avg']
         average_rating = round(avg_rating, 2) if avg_rating else Decimal('0.00')
 
-        # Surge earnings and tips from DriverEarnings model (if populated by signals)
-        try:
-            latest_earnings = DriverEarnings.objects.filter(driver=driver).latest('date')
-            surge_earnings = latest_earnings.surge_earnings
-            tips = latest_earnings.tips
-            online_hours = latest_earnings.online_hours
-        except DriverEarnings.DoesNotExist:
-            surge_earnings = Decimal('0.00')
-            tips = Decimal('0.00')
-            online_hours = Decimal('0.00')
+        # Surge earnings and tips from DriverEarnings model (summed across all dates in range)
+        earnings_qs = DriverEarnings.objects.filter(driver=driver)
+        if start_date:
+            earnings_qs = earnings_qs.filter(date__gte=start_date)
+        if end_date:
+            earnings_qs = earnings_qs.filter(date__lte=end_date)
+        earnings_totals = earnings_qs.aggregate(
+            total_surge=Sum('surge_earnings'),
+            total_tips=Sum('tips'),
+            total_online_hours=Sum('online_hours'),
+        )
+        surge_earnings = earnings_totals['total_surge'] or Decimal('0.00')
+        tips = earnings_totals['total_tips'] or Decimal('0.00')
+        online_hours = earnings_totals['total_online_hours'] or Decimal('0.00')
 
         data = DriverEarningsSummarySerializer({
             'total_trips': total_trips,
@@ -1806,7 +1810,8 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
             )
 
         ride.status = Ride.RideStatus.COMPLETED
-        ride.save(update_fields=['status', 'updated_at'])
+        ride.final_fare = ride.fare_estimate
+        ride.save(update_fields=['status', 'ended_at', 'final_fare', 'updated_at'])
 
         # Update driver stats
         driver_profile = getattr(request.user, 'driver_profile', None)

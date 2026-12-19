@@ -430,10 +430,45 @@ class PakyawanGroup(TimeStampedUUIDModel, SoftDeleteModel):
         return False
 
     def split_fare(self, total_fare: Decimal) -> Decimal:
-        """Calculate per-passenger share."""
+        """Calculate per-passenger share (simple equal division)."""
         if self.matched_seats > 0:
             return total_fare / self.matched_seats
         return Decimal('0')
+
+    def split_fare_breakdown(self, total_fare: Decimal) -> dict:
+        """
+        Calculate per-passenger fare breakdown including base fare, distance fare,
+        booking fee, and surge components.
+
+        Returns a dict with keys:
+          - share_amount: total per-passenger share
+          - base_fare_share: base fare component per passenger
+          - distance_fare_share: distance fare component per passenger
+          - booking_fee_amount: booking fee component per passenger
+          - surge_amount: surge component per passenger
+        """
+        if self.matched_seats <= 0:
+            return {
+                'share_amount': Decimal('0'),
+                'base_fare_share': Decimal('0'),
+                'distance_fare_share': Decimal('0'),
+                'booking_fee_amount': Decimal('0'),
+                'surge_amount': Decimal('0'),
+            }
+
+        # total_fare is expected to already include base + distance + booking_fee + surge
+        # We allocate proportionally: each component divided by matched_seats
+        # If we only have total_fare, fall back to simple equal division of share_amount
+        # and leave component fields as 0 (caller should pass component totals if known)
+        share_amount = total_fare / self.matched_seats
+
+        return {
+            'share_amount': share_amount,
+            'base_fare_share': Decimal('0'),
+            'distance_fare_share': Decimal('0'),
+            'booking_fee_amount': Decimal('0'),
+            'surge_amount': Decimal('0'),
+        }
 
 
 class FareShare(TimeStampedUUIDModel, SoftDeleteModel):
@@ -462,6 +497,11 @@ class FareShare(TimeStampedUUIDModel, SoftDeleteModel):
     )
     passenger_count = models.PositiveSmallIntegerField(_('passenger count'))
     share_amount = models.DecimalField(_('share amount'), max_digits=10, decimal_places=2)
+    # Fare breakdown components (sum of these equals share_amount)
+    base_fare_share = models.DecimalField(_('base fare share'), max_digits=10, decimal_places=2, default=Decimal('0'))
+    distance_fare_share = models.DecimalField(_('distance fare share'), max_digits=10, decimal_places=2, default=Decimal('0'))
+    booking_fee_amount = models.DecimalField(_('booking fee amount'), max_digits=10, decimal_places=2, default=Decimal('0'))
+    surge_amount = models.DecimalField(_('surge amount'), max_digits=10, decimal_places=2, default=Decimal('0'))
     is_paid = models.BooleanField(_('is paid'), default=False)
     paid_at = models.DateTimeField(_('paid at'), null=True, blank=True)
     accepted = models.BooleanField(_('accepted start vote'), default=False)

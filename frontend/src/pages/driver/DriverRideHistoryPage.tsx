@@ -108,7 +108,7 @@ export const DriverRideHistoryPage: React.FC = () => {
       try {
         const receipts = await paymentApi.listReceipts();
         const receiptsData = receipts.results || receipts;
-        const rideReceipt = receiptsData.find((r: Receipt) => r.ride_id === ride.id || r.payment === ride.id);
+        const rideReceipt = receiptsData.find((r: Receipt) => r.ride_id === ride.id);
         if (rideReceipt) {
           setReceipt(rideReceipt);
         }

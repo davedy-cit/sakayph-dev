@@ -1,0 +1,544 @@
+<title>UML & ER Diagram Implementation Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Implementation plan for updating Sakay.ph UML and ER diagrams to match the current backend codebase. Covers Pakyawan start-vote workflow coverage across sequence, activity, use case, and class diagrams, plus 12 missing entities and field corrections for the ER diagram. A phased reference document for engineers updating architecture documentation.">
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --fg: #1A2A3A;
+    --muted: #5B7084;
+    --accent: #1F4E79;
+    --accent-hover: #2D6DA3;
+    --border: #D8E2EC;
+    --surface: #EEF5FB;
+    --surface-border: #CFDEEE;
+    --note-bg: #FFF7EC;
+    --note-border: #E67E22;
+    --ok: #15803D;
+    --warn: #B45309;
+    --bad: #B91C1C;
+    --font-head: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0B1420;
+      --fg: #E8EEF4;
+      --muted: #9FB3C8;
+      --accent: #6FA8DC;
+      --accent-hover: #8FBFE8;
+      --border: #2A3B4C;
+      --surface: #162636;
+      --surface-border: #2A3B4C;
+      --note-bg: #2E2210;
+      --note-border: #D97706;
+      --ok: #4ADE80;
+      --warn: #FBBF24;
+      --bad: #F87171;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0B1420;
+    --fg: #E8EEF4;
+    --muted: #9FB3C8;
+    --accent: #6FA8DC;
+    --accent-hover: #8FBFE8;
+    --border: #2A3B4C;
+    --surface: #162636;
+    --surface-border: #2A3B4C;
+    --note-bg: #2E2210;
+    --note-border: #D97706;
+    --ok: #4ADE80;
+    --warn: #FBBF24;
+    --bad: #F87171;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 0;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 2rem;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-head);
+    margin: 0;
+    line-height: 1.25;
+  }
+  h1 {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-size: 1.5rem;
+    margin-top: 2.5rem;
+    margin-bottom: 1rem;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 0.4rem;
+  }
+  h3 {
+    font-size: 1.15rem;
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+    color: var(--accent);
+  }
+  p {
+    margin: 0 0 1rem 0;
+  }
+  a {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .kicker {
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+  }
+  .subtitle {
+    font-size: 1rem;
+    color: var(--muted);
+    margin-bottom: 2rem;
+  }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 1rem;
+  }
+  .meta-item .label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 0.25rem;
+  }
+  .meta-item .value {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.9rem;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 0.6rem 0.8rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--surface);
+    color: var(--fg);
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  tr:nth-child(even) td {
+    background: rgba(0,0,0,0.02);
+  }
+  .phase {
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    background: var(--surface);
+    border-radius: 0 8px 8px 0;
+    padding: 1.25rem 1.5rem;
+    margin: 1.5rem 0;
+    min-width: 0;
+  }
+  .phase h3 {
+    margin-top: 0;
+    color: var(--accent);
+  }
+  .phase .priority {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    margin-bottom: 0.75rem;
+  }
+  .priority-critical { background: var(--bad); color: #FFFFFF; }
+  .priority-high { background: var(--warn); color: #FFFFFF; }
+  .priority-medium { background: var(--accent); color: #FFFFFF; }
+  .priority-low { background: var(--muted); color: #FFFFFF; }
+  .tag {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 0.1rem 0.45rem;
+    border-radius: 4px;
+    margin-right: 0.4rem;
+    margin-bottom: 0.4rem;
+  }
+  .tag-add { background: #E7F3FF; color: var(--accent); border: 1px solid var(--border); }
+  .tag-remove { background: #FDECEC; color: var(--bad); border: 1px solid var(--border); }
+  .tag-update { background: #F0F7FF; color: var(--accent); border: 1px solid var(--border); }
+  .tag-nochange { background: #F2F2F2; color: var(--muted); border: 1px solid var(--border); }
+  .note-box {
+    background: var(--note-bg);
+    border: 1px solid var(--note-border);
+    border-radius: 6px;
+    padding: 1rem;
+    margin: 1rem 0;
+    font-size: 0.9rem;
+  }
+  .note-box h4 {
+    margin-top: 0;
+    margin-bottom: 0.5rem;
+    color: var(--accent);
+    font-size: 0.95rem;
+  }
+  .file-path {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.15rem 0.4rem;
+    display: inline-block;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+  @media (max-width: 640px) {
+    .two-col { grid-template-columns: 1fr; }
+    h1 { font-size: 1.5rem; }
+    h2 { font-size: 1.25rem; }
+  }
+  .checklist li {
+    margin-bottom: 0.5rem;
+    padding-left: 1.5rem;
+    position: relative;
+  }
+  .checklist li::before {
+    content: "\2610";
+    position: absolute;
+    left: 0;
+    color: var(--muted);
+    font-size: 1rem;
+  }
+  .footer {
+    margin-top: 3rem;
+    border-top: 1px solid var(--border);
+    padding-top: 1rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+</style>
+
+<header>
+  <div class="kicker">Sakay.ph &middot; Architecture Documentation</div>
+  <h1>UML & ER Diagram Implementation Plan</h1>
+  <p class="subtitle">Phased plan to align activity, use case, sequence, class, and ER diagrams with the current backend codebase and Pakyawan share-ride workflow.</p>
+</header>
+
+<div class="meta-grid">
+  <div class="meta-item"><div class="label">Project</div><div class="value">Sakay.ph Ride-Hailing</div></div>
+  <div class="meta-item"><div class="label">Date</div><div class="value">2026-12-18</div></div>
+  <div class="meta-item"><div class="label">Status</div><div class="value">Ready for implementation</div></div>
+  <div class="meta-item"><div class="label">Diagrams affected</div><div class="value">ER, Class, Sequence, Activity, Use Case</div></div>
+  <div class="meta-item"><div class="label">Estimated effort</div><div class="value">12&ndash;19 hours</div></div>
+</div>
+
+<section>
+  <h2>Executive Summary</h2>
+  <p>A thorough review of the Sakay.ph UML diagrams (activity, use case, sequence, class) and ER diagram against the current backend codebase found three things:</p>
+  <ul>
+    <li><strong>Pakyawan workflow is partially reflected.</strong> Group formation, fare splitting, and end-trip flow appear across all four UML diagram types, but the <strong>start-vote mechanism</strong> (timer-based ride start confirmation with accept/decline voting, extensions, and force-start) is absent from every diagram.</li>
+    <li><strong>ER diagram is significantly out of sync.</strong> 12+ backend entities are missing, ~6 diagram entities don't exist in the backend, and numerous fields on existing entities are undocumented.</li>
+    <li><strong>The driver dashboard rating/total_trips fix requires no diagram updates.</strong> It is an implementation detail inside existing methods.</li>
+  </ul>
+</section>
+
+<div class="phase">
+  <span class="tag priority-critical">Critical</span>
+  <h3>Phase 1 &mdash; ER Diagram</h3>
+  <p class="file-path">docs/architecture/uml/er-diagram/eer_development.puml</p>
+  <p>The ER diagram is the foundation. All other diagrams reference entities that should exist in the ER model. This phase has the largest surface area.</p>
+
+  <h4>A. Add 12 missing entities</h4>
+  <table>
+    <thead><tr><th>#</th><th>Entity</th><th>Backend Model</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>START_VOTE</td><td><code>rides.StartVote</code> (models.py:484)</td><td>Pakyawan timer-based start confirmation vote</td></tr>
+      <tr><td>2</td><td>VOTE</td><td><code>rides.Vote</code> (models.py:551)</td><td>Individual passenger accept/decline vote</td></tr>
+      <tr><td>3</td><td>DRIVER_EARNINGS</td><td><code>analytics.DriverEarnings</code> (models.py:139)</td><td>Daily driver earnings summary</td></tr>
+      <tr><td>4</td><td>PASSENGER_SPENDING</td><td><code>analytics.PassengerSpending</code> (models.py:172)</td><td>Daily passenger spending summary</td></tr>
+      <tr><td>5</td><td>WEATHER_ALERT</td><td><code>analytics.WeatherAlert</code> (models.py:204)</td><td>PAGASA weather alerts (Bagyo Mode)</td></tr>
+      <tr><td>6</td><td>AUTO_SURGE_TRIGGER</td><td><code>analytics.AutoSurgeTrigger</code> (models.py:262)</td><td>Auto-surge trigger rules from weather alerts</td></tr>
+      <tr><td>7</td><td>SURGE_NOTIFICATION</td><td><code>analytics.SurgeNotification</code> (models.py:339)</td><td>Surge period notifications to drivers/passengers</td></tr>
+      <tr><td>8</td><td>LGU_OFFICER_PROFILE</td><td><code>drivers.LGUOfficerProfile</code> (models.py:147)</td><td>LGU officer profile for accreditation jurisdiction</td></tr>
+      <tr><td>9</td><td>DRIVER_DOCUMENT</td><td><code>drivers.DriverDocument</code> (models.py:293)</td><td>Driver document management</td></tr>
+      <tr><td>10</td><td>VEHICLE_INSPECTION</td><td><code>drivers.VehicleInspection</code> (models.py:372)</td><td>Annual vehicle inspection records</td></tr>
+      <tr><td>11</td><td>FRANCHISE</td><td><code>drivers.Franchise</code> (models.py:435)</td><td>Franchise/permit for PUVs</td></tr>
+      <tr><td>12</td><td>DRIVER_TRAINING</td><td><code>drivers.DriverTraining</code> (models.py:500)</td><td>Driver training certificates</td></tr>
+    </tbody>
+  </table>
+
+  <h4>B. Remove 6 non-existent entities</h4>
+  <table>
+    <thead><tr><th>Entity</th><th>Reason</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag tag-remove">Remove</span>WALLET_TXN</td><td>No <code>WalletTxn</code> model exists</td></tr>
+      <tr><td><span class="tag tag-remove">Remove</span>SOS_NOTIFICATION</td><td>No <code>SOSNotification</code> model exists</td></tr>
+      <tr><td><span class="tag tag-remove">Remove</span>TRIP_TRACKING</td><td>No <code>TripTracking</code> model exists</td></tr>
+      <tr><td><span class="tag tag-remove">Remove</span>CANCELLATION</td><td>Cancellation fields are inline on <code>Ride</code>, not a separate table</td></tr>
+      <tr><td><span class="tag tag-remove">Remove</span>PLATFORM_CONFIG</td><td>No model exists</td></tr>
+      <tr><td><span class="tag tag-remove">Remove</span>PASSENGER_PREFERRED_MODE</td><td>No separate table; <code>Driver.preferred_modes</code> is JSONField</td></tr>
+    </tbody>
+  </table>
+
+  <h4>C. Add missing fields to existing entities</h4>
+  <table>
+    <thead><tr><th>Entity</th><th>Missing fields</th></tr></thead>
+    <tbody>
+      <tr><td>USER</td><td>otp_code, otp_created_at, otp_attempts, profile_image, date_of_birth, gender, fcm_token, device_id</td></tr>
+      <tr><td>DRIVER</td><td>current_latitude, current_longitude, location_updated_at, max_search_radius_km, accepts_pakyawan, preferred_modes, license_image, id_image, selfie_image, payout_method, payout_account, payout_name</td></tr>
+      <tr><td>RIDE</td><td>cancellation_reason, cancellation_fee, refund_amount, cancelled_by, cancelled_at, passenger_notes, driver_notes, started_at</td></tr>
+      <tr><td>PAYMENT</td><td>user, payment_type, external_reference, gateway_response, processed_at (remove payer_id &mdash; doesn't exist)</td></tr>
+      <tr><td>PAKYAWAN_GROUP</td><td>owner (FK to User), is_seeded</td></tr>
+      <tr><td>FARE_SHARE</td><td>accepted (Boolean &mdash; tracks start-vote acceptance), paid_at</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="phase">
+  <span class="tag priority-medium">Medium</span>
+  <h3>Phase 2 &mdash; Class Diagram</h3>
+  <p class="file-path">docs/architecture/uml/class/class_development.puml</p>
+
+  <h4>A. Add StartVote class</h4>
+  <pre style="font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow-x: auto;">
+class StartVote {
+  - voteId : String
+  - group : PakyawanGroup
+  - status : VoteStatus (OPEN, EXTENDED, COMPLETED, FORCE_STARTED, EXPIRED)
+  - timerSeconds : int
+  - extensionsUsed : int
+  - maxExtensions : int
+  - expiresAt : DateTime
+  + isOpen() : boolean
+  + isExpired() : boolean
+}
+  </pre>
+
+  <h4>B. Add Vote class</h4>
+  <pre style="font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow-x: auto;">
+class Vote {
+  - voteId : String
+  - startVote : StartVote
+  - passenger : User
+  - choice : VoteChoice (ACCEPT, DECLINE)
+}
+  </pre>
+
+  <h4>C. Add relationships</h4>
+  <pre style="font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow-x: auto;">
+PakyawanGroup "1" --> "0..*" StartVote : "has votes"
+StartVote "1" --> "0..*" Vote : "receives"
+User "1" --> "0..*" Vote : "casts"
+StartVote "1" --> "1" PakyawanGroup : "belongs to"
+Vote "1" --> "1" User : "by passenger"
+  </pre>
+
+  <h4>D. Add enums</h4>
+  <pre style="font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow-x: auto;">
+enum VoteStatus { OPEN, EXTENDED, COMPLETED, FORCE_STARTED, EXPIRED }
+enum VoteChoice { ACCEPT, DECLINE }
+  </pre>
+
+  <h4>E. Update FareShare</h4>
+  <p>Add <code>- accepted : boolean</code> attribute (tracks whether passenger accepted current start vote).</p>
+</div>
+
+<div class="phase">
+  <span class="tag priority-medium">Medium</span>
+  <h3>Phase 3 &mdash; Sequence Diagram</h3>
+  <p class="file-path">docs/architecture/uml/sequence/sequence_development.puml</p>
+
+  <h4>A. Add Pakyawan start-vote sequence fragment</h4>
+  <p>Insert after the driver matching section (after line 91, before the Trip section):</p>
+  <pre style="font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow-x: auto;">
+opt Pakyawan group matched and ready to start
+  Driver -> App : askStartGroup(group, timer_seconds)
+  activate App
+  App -> App : create StartVote (OPEN, timer=60s)
+  App -> WS : broadcast start_vote_opened
+  WS --> Passengers : start_vote_opened (timer, group_id)
+
+  loop until all accept or timeout or extensions exhausted
+    Passenger -> App : voteStartGroup(vote_id, choice=accept/decline)
+    activate App
+    App -> App : record Vote, update StartVote status
+    App -> WS : broadcast start_vote_updated
+    WS --> All members : start_vote_updated (choice, counts)
+    deactivate App
+
+    opt not all accepted, extensions remain
+      Driver -> App : extendVote(vote_id)
+      App -> App : increment extensions_used, reset timer
+    end
+  end
+
+  alt all members accepted
+    App -> App : set StartVote status = COMPLETED
+    Driver -> App : startGroup(group_id)
+    App -> WS : broadcast ride.status_changed (ONGOING)
+  else force-started by driver
+    Driver -> App : forceStartGroup(group_id)
+    App -> App : set StartVote status = FORCE_STARTED
+    App -> WS : broadcast ride.status_changed (ONGOING)
+  else expired
+    App -> App : set StartVote status = EXPIRED
+    App --> Driver : vote expired, no action taken
+  end
+  deactivate App
+end
+  </pre>
+
+  <h4>B. Update endTrip fragment</h4>
+  <p>Add <code>increment driver_profile.total_trips</code> inside the <code>endTrip</code> call (the driver dashboard fix).</p>
+</div>
+
+<div class="phase">
+  <span class="tag priority-medium">Medium</span>
+  <h3>Phase 4 &mdash; Activity Diagram</h3>
+  <p class="file-path">docs/architecture/uml/activity/activity_development.puml</p>
+
+  <h4>A. Add start-vote activity between matching and trip start</h4>
+  <p>Insert after "Confirm booking" (line 76) and before the fork (line 93):</p>
+  <pre style="font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow-x: auto;">
+if (Pakyawan group matched?) then (yes)
+  :Driver asks to start vote (timer-based confirmation);
+
+  repeat
+    :Passenger votes accept/decline;
+    :System tallies votes;
+  repeat while (not all accepted and extensions remain?) is (yes) not (no)
+
+  if (all accepted?) then (yes)
+    :Start vote COMPLETED;
+    :Driver starts ride;
+  else (force-started?)
+    :Driver force-starts ride;
+  else (expired?)
+    :Vote expired, no action;
+    stop
+  endif
+else (no)
+endif
+  </pre>
+
+  <h4>B. Update end-trip activity</h4>
+  <p>Add <code>Increment driver total_trips</code> after "End trip" (line 110).</p>
+</div>
+
+<div class="phase">
+  <span class="tag priority-medium">Medium</span>
+  <h3>Phase 5 &mdash; Use Case Diagram</h3>
+  <p class="file-path">docs/architecture/uml/use-case/usecase_development.puml</p>
+
+  <h4>A. Add new use cases</h4>
+  <pre style="font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow-x: auto;">
+usecase "Start Vote (timer-based confirmation)" as UC_StartVote
+usecase "Vote on Start (accept/decline)" as UC_VoteStart
+usecase "Force Start Ride" as UC_ForceStart
+  </pre>
+
+  <h4>B. Add associations</h4>
+  <pre style="font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow-x: auto;">
+Driver --> UC_StartVote
+Driver --> UC_ForceStart
+Passenger --> UC_VoteStart
+System --> UC_StartVote
+  </pre>
+
+  <h4>C. Add extend relationships</h4>
+  <pre style="font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow-x: auto;">
+UC_StartVote ..> UC_Pakyawan : <<extend>>
+UC_VoteStart ..> UC_StartVote : <<extend>>
+UC_ForceStart ..> UC_StartVote : <<extend>>
+  </pre>
+</div>
+
+<div class="phase">
+  <span class="tag priority-low">Low</span>
+  <h3>Phase 6 &mdash; Verification</h3>
+
+  <h4>A. Cross-check ER diagram against backend migrations</h4>
+  <pre style="font-family: var(--font-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 1rem; overflow-x: auto;">
+cd backend
+python manage.py showmigrations
+python manage.py inspectdb
+  </pre>
+  <p>Compare output against <code>eer_development.puml</code> entities and relationships.</p>
+
+  <h4>B. Cross-check UML against API endpoints</h4>
+  <table>
+    <thead><tr><th>Diagram action</th><th>Backend endpoint</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>askStartGroup</td><td>POST /pakyawan/groups/{id}/ask-start/</td><td>Exists</td></tr>
+      <tr><td>voteStartGroup</td><td>POST /pakyawan/groups/{id}/vote-start/</td><td>Exists</td></tr>
+      <tr><td>forceStartGroup</td><td>POST /pakyawan/groups/{id}/force-start/</td><td>Exists</td></tr>
+      <tr><td>startGroup</td><td>POST /pakyawan/groups/{id}/start/</td><td>Exists</td></tr>
+      <tr><td>completeGroup</td><td>POST /pakyawan/groups/{id}/complete/</td><td>Exists</td></tr>
+      <tr><td>declineGroup</td><td>POST /pakyawan/groups/{id}/decline/</td><td>Exists</td></tr>
+    </tbody>
+  </table>
+
+  <h4>C. Validate frontend alignment</h4>
+  <ul class="checklist">
+    <li><code>DriverPakyawanTrackingPage.tsx</code> &mdash; Ask to Start, Force Start, Start Ride, End Ride, Decline</li>
+    <li><code>PakyawanGroupDetailPage.tsx</code> &mdash; Ask to Start (driver), Vote (passenger), Leave, Cancel, Transfer Ownership, Pay Fare Share, Rate Driver</li>
+    <li><code>PakyawanStartVoteTimer.tsx</code> &mdash; Timer display, accept/decline buttons, vote counts</li>
+  </ul>
+</div>
+
+<div class="two-col">
+  <div>
+    <h3>Implementation order (recommended)</h3>
+    <ol>
+      <li><strong>ER Diagram</strong> &mdash; foundation; all other diagrams reference its entities.</li>
+      <li><strong>Class Diagram</strong> &mdash; StartVote and Vote classes needed before they appear in interaction diagrams.</li>
+      <li><strong>Sequence Diagram</strong> &mdash; detailed start-vote interaction flow.</li>
+      <li><strong>Activity Diagram</strong> &mdash; business workflow with start-vote decisions.</li>
+      <li><strong>Use Case Diagram</strong> &mdash; actor-goal view of start-vote functionality.</li>
+      <li><strong>Verify</strong> &mdash; cross-check all diagrams against actual code.</li>
+    </ol>
+  </div>
+  <div>
+    <h3>No changes needed</h3>
+    <ul>
+      <li><strong>Overview diagrams</strong> (<code>*_overview.puml</code>) &mdash; intentionally high-level.</li>
+      <li><strong>Driver dashboard rating/total_trips fix</strong> &mdash; implementation detail inside existing methods; no workflow or structural change.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="footer">
+  <p>Generated for the Sakay.ph ride-hailing project. This plan reflects the backend state as of 2026-12-18. Re-verify against <code>backend/rides/models.py</code>, <code>backend/analytics/models.py</code>, <code>backend/drivers/models.py</code>, and <code>backend/payments/models.py</code> before implementing.</p>
+</div>
+</body>
+</html>
