@@ -1810,6 +1810,7 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
             )
 
         ride.status = Ride.RideStatus.COMPLETED
+        ride.ended_at = timezone.now()
         ride.final_fare = ride.fare_estimate
         ride.save(update_fields=['status', 'ended_at', 'final_fare', 'updated_at'])
 

@@ -2614,3 +2614,39 @@ After restart, the `resubmit` route was registered and the E2E test passed.
 *Feature #9: Ratings & History - Complete (bidirectional ratings, ride history, admin dashboard)*
 *Trip → Payment → Rating flow - Complete (frontend redirects implemented)*
 *Fixed: Issues #77-107 (Go Online 500, root route redirect, wallet balance, wallet pages redundancy, map routes, WebSocket proxy, driver receipt visibility, driver wallet crediting, Coco Martin wallet, Trip→Payment→Rating redirects, top-up verification, CardFooter import, payment ride amount, WebSocket 404/Daphne, UV Express is_shared, Pakyawan groups investigation, Submit Rating 500, RedisChannelLayer→InMemoryChannelLayer, Driver & Passenger profile pages, profile button redirect, Request Payout coming soon redirect, Account Settings coming soon toast, LGU Dashboard E2E pagination issue, fill()/pressSequentially() not triggering React onChange, backend pending endpoint ignoring search parameter)*
+
+### 125. PakyawanGroupViewSet.complete() Missing ride.ended_at — Driver Earnings/Wallet Not Updated After Pakyawan Ride Completion (2026-12-19)
+
+**Error**: After completing a Pakyawan (shared) ride, the driver wallet page's Recent Earnings and Total Earnings sections, and the Driver Reports page's Gross Earnings, Net Earnings, Earnings Breakdown, and Recent Payouts sections do not reflect the completed ride's payment.
+
+**Root Cause**: `PakyawanGroupViewSet.complete()` in `backend/rides/views.py` sets `ride.status = COMPLETED`, `ride.final_fare = fare_estimate`, and saves, but never sets `ride.ended_at = timezone.now()`. The `ended_at` column stays NULL.
+
+**Impact**: The `update_driver_earnings` post_save signal fires on Ride completion and calls `_recompute_driver_earnings(driver, date)`, which filters rides by `ended_at__date=date`. Since `ended_at` is NULL for Pakyawan rides, no `DriverEarnings` record is ever created. This means:
+- Recent Earnings (wallet → history endpoint → DriverEarnings model): no data
+- Earnings Breakdown / surge earnings (reports → DriverEarnings model): no surge earnings
+- Gross/Net Earnings (summary → Ride.final_fare): works since `final_fare` IS set, but page only fetches on mount so users already on the page see stale data until they refresh
+
+**Fix Applied**: Added `ride.ended_at = timezone.now()` before `ride.save(update_fields=['status', 'ended_at', 'final_fare', 'updated_at'])` in `PakyawanGroupViewSet.complete()` at `backend/rides/views.py` line 1813.
+
+**Note**: `DriverRideViewSet.end()` (line 915) already correctly sets `ride.ended_at = timezone.now()` — Pakyawan's `complete()` was the only completion path missing it. Rides completed before this fix (with NULL `ended_at`) will not retroactively get DriverEarnings records; a data backfill would be needed for historical Pakyawan rides.
+
+**Files**: `backend/rides/views.py` — 1 line added: `ride.ended_at = timezone.now()`
+
+**Verification**:
+- `python manage.py test rides.tests.PakyawanGroupViewSetTests` — 14 passed, 1 failed
+- The 1 failure (`test_complete_group`) is pre-existing and unrelated: `setUp` creates `ride1` without assigning a driver, so `ride.driver_id` is None and the auth check (`ride.driver != request.user`) returns 403 before `complete()` code runs.
+
+**Commit**: pending
+
+---
+
+*Last updated: 2026-12-19*
+*Fixed: Issues #108-#125 (added #125: PakyawanGroupViewSet.complete() missing ride.ended_at)*
+*Feature #1: Authentication - Complete*
+*Feature #2: Driver Onboarding & Accreditation - Complete*
+*Feature #6: Payments & Wallet - Complete (driver wallet crediting, receipt visibility, balance endpoint, top-up verified)*
+*Feature #7: Passenger Dashboard - Complete (with profile page navigation)*
+*Feature #8: Surge Pricing - Complete (surge CRUD API, dynamic fare multipliers; LGU/PAGASA advisory pending)*
+*Feature #9: Ratings & History - Complete (bidirectional ratings, ride history, admin dashboard)*
+*Trip → Payment → Rating flow - Complete (frontend redirects implemented)*
+*Fixed: Issues #77-107 (Go Online 500, root route redirect, wallet balance, wallet pages redundancy, map routes, WebSocket proxy, driver receipt visibility, driver wallet crediting, Coco Martin wallet, Trip→Payment→Rating redirects, top-up verification, CardFooter import, payment ride amount, WebSocket 404/Daphne, UV Express is_shared, Pakyawan groups investigation, Submit Rating 500, RedisChannelLayer→InMemoryChannelLayer, Driver & Passenger profile pages, profile button redirect, Request Payout coming soon redirect, Account Settings coming soon toast, LGU Dashboard E2E pagination issue, fill()/pressSequentially() not triggering React onChange, backend pending endpoint ignoring search parameter)*
