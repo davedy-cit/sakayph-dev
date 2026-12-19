@@ -1935,4 +1935,18 @@ Also updated `docs/ERROR_LOG.md` with entry #122 documenting the same 3 errors a
 - MySQL test data cleanup verified for driver +639210000002: all counts = 0, driver account preserved
 - Committed as ae2fdf8
 
+| 566 | `backend/rides/views.py` | 2026-12-19 | 6693d78 | 2026-12-19 | fix: PakyawanGroupViewSet.complete() missing ride.ended_at — driver earnings/wallet not updated after Pakyawan ride completion | ./backend/rides/ | Modified — Added `ride.ended_at = timezone.now()` before `ride.save()` in PakyawanGroupViewSet.complete() so DriverEarnings records are created for Pakyawan rides via the update_driver_earnings post_save signal |
+| 567 | `docs/ERROR_LOG.md` | 2026-12-19 | 6693d78 | 2026-12-19 | fix: PakyawanGroupViewSet.complete() missing ride.ended_at — driver earnings/wallet not updated after Pakyawan ride completion | ./docs/ | Modified — Added error log entry #125 documenting the PakyawanGroupViewSet.complete() missing ride.ended_at root cause, impact, fix, and verification |
+
+**Errors encountered:**
+1. `ride.ended_at` NULL after Pakyawan ride completion — DriverEarnings signal never matches, no earnings record created
+
+**Applied fix:**
+- Added `ride.ended_at = timezone.now()` before `ride.save()` in PakyawanGroupViewSet.complete()
+
+**Verification:**
+- `python manage.py test rides.tests.PakyawanGroupViewSetTests` — 14 passed, 1 failed
+- 1 failure (`test_complete_group`) is pre-existing and unrelated (setUp creates ride1 without a driver → 403 before complete() runs)
+- Committed as 6693d78
+
 **Note:** The `backend/venv/`, `backend/media/`, `backend/.pytest_cache/`, and `backend/logs/` directories contain generated/runtime artifacts and should not be recreated from source — they are created automatically when the project is set up and run.
