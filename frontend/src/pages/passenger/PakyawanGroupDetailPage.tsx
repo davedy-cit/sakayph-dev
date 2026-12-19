@@ -703,6 +703,103 @@ export const PakyawanGroupDetailPage: React.FC = () => {
         </Card>
       )}
 
+      {/* Fare Breakdown (matched/ongoing/completed rides only) */}
+      {ride && ['matched', 'ongoing', 'completed'].includes(ride.status) && fareShares.length > 0 && (
+        <Card>
+          <CardHeader
+            title="Fare Breakdown"
+            subtitle="Itemized shared fare components"
+          />
+          <CardContent className="space-y-4">
+            {/* Ride-level total */}
+            <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
+              <p className="text-xs text-gray-500 uppercase font-medium mb-3">
+                Ride Total Fare
+              </p>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-gray-700">Total fare</span>
+                <span className="text-sm font-semibold text-gray-900">
+                  ₱{parseFloat(ride.total_fare || ride.fare_estimate || '0').toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
+              </div>
+              <div className="flex items-center justify-between mt-2">
+                <span className="text-sm font-medium text-gray-700">Per-passenger share</span>
+                <span className="text-sm font-semibold text-sakay-green">
+                  ₱{parseFloat(myFareShare?.share_amount || '0').toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
+              </div>
+            </div>
+
+            {/* My fare share breakdown */}
+            <div className="bg-white p-4 rounded-lg border border-gray-100 shadow-sm">
+              <p className="text-xs text-gray-500 uppercase font-medium mb-3">
+                My Fare Share ({myFareShare?.passenger_name || 'You'})
+              </p>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Base fare share</span>
+                  <span className="font-mono text-gray-900">
+                    ₱{parseFloat(myFareShare?.base_fare_share || '0').toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Distance fare share</span>
+                  <span className="font-mono text-gray-900">
+                    ₱{parseFloat(myFareShare?.distance_fare_share || '0').toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-600">Booking fee</span>
+                  <span className="font-mono text-gray-900">
+                    ₱{parseFloat(myFareShare?.booking_fee_amount || '0').toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                </div>
+                {parseFloat(myFareShare?.surge_amount || '0') > 0 && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-gray-600">Surge amount</span>
+                    <span className="font-mono text-amber-700">
+                      ₱{parseFloat(myFareShare?.surge_amount || '0').toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </span>
+                  </div>
+                )}
+                <div className="border-t pt-2 flex items-center justify-between text-sm font-semibold">
+                  <span className="text-gray-900">Total share</span>
+                  <span className="font-mono text-gray-900">
+                    ₱{parseFloat(myFareShare?.share_amount || '0').toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </span>
+                </div>
+              </div>
+              <p className="text-xs text-gray-500 mt-3">
+                {myFareShare?.is_paid
+                  ? 'Status: Paid'
+                  : 'Status: Pending — pay your share to complete the ride.'}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Payment → Rating → Receipt flow (completed rides only) */}
       {ride && ride.status === 'completed' && (
         <Card>
@@ -854,7 +951,7 @@ export const PakyawanGroupDetailPage: React.FC = () => {
       )}
 
       {/* Actions */}
-      {ride && ride.status !== 'completed' && ride.status !== 'cancelled' && (
+      {ride && !['completed', 'cancelled', 'ongoing'].includes(ride.status) && (
         <Card>
           <CardHeader title="Group Actions" subtitle="Manage your pakyawan group" />
           <CardContent>

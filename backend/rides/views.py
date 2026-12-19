@@ -816,6 +816,19 @@ class DriverRideViewSet(viewsets.GenericViewSet):
         serializer = RideSerializer(rides, many=True)
         return Response({'rides': serializer.data})
 
+    def list_history(self, request):
+        """List driver's ride history (completed and cancelled rides)."""
+        from rides.models import Ride
+
+        driver = request.user
+        rides = Ride.objects.filter(
+            driver=driver,
+            status__in=[Ride.RideStatus.COMPLETED, Ride.RideStatus.CANCELLED],
+        ).select_related('passenger', 'mode', 'pickup_location', 'dropoff_location').order_by('-request_time')
+
+        serializer = RideSerializer(rides, many=True)
+        return Response({'rides': serializer.data})
+
     def retrieve(self, request, ride_id=None):
         """Get ride details."""
         # Lazy import to avoid circular import
@@ -1259,7 +1272,10 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        if group.group_status != PakyawanGroup.GroupStatus.FORMING:
+        if group.group_status not in [
+            PakyawanGroup.GroupStatus.FORMING,
+            PakyawanGroup.GroupStatus.MATCHED,
+        ]:
             return Response(
                 {'error': 'Group is not accepting new members.'},
                 status=status.HTTP_400_BAD_REQUEST
@@ -1278,16 +1294,65 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Calculate fare share
+        # Calculate fare share with breakdown
         total_fare = ride.fare_estimate
         share_amount = group.split_fare(total_fare)
+
+        # Compute fare breakdown components per passenger (surge, booking_fee, etc.)
+        base_fare_share = Decimal('0')
+        distance_fare_share = Decimal('0')
+        booking_fee_amount = Decimal('0')
+        surge_amount = Decimal('0')
+
+        if group.matched_seats > 0:
+            seats = Decimal(group.matched_seats)
+
+            # Booking fee from ride mode
+            try:
+                booking_fee_amount = Decimal(str(ride.mode.booking_fee)) / seats
+            except (AttributeError, ValueError, TypeError):
+                booking_fee_amount = Decimal('0')
+
+            # Base fare from ride mode
+            try:
+                base_fare_share = Decimal(str(ride.mode.base_fare)) / seats
+            except (AttributeError, ValueError, TypeError):
+                base_fare_share = Decimal('0')
+
+            # Surge from ride leg's surge period (if any)
+            first_leg = ride.legs.first()
+            if first_leg and first_leg.surge:
+                try:
+                    surge_multiplier = Decimal(str(first_leg.surge.multiplier))
+                    surge_amount = (first_leg.fare * (surge_multiplier - 1)) / seats
+                except (AttributeError, ValueError, TypeError):
+                    surge_amount = Decimal('0')
+
+            # Distance fare = remainder so components sum to share_amount
+            distance_fare_share = share_amount - base_fare_share - booking_fee_amount - surge_amount
+            if distance_fare_share < 0:
+                distance_fare_share = Decimal('0')
 
         FareShare.objects.create(
             passenger=request.user,
             group=group,
             passenger_count=1,
             share_amount=share_amount,
+            base_fare_share=base_fare_share,
+            distance_fare_share=distance_fare_share,
+            booking_fee_amount=booking_fee_amount,
+            surge_amount=surge_amount,
             is_paid=False,
+        )
+
+        # Update ALL fare shares in the group with the same breakdown values
+        # so every passenger pays an equal share (total_fare / matched_seats)
+        FareShare.objects.filter(group=group).update(
+            share_amount=share_amount,
+            base_fare_share=base_fare_share,
+            distance_fare_share=distance_fare_share,
+            booking_fee_amount=booking_fee_amount,
+            surge_amount=surge_amount,
         )
 
         serializer = self.get_serializer(group)
@@ -1355,11 +1420,53 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
                 group_status=PakyawanGroup.GroupStatus.FORMING,
             )
 
+            # Calculate fare share with breakdown (same logic as join action)
+            total_fare = ride.fare_estimate
+            share_amount = group.split_fare(total_fare)
+
+            # Compute fare breakdown components per passenger (surge, booking_fee, etc.)
+            base_fare_share = Decimal('0')
+            distance_fare_share = Decimal('0')
+            booking_fee_amount = Decimal('0')
+            surge_amount = Decimal('0')
+
+            seats = Decimal(group.matched_seats)
+
+            # Booking fee from ride mode
+            try:
+                booking_fee_amount = Decimal(str(ride.mode.booking_fee)) / seats
+            except (AttributeError, ValueError, TypeError):
+                booking_fee_amount = Decimal('0')
+
+            # Base fare from ride mode
+            try:
+                base_fare_share = Decimal(str(ride.mode.base_fare)) / seats
+            except (AttributeError, ValueError, TypeError):
+                base_fare_share = Decimal('0')
+
+            # Surge from ride leg's surge period (if any)
+            first_leg = ride.legs.first()
+            if first_leg and first_leg.surge:
+                try:
+                    surge_multiplier = Decimal(str(first_leg.surge.multiplier))
+                    surge_amount = (first_leg.fare * (surge_multiplier - 1)) / seats
+                except (AttributeError, ValueError, TypeError):
+                    surge_amount = Decimal('0')
+
+            # Distance fare = remainder so components sum to share_amount
+            distance_fare_share = share_amount - base_fare_share - booking_fee_amount - surge_amount
+            if distance_fare_share < 0:
+                distance_fare_share = Decimal('0')
+
             FareShare.objects.create(
                 passenger=request.user,
                 group=group,
                 passenger_count=1,
-                share_amount=ride.fare_estimate,
+                share_amount=share_amount,
+                base_fare_share=base_fare_share,
+                distance_fare_share=distance_fare_share,
+                booking_fee_amount=booking_fee_amount,
+                surge_amount=surge_amount,
                 is_paid=False,
             )
 
@@ -1951,6 +2058,10 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
                 payment_type=Payment.PaymentType.RIDE_FARE,
                 payment_method=payment_method,
                 amount=fare_share.share_amount,
+                base_fare_amount=fare_share.base_fare_share,
+                distance_fare_amount=fare_share.distance_fare_share,
+                booking_fee_amount=fare_share.booking_fee_amount,
+                surge_amount=fare_share.surge_amount,
                 status=Payment.PaymentStatus.PROCESSING,
             )
 
@@ -1969,30 +2080,31 @@ class PakyawanGroupViewSet(viewsets.GenericViewSet):
                 wallet.last_transaction_at = timezone.now()
                 wallet.save()
 
-                # Credit driver's wallet
-                driver_wallet, _ = Wallet.objects.get_or_create(
-                    user=ride.driver,
-                    wallet_type=Wallet.WalletType.DRIVER,
-                    defaults={'balance': Decimal('0.00'), 'currency': 'PHP'},
-                )
-                driver_wallet.balance += share_amount
-                driver_wallet.last_transaction_at = timezone.now()
-                driver_wallet.save()
+                # Credit driver's wallet (only if a driver is assigned to the ride)
+                if ride.driver:
+                    driver_wallet, _ = Wallet.objects.get_or_create(
+                        user=ride.driver,
+                        wallet_type=Wallet.WalletType.DRIVER,
+                        defaults={'balance': Decimal('0.00'), 'currency': 'PHP'},
+                    )
+                    driver_wallet.balance += share_amount
+                    driver_wallet.last_transaction_at = timezone.now()
+                    driver_wallet.save()
 
-                # Create driver payout record
-                Payout.objects.create(
-                    driver=ride.driver,
-                    amount=share_amount,
-                    status=Payout.PayoutStatus.COMPLETED,
-                    period_start=timezone.now(),
-                    period_end=timezone.now(),
-                    payout_method=payment_method,
-                    payout_account='',
-                    payout_name='',
-                    external_reference=payment.external_reference or f"PAY-{uuid.uuid4().hex[:8].upper()}",
-                    gateway_response=payment.gateway_response,
-                    processed_at=timezone.now(),
-                )
+                    # Create driver payout record
+                    Payout.objects.create(
+                        driver=ride.driver,
+                        amount=share_amount,
+                        status=Payout.PayoutStatus.COMPLETED,
+                        period_start=timezone.now(),
+                        period_end=timezone.now(),
+                        payout_method=payment_method,
+                        payout_account='',
+                        payout_name='',
+                        external_reference=payment.external_reference or f"PAY-{uuid.uuid4().hex[:8].upper()}",
+                        gateway_response=payment.gateway_response,
+                        processed_at=timezone.now(),
+                    )
 
             external_ref = f"{payment_method.upper()}-{uuid.uuid4().hex[:8].upper()}"
             payment.external_reference = external_ref
